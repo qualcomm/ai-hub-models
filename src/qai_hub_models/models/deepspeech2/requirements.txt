@@ -19,3 +19,8 @@ Levenshtein>=0.12.0,<1.0.0
 # google-cloud-storage is imported transitively by deepspeech_pytorch.checkpoint
 # at module level and must be listed explicitly for the same reason as above.
 google-cloud-storage
+
+# deepspeech_pytorch itself: model.py imports it at module level and patches
+# its train_config at import time against pinned commit 709df90, so the pin
+# below must not drift.
+deepspeech_pytorch @ git+https://github.com/SeanNaren/deepspeech.pytorch@709df90add2715b41bdb0bd93812e8e1f1bda27c
