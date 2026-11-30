@@ -42,6 +42,7 @@ from qai_hub_models.scorecard.artifacts import ScorecardArtifact
 from qai_hub_models.scorecard.device import ScorecardDevice, cs_universal
 from qai_hub_models.scorecard.envvars import S3ArtifactsDirEnvvar, ScopeEnvvar
 from qai_hub_models.scorecard.execution_helpers import wait_for_prerequisite_job
+from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
 from qai_hub_models.scorecard.params import ScExportTestParams
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
@@ -215,11 +216,23 @@ def _test_params(
         component_names=component_names,
         graph_names=graph_names,
         component_graph_names=component_graph_names,
+        profile_component_names=standalone_components(model_id) or None,
     )
 
 
 def _is_llm(model_id: str) -> bool:
     return pipeline_type(model_id) == PipelineType.MULTI_GRAPH_COLLECTION
+
+
+def standalone_components(model_id: str) -> list[str]:
+    """
+    The components of an LLM that get their own Workbench inference job (e.g. a
+    VLM's vision encoder). Empty for non-LLMs and for text-only LLMs, whose
+    backbone is measured end-to-end on QDC instead.
+    """
+    if not _is_llm(model_id):
+        return []
+    return list(QAIHMModelInternalConfig.from_model(model_id).standalone_components)
 
 
 def _export(
@@ -437,7 +450,16 @@ def submit_inference_jobs(
         raise PrerequisiteJobNotFound(
             "link" if path.runtime.uses_hub_link else "compile"
         )
-    _wait_and_assert_success(prerequisite)
+    llm_components = standalone_components(model_id)
+    wait_on: hub.Job | Mapping[Any, hub.Job] = prerequisite
+    if llm_components and isinstance(prerequisite, Mapping):
+        # Only the standalone components run here; a failed backbone link must not block them.
+        wait_on = {
+            key: job
+            for key, job in prerequisite.items()
+            if (key[0] if isinstance(key, tuple) else key) in llm_components
+        }
+    _wait_and_assert_success(wait_on)
 
     dataset_cls = _eval_dataset_cls(model_id)
     measures_accuracy = _measures_accuracy(model_id, device)
@@ -481,6 +503,10 @@ def submit_inference_jobs(
         _write_inference_jobs(inference_job, test_params)
         return dataclasses.replace(intermediates, inference_job=inference_job)
 
+    # Only the collection pipeline accepts `components`.
+    component_kwarg: dict[str, Any] = (
+        {"components": llm_components} if llm_components else {}
+    )
     updated = update_from_result(
         intermediates,
         _export(
@@ -492,6 +518,7 @@ def submit_inference_jobs(
             skip_downloading=True,
             skip_summary=True,
             inference_options=path.get_inference_options(precision, device),
+            **component_kwarg,
         ),
     )
     inference_jobs = inference_of(updated)

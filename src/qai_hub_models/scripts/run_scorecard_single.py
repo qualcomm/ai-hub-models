@@ -65,6 +65,7 @@ from qai_hub_models.scripts.scorecard.stages import (
     describe_error,
     finalize_metrics,
     load_intermediates,
+    standalone_components,
     submit_inference_jobs,
     submit_jobs_through_link,
     upload_assets,
@@ -134,6 +135,19 @@ def _unsupported_pipeline_reason(model_id: str) -> str | None:
 _LLM_SKIPPED_STAGES = frozenset(
     {Stage.INFERENCE, Stage.CPU_ACCURACY, Stage.DEVICE_ACCURACY}
 )
+
+
+def skipped_stages(model_id: str, shape: PipelineType) -> frozenset[Stage]:
+    """
+    Stages that don't apply to this model. LLMs skip Workbench inference and
+    accuracy, except that standalone components (a VLM's vision encoder) are
+    still profiled on Workbench.
+    """
+    if shape != PipelineType.MULTI_GRAPH_COLLECTION:
+        return frozenset()
+    if standalone_components(model_id):
+        return _LLM_SKIPPED_STAGES - {Stage.INFERENCE}
+    return _LLM_SKIPPED_STAGES
 
 
 Entry = tuple[Precision, ScorecardInferencePath, ScorecardDevice]
@@ -311,8 +325,8 @@ def _run_stages(
             if upload:
                 stages.insert(-1, (Stage.UPLOAD_ASSETS, upload_assets))
 
-            if state.pipeline_type == PipelineType.MULTI_GRAPH_COLLECTION:
-                stages = [s for s in stages if s[0] not in _LLM_SKIPPED_STAGES]
+            skipped = skipped_stages(model_id, state.pipeline_type)
+            stages = [s for s in stages if s[0] not in skipped]
 
             # Each stage submits its whole matrix before the next drains it,
             # so entries queue on device in parallel rather than serially.
