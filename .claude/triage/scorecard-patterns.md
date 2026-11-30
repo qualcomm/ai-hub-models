@@ -58,6 +58,14 @@ Use alongside `error-patterns.md` and `runtime-guide.md` for triage.
 | Single model regresses >5x across ALL devices and ALL runtimes (qnn_dlc + tflite + onnx), same run | HIGH | AI Hub Models (model code / graph shape change). Cross-runtime + cross-device rules out infra/firmware. Check recent PRs touching that model directory or shared backbone. See #20562 pspnet cluster (confirmed model change by human). |
 | `efficientformer_onnx` (float/qnn, float/tflite) profile `Failed` on `qualcomm-sa8295p` ADP across 3+ consecutive nightly scorecard integration runs (Aug 2026), different runtimes on different nights | HIGH | Cloud Services (QDC device pool / SA8295P ADP farm health) — not a compiler or model bug. Cross-runtime flip (tflite one night, qnn the next) rules out single-runtime compiler regression. Treat as transient device-pool issue; QDC retry step does not recover it. See tetracode#20784, #20796, #20824. |
 
+### Scorecard Pipeline Refactoring Artifacts
+
+| Signal | Confidence | Team |
+|--------|-----------|------|
+| Single model `-inf` on ALL devices × ALL runtimes × ALL precisions, with Job IDs present but jobs failing with input shape mismatch | HIGH | AI Hub Models (scorecard pipeline / model code). Not a device, firmware, or compiler issue — the compiled asset expects a different input shape than the inference job provides. See tetracode#22605 (efficientvit_l2_cls, Nov 2026, PR #5224). |
+| VLM Vision-Encoder components report `-inf` with null Job IDs on all devices, coinciding with LLM pipeline migration | HIGH | AI Hub Models (scorecard/CI). Vision encoder components were not collected or submitted by the new LLM scorecard path. See tetracode#22596 C1 cluster (Nov 2026). |
+| Model previously passing scorecard now shows 0% accuracy on all runtimes including float, coinciding with model refactoring to collection model | HIGH | AI Hub Models (model code). Check if the model was recently refactored (e.g. to collection model) and the eval/dataset path was not updated. See tetracode#22608 (openai_clip, Nov 2026, PR #4313). |
+
 ---
 
 ## Numerics Regression Signatures

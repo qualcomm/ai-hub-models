@@ -151,6 +151,16 @@ lowers confidence on bisected suspects when the out-of-band signals are present.
 | Workbench client private API change (config class reordered) | `ai-hub-models` | Private API changed. Update client usage. |
 | GitHub repo transferred → old URL returns persistent 502 | `ai-hub-models` | Update URL in manifest.yaml or `_info_yaml_enums.py`. NOT a transient failure. |
 
+### Stale External Repo Clone on CI Runner
+| Error Signature | Label | Notes |
+|----------------|-------|-------|
+| Model test fails with wrong tensor shape (e.g. `expected input[1, 192, 4, 193] to have 3 channels`) + traceback points to unpatched upstream code (line numbers don't match patched file) + no code changed for the model | `ai-hub-models` | **Stale external repo cache.** `setup_external_repos` reused an existing clone whose `movenet_pytorch_patches.diff` was not applied (hash marker passed but patch didn't stick). The model runs unpatched upstream code with wrong channel ordering. Fix: delete the stale clone and its hash file from the runner cache, then re-run. Follow-up: harden `setup_external_repos_impl` to verify the patch is applied before reusing a cached clone. See tetracode#22629 (Nov 2026, movenet). (low confidence — verify) |
+
+### Scorecard Pipeline Shape Mismatch After Refactoring
+| Error Signature | Label | Notes |
+|----------------|-------|-------|
+| Scorecard inference job fails: "For input 0, expected (1, C, H1, W1) for data input shape but got (1, C, H2, W2)" across all devices/runtimes for one model | `ai-hub-models` | **Model input spec vs compiled asset mismatch.** After scorecard pipeline refactoring (e.g. ProfileJob → InferenceJob migration), a model's output may drop the batch dimension or use a different input shape than what was compiled. The old pipeline handled this gracefully; the new pipeline does not. Fix: update the model's `get_input_spec` or export to match the new pipeline's expectations. See tetracode#22605, PR #5224 (efficientvit_l2_cls, Nov 2026). |
+
 ## MEDIUM Confidence Patterns
 
 ### Runtime/Compiler Regressions
