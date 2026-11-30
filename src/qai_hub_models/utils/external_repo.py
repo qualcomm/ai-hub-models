@@ -40,6 +40,10 @@ MYPY_IGNORE = "# mypy: ignore-errors\n"
 # This invalidates all cached clones so they get re-cloned with the new postprocessing.
 POSTPROCESS_VERSION = "3"
 
+# Written into a clone only after clone + patch + postprocess all succeed. A clone
+# without a matching marker (partial, unpatched, or copied in from elsewhere) is re-cloned.
+SETUP_COMPLETE_MARKER = ".qaihm_setup_complete"
+
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -538,9 +542,38 @@ def clone_and_patch(
         Path to the ``.diff`` patch file, or None.
     """
     _shallow_clone(url, commit_sha, target)
-    if patch_path and patch_path.exists():
+    if patch_path is not None:
+        if not patch_path.exists():
+            raise FileNotFoundError(
+                f"Patch file for {repo_name} not found: {patch_path}"
+            )
         _apply_patch(target, patch_path)
     postprocess_repo(target, external_repos_path / repo_name)
+
+
+def is_setup_complete(repo_dir: Path, content_hash: str) -> bool:
+    """Whether ``repo_dir`` is a finished clone for ``content_hash``.
+
+    Parameters
+    ----------
+    repo_dir
+        Directory containing the cloned repo.
+    content_hash
+        Content hash the clone is expected to have been produced for.
+
+    Returns
+    -------
+    bool
+        True if the setup-complete marker exists and records ``content_hash``.
+    """
+    try:
+        return (repo_dir / SETUP_COMPLETE_MARKER).read_text().strip() == content_hash
+    except OSError:
+        return False
+
+
+def _mark_setup_complete(repo_dir: Path, content_hash: str) -> None:
+    (repo_dir / SETUP_COMPLETE_MARKER).write_text(content_hash)
 
 
 def clone_and_link_repo(
@@ -594,11 +627,11 @@ def clone_and_link_repo(
     local_dir = external_repos_path / repo_name
 
     if use_cache:
-        if repo_in_cache.is_dir():
+        if is_setup_complete(repo_in_cache, content_hash):
             if not IS_PIP_PACKAGE and not local_dir.exists():
                 local_dir.symlink_to(repo_in_cache)
             return
-    elif local_dir.is_dir():
+    elif is_setup_complete(local_dir, content_hash):
         return
 
     if ask_to_clone:
@@ -626,6 +659,7 @@ def clone_and_link_repo(
                 repo_name,
                 patch_path,
             )
+            _mark_setup_complete(Path(tmp) / repo_name, content_hash)
             if cache_dir.exists():
                 shutil.rmtree(cache_dir)
             Path(tmp).rename(cache_dir)
@@ -644,6 +678,7 @@ def clone_and_link_repo(
                 repo_name,
                 patch_path,
             )
+            _mark_setup_complete(Path(tmp) / repo_name, content_hash)
             if local_dir.exists():
                 shutil.rmtree(local_dir)
             (Path(tmp) / repo_name).rename(local_dir)
@@ -662,10 +697,11 @@ def setup_external_repos_impl(
 ) -> dict[str, Path]:
     """Clone all external repos if needed.
 
-    In pip mode, cache directory existence is sufficient validation
-    (the content hash is embedded in the path). In dev mode, each repo
-    has a ``<repo_name>_hash.txt`` file; hashes are computed live and
-    compared. On mismatch or missing, the repo is re-cloned.
+    A clone is reused only if it carries a setup-complete marker for the
+    current content hash (the hash is also embedded in the cache path). In
+    dev mode, each repo additionally has a ``<repo_name>_hash.txt`` file;
+    hashes are computed live and compared. On mismatch or missing, the repo
+    is re-cloned.
 
     Parameters
     ----------
@@ -689,7 +725,9 @@ def setup_external_repos_impl(
             local_dir = external_repos_path / repo_name
 
             stored_hash = hash_file.read_text().strip() if hash_file.exists() else None
-            if stored_hash == content_hash and local_dir.exists():
+            if stored_hash == content_hash and is_setup_complete(
+                local_dir, content_hash
+            ):
                 repo_paths[repo_name] = local_dir.resolve()
                 continue
             if hash_file.exists():
