@@ -102,9 +102,6 @@ class MultiGraphWorkbenchModel(
             return "Multi-graph models only support AOT-compiled target runtimes."
         return None
 
-    def component_precision(self) -> Precision:
-        raise NotImplementedError()
-
     def write_supplementary_files(
         self,
         output_dir: str | os.PathLike,

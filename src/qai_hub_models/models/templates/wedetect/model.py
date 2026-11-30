@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from transformers import PreTrainedTokenizerBase
 
-from qai_hub_models import Precision, SampleInputsType
+from qai_hub_models import SampleInputsType
 from qai_hub_models.extern.mmdet import patch_mmdet_no_build_deps
 from qai_hub_models.extern.mmengine import (
     patch_mmengine_pkgresources,
@@ -121,9 +121,6 @@ class BaseTextEncoder(BaseModel):
             "input_ids": [input_ids.numpy()],
             "attention_mask": [attention_mask.numpy()],
         }
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
     def get_output_spec(self) -> OutputSpec:
         return {"txt_feats": TensorSpec()}

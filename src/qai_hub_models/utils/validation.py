@@ -213,23 +213,16 @@ def validate_mixed_precision_litemp(
     ]
 
 
-def _component_precision_implemented(component: WorkbenchModel) -> bool:
-    try:
-        component.component_precision()
-    except NotImplementedError:
-        return False
-    return True
-
-
 def validate_component_precision(
     model: WorkbenchModelCollection | MultiGraphWorkbenchModelCollection,
     manifest: QAIHMModelManifest,
 ) -> list[str]:
     """
-    Validate that components implement component_precision() when the
-    collection model declares mixed or mixed_with_float precision,
-    and that components whose per-component precision uses mixed precision
-    also implement get_hub_litemp_percentage().
+    Validate that the collection model implements get_component_mixed_precision()
+    (or get_component_graph_mixed_precision() for multi-graph collections) for
+    every component when it declares mixed or mixed_with_float precision, and
+    that components whose resolved precision uses mixed precision also
+    implement get_hub_litemp_percentage().
 
     Parameters
     ----------
@@ -241,37 +234,45 @@ def validate_component_precision(
     Returns
     -------
     list[str]
-        Error messages for each component missing component_precision()
+        Error messages for each component missing a mixed precision mapping
         or litemp support.
     """
-    has_mixed = any(
-        p in [Precision.mixed, Precision.mixed_with_float]
+    mixed = [
+        p
         for p in manifest.supported_precisions
-    )
-    if not has_mixed:
+        if p in [Precision.mixed, Precision.mixed_with_float]
+    ]
+    if not mixed:
         return []
 
     errors: list[str] = []
-    for comp_name, component in model.components.items():
-        if not isinstance(component, WorkbenchModel):
-            continue
-        if not _component_precision_implemented(component):
-            errors.append(
-                f"[component '{comp_name}'] Collection model declares mixed precision "
-                "but component does not implement component_precision()."
-            )
-            continue
-        comp_precision = component.component_precision()
-        if (
-            isinstance(comp_precision, Precision)
-            and comp_precision.override_type is not None
-            and not _litemp_implemented(component, comp_precision)
-        ):
-            errors.append(
-                f"[component '{comp_name}'] Component precision {comp_precision} "
-                "uses mixed precision (override_type) "
-                "but get_hub_litemp_percentage() raises NotImplementedError."
-            )
+    for precision in mixed:
+        for comp_name, component in model.components.items():
+            if not isinstance(component, WorkbenchModel):
+                continue
+            try:
+                if isinstance(model, MultiGraphWorkbenchModelCollection):
+                    comp_precision = model.get_component_graph_mixed_precision(
+                        comp_name, component.context_graph_name, precision
+                    )
+                else:
+                    comp_precision = model.get_component_mixed_precision(
+                        comp_name, precision
+                    )
+            except (NotImplementedError, KeyError):
+                errors.append(
+                    f"[component '{comp_name}'] Collection model declares {precision} "
+                    "but does not implement get_component_mixed_precision() for it."
+                )
+                continue
+            if comp_precision.override_type is not None and not _litemp_implemented(
+                component, comp_precision
+            ):
+                errors.append(
+                    f"[component '{comp_name}'] Component precision {comp_precision} "
+                    "uses mixed precision (override_type) "
+                    "but get_hub_litemp_percentage() raises NotImplementedError."
+                )
     return errors
 
 

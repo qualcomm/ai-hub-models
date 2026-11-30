@@ -165,9 +165,6 @@ class PyannoteSegmentation(BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"segments": TensorSpec()}
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 @lru_cache(maxsize=1)
 def _cached_embedding_dataset() -> AMIEmbeddingDataset:
@@ -233,9 +230,6 @@ class PyannoteEmbedding(BaseModel):
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return AMIEmbeddingDataset
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
     def _sample_inputs_impl(
         self, input_spec: InputSpec | None = None, *args: Any, **kwargs: Any
     ) -> dict[str, list[np.ndarray]]:
@@ -258,6 +252,14 @@ class PyannoteSpeakerDiarization(WorkbenchModelCollection):
         super().__init__({"segmentation": segmentation, "embedding": embedding})
         self.segmentation = segmentation
         self.embedding = embedding
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "segmentation": Precision.float,
+            "embedding": Precision.w8a16,
+        }[component_name]
 
     @classmethod
     def from_pretrained(cls) -> PyannoteSpeakerDiarization:

@@ -131,9 +131,6 @@ class WeDetectDetector(BaseDetector):
             include_postprocessing=include_postprocessing,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
     def get_output_spec(self) -> dict[str, TensorSpec]:
         return {
             "boxes": TensorSpec(),
@@ -209,6 +206,13 @@ class WeDetectModel(WorkbenchModelCollection):
         super().__init__({"detector": detector, "text_encoder": text_encoder})
         self.detector = detector
         self.text_encoder = text_encoder
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {"detector": Precision.w8a16, "text_encoder": Precision.float}[
+            component_name
+        ]
 
     @classmethod
     def from_pretrained(

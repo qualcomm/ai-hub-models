@@ -913,9 +913,6 @@ class Intern3_5VLVisionEncoderBase(Intern3_5VLVisionEncoder):
 
         self._quantized_session = quant_sim
 
-    def component_precision(self) -> Precision:
-        return self._precision
-
     @property
     def _is_quantized(self) -> bool:
         return self._precision != Precision.float
@@ -1094,9 +1091,6 @@ class Intern3_5VLPartBase(LLMPartBase, torch.nn.Module, MultiGraphWorkbenchModel
     @property
     def graph_names(self) -> list[str]:
         return list(self._graph_names.keys())
-
-    def component_precision(self) -> Precision:
-        return self._precision
 
     @property
     def _is_quantized(self) -> bool:

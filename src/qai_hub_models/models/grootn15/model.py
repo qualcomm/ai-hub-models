@@ -86,6 +86,13 @@ from qai_hub_models.utils.quantization_aimet_onnx import (
 
 _GROOT_AIMET_CONFIG = str(Path(__file__).parent / "aimet_config.json")
 
+QUANT_PRECISION: dict[str, Precision] = {
+    "vit": Precision.w8a16,
+    "llm": Precision.w8a16,
+    "vlm_proj": Precision.w8a16,
+    "dit": Precision.w4a16,
+}
+
 DEFAULT_CHECKPOINT_ASSET = CachedWebModelAsset.from_asset_store(
     MODEL_ID, MODEL_ASSET_VERSION, "model_finetuned_gr1_picknplace.tar.gz"
 )
@@ -310,9 +317,6 @@ class GrootViT(LoadGrootMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"vit_embeds": TensorSpec()}
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class _GrootCachedExportMixin:
     """Mixin that overrides convert_to_hub_source_model to route through
@@ -496,9 +500,6 @@ class GrootViTQuantizable(_GrootCachedExportMixin, AIMETOnnxQuantizableMixin, Gr
     def forward(self, pixel_values: torch.Tensor) -> torch.Tensor:  # type: ignore[override]
         return cast(torch.Tensor, AIMETOnnxQuantizableMixin.forward(self, pixel_values))
 
-    def component_precision(self) -> Precision:
-        return self._precision
-
 
 class GrootLLMBackbone(LoadGrootMixin, BaseModel):
     """
@@ -559,9 +560,6 @@ class GrootLLMBackbone(LoadGrootMixin, BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return {"vlm_embeds": TensorSpec()}
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
 
 class GrootLLMBackboneQuantizable(
@@ -698,9 +696,6 @@ class GrootLLMBackboneQuantizable(
             AIMETOnnxQuantizableMixin.forward(self, input_embeds, llm_attention_mask),
         )
 
-    def component_precision(self) -> Precision:
-        return self._precision
-
     @staticmethod
     def quantsim_node_exceptions() -> QuantSimNodeExceptions:
         """Run below nodes in float due to dynamic range (from quant analyzer results)"""
@@ -830,9 +825,6 @@ class GrootVLMProjection(LoadGrootMixin, BaseModel):
             **{f"vlm_proj_values_{i}": TensorSpec() for i in range(n_blocks)},
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class GrootVLMProjectionQuantizable(
     _GrootCachedExportMixin, AIMETOnnxQuantizableMixin, GrootVLMProjection
@@ -936,9 +928,6 @@ class GrootVLMProjectionQuantizable(
             tuple,
             AIMETOnnxQuantizableMixin.forward(self, vlm_embeds, vlm_attention_mask),
         )
-
-    def component_precision(self) -> Precision:
-        return self._precision
 
 
 class GrootDiT(LoadGrootMixin, BaseModel):
@@ -1116,9 +1105,6 @@ class GrootDiT(LoadGrootMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"actions_out": TensorSpec()}
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class GrootDiTQuantizable(_GrootCachedExportMixin, AIMETOnnxQuantizableMixin, GrootDiT):
     """GrootDiT with AIMET-ONNX quantization support."""
@@ -1235,9 +1221,6 @@ class GrootDiTQuantizable(_GrootCachedExportMixin, AIMETOnnxQuantizableMixin, Gr
 
     def forward(self, *args: torch.Tensor) -> torch.Tensor:  # type: ignore[override]
         return cast(torch.Tensor, AIMETOnnxQuantizableMixin.forward(self, *args))
-
-    def component_precision(self) -> Precision:
-        return self._precision
 
     @staticmethod
     def quantsim_node_exceptions() -> QuantSimNodeExceptions:
@@ -1489,7 +1472,12 @@ def _squeeze_3d_initializers(model: onnx.ModelProto) -> None:
 
 
 class _GrootEvalMixin:
-    """Shared evaluator and dataset wiring for GrootCollection and GrootQuantizedCollection."""
+    """Shared evaluator, dataset and precision wiring for GrootCollection and GrootQuantizedCollection."""
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return QUANT_PRECISION[component_name]
 
     def get_evaluator(self) -> BaseEvaluator:
         from qai_hub_models.models.grootn15.dataset import GrootDataset
@@ -1620,8 +1608,6 @@ class GrootQuantizedCollection(_GrootEvalMixin, WorkbenchModelCollection):
         embodiment_tag: str = DEFAULT_EMBODIMENT_TAG,
         **kwargs: object,
     ) -> GrootQuantizedCollection:
-        from qai_hub_models.models.grootn15.quantize import QUANT_PRECISION
-
         return cls(
             GrootViTQuantizable.from_pretrained(
                 checkpoint=checkpoint,

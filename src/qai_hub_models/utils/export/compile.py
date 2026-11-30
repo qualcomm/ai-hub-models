@@ -15,6 +15,7 @@ from qai_hub_models.utils.base_multi_graph_collection_model import (
     MultiGraphCollectionModel,
 )
 from qai_hub_models.utils.base_multi_graph_model import MultiGraphWorkbenchModel
+from qai_hub_models.utils.export.quantize import resolve_component_precisions
 from qai_hub_models.utils.export.result import (
     ComponentGroup,
     MultiGraphComponentGroup,
@@ -63,6 +64,7 @@ def run_collection_compile(
     """Submit one compile job per component."""
     input_specs = input_specs or model.get_input_spec()
     components = components or model.component_names
+    component_precisions = resolve_component_precisions(model, precision, components)
     compile_jobs: ComponentGroup[hub.client.CompileJob] = ComponentGroup()
     for name in components:
         print(f"Optimizing model {name} to run on-device")
@@ -72,7 +74,7 @@ def run_collection_compile(
             device=device,
             name=f"{model_name}_{name}",
             options=model.get_component_hub_compile_options(
-                name, target_runtime, precision, extra_options, device
+                name, target_runtime, component_precisions[name], extra_options, device
             ),
         )
     return compile_jobs
@@ -120,21 +122,32 @@ def run_multi_graph_collection_compile(
     """Submit one compile job per ``(component, graph)`` pair."""
     input_specs = input_specs or model.get_input_spec()
     components = components or model.component_names
-    compile_options = model.get_hub_compile_options(
-        target_runtime, precision, extra_options, device
-    )
+    is_mixed = precision in (Precision.mixed, Precision.mixed_with_float)
     compile_jobs: MultiGraphComponentGroup[hub.client.CompileJob] = (
         MultiGraphComponentGroup()
     )
     for (comp_name, graph_name), spec in input_specs.items():
         if comp_name not in components:
             continue
+        graph_precision = (
+            model.get_component_graph_mixed_precision(comp_name, graph_name, precision)
+            if is_mixed
+            else precision
+        )
+        compile_options = model.get_component_graph_hub_compile_options(
+            comp_name,
+            graph_name,
+            target_runtime,
+            graph_precision,
+            extra_options,
+            device,
+        )
         print(f"Optimizing model {comp_name} to run on-device")
         compile_jobs[(comp_name, graph_name)] = hub.submit_compile_job(
             model=source_models[(comp_name, graph_name)],
             input_specs=to_hub_input_specs(spec),
             device=device,
             name=f"{model_name}_{comp_name}",
-            options=compile_options.get((comp_name, graph_name), ""),
+            options=compile_options,
         )
     return compile_jobs

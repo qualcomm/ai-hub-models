@@ -128,9 +128,6 @@ class OwlV2VisionEncoder(BaseModel):
             self,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class OwlV2TextDetector(BaseModel):
     """OwlV2 text encoder + detection heads component.
@@ -257,9 +254,6 @@ class OwlV2TextDetector(BaseModel):
             ),
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
     def get_output_spec(self) -> OutputSpec:
         return Owl._get_output_spec()
 
@@ -316,6 +310,11 @@ class OwlV2Loader:
 
 class OwlV2(WorkbenchModelCollection):
     """OwlV2 collection model with separate vision encoder and text detector components."""
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {"vision": Precision.float, "text": Precision.w8a16}[component_name]
 
     def __init__(
         self,

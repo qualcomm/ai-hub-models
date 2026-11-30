@@ -252,9 +252,6 @@ class ZipformerEncoder(BaseModel):
             context_graph_name,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class ZipformerDecoder(BaseModel):
     def __init__(self, decoder: Decoder, decoder_proj: nn.Module) -> None:
@@ -325,9 +322,6 @@ class ZipformerDecoder(BaseModel):
             context_graph_name,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.w16a16
-
 
 class ZipformerJoiner(BaseModel):
     def __init__(self, output_linear: nn.Module) -> None:
@@ -397,11 +391,17 @@ class ZipformerJoiner(BaseModel):
             context_graph_name,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.w16a16
-
 
 class HfZipformer(WorkbenchModelCollection):
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "encoder": Precision.w8a16,
+            "decoder": Precision.w16a16,
+            "joiner": Precision.w16a16,
+        }[component_name]
+
     def __init__(
         self,
         encoder: ZipformerEncoder,

@@ -467,10 +467,16 @@ class MultiGraphWorkbenchModelCollection(
     def get_component_graph_litemp_percentage(
         self, component_name: str, graph_name: str, precision: Precision
     ) -> float | None:
-        component = self.components[component_name]
-        if isinstance(component, MultiGraphWorkbenchModel):
-            return component.get_graph_hub_litemp_percentage(graph_name, precision)
-        return component.get_hub_litemp_percentage(precision)
+        raise NotImplementedError(
+            "MultiGraphWorkbenchModelCollection does not use "
+            "get_component_graph_litemp_percentage(); do not override or call it. "
+            "Quantize options for each graph are built by the component itself, "
+            "which reads the Lite-MP percentage from the "
+            "component. To set it, define get_hub_litemp_percentage(precision) on a "
+            "plain component (WorkbenchModel), or "
+            "get_graph_hub_litemp_percentage(graph_name, precision) on a "
+            "MultiGraphWorkbenchModel component, not on the collection."
+        )
 
     def get_component_graph_hub_quantize_options(
         self,

@@ -11,7 +11,6 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from qai_hub_models import Precision
 from qai_hub_models.models.grootn15 import MODEL_ID, Model
 from qai_hub_models.models.grootn15.app import (
     GrootApp,
@@ -21,6 +20,7 @@ from qai_hub_models.models.grootn15.external_repos.gr00t.gr00t.data.dataset impo
     LeRobotSingleDataset,
 )
 from qai_hub_models.models.grootn15.model import (
+    QUANT_PRECISION,
     GrootQuantizedCollection,
     load_checkpoint,
 )
@@ -37,13 +37,6 @@ from qai_hub_models.utils.args import (
 from qai_hub_models.utils.dataset_util import dataset_entries_to_dataloader
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 from qai_hub_models.utils.quantization_aimet_onnx import AIMETOnnxQuantizableMixin
-
-QUANT_PRECISION: dict[str, Precision] = {
-    "vit": Precision.w8a16,
-    "llm": Precision.w8a16,
-    "vlm_proj": Precision.w8a16,
-    "dit": Precision.w4a16,
-}
 
 COMPONENT_QUANT_ARGS: dict[str, dict] = {
     "vit": {},

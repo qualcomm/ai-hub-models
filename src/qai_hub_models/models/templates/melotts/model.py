@@ -245,9 +245,6 @@ class Encoder(BaseModel):
             context_graph_name,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class SDP(BaseModel):
     def __init__(self, tts_object: "TTS", speed_adjustment: float = 1.0) -> None:
@@ -531,9 +528,6 @@ class SDP(BaseModel):
     def context_graph_name(self) -> str:
         return "sdp"
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class Flow(BaseModel):
     def __init__(self, tts_object: "TTS") -> None:
@@ -644,9 +638,6 @@ class Flow(BaseModel):
     def context_graph_name(self) -> str:
         return "flow"
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class Decoder(BaseModel):
     def __init__(self, tts_object: "TTS") -> None:
@@ -692,26 +683,17 @@ class Decoder(BaseModel):
     def context_graph_name(self) -> str:
         return "decoder"
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class T5Encoder(_T5EncoderBase):
     @property
     def context_graph_name(self) -> str:
         return "charsiu_encoder"
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class T5Decoder(_T5DecoderBase):
     @property
     def context_graph_name(self) -> str:
         return "charsiu_decoder"
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
 
 class BertWrapper(BaseModel):
@@ -818,11 +800,21 @@ class BertWrapper(BaseModel):
             context_graph_name,
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class MeloTTS(WorkbenchModelCollection):
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "encoder": Precision.float,
+            "sdp": Precision.float,
+            "flow": Precision.w8a16,
+            "decoder": Precision.w8a16,
+            "bert_wrapper": Precision.float,
+            "charsiu_encoder": Precision.float,
+            "charsiu_decoder": Precision.float,
+        }[component_name]
+
     def __init__(
         self,
         encoder: Encoder,

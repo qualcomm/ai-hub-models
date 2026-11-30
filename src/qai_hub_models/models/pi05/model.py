@@ -391,9 +391,6 @@ class Pi05PaliGemmaVisionQuantizable(
     def forward(self, image: torch.Tensor) -> torch.Tensor:  # type: ignore[override]
         return cast(torch.Tensor, AIMETOnnxQuantizableMixin.forward(self, image))
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
     """
@@ -422,9 +419,6 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         attention logits as:
           masked = attn + full_attn_4d
     """
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
     def __init__(self, model: PI05Policy) -> None:
         assert isinstance(model, PI05Policy)
@@ -1499,9 +1493,6 @@ class Pi05PaliGemmaBackboneQuantizable(
     model_id = MODEL_ID
     model_asset_version = MODEL_ASSET_VERSION
 
-    def component_precision(self) -> Precision:
-        return Precision.w4a16
-
     def __init__(
         self,
         sim_model: QuantSimOnnx | None,
@@ -1590,9 +1581,6 @@ class Pi05ActionExpertQuantizable(
     model_id = MODEL_ID
     model_asset_version = MODEL_ASSET_VERSION
     default_subfolder = "action_expert"
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
 
     def __init__(
         self,
@@ -1908,6 +1896,16 @@ class Pi05CollectionQuantized(_Pi05LiberoCalibrationMixin, WorkbenchModelCollect
                 "backbone": backbone,
             }
         )
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "vision_encoder": Precision.w8a16,
+            "token_emb": Precision.float,
+            "action_expert": Precision.w8a16,
+            "backbone": Precision.w4a16,
+        }[component_name]
 
     def get_input_spec(self, batch_size: int = 1) -> ComponentGroup[InputSpec]:
         return super().get_input_spec(batch_size=batch_size)

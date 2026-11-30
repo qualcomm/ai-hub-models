@@ -400,12 +400,15 @@ class WorkbenchModelCollection(
     def get_component_litemp_percentage(
         self, component_name: str, precision: Precision
     ) -> float | None:
-        return self.components[component_name].get_hub_litemp_percentage(precision)
-
-    def get_component_mixed_precision(
-        self, component_name: str, precision: Precision
-    ) -> Precision:
-        return self.components[component_name].component_precision()
+        raise NotImplementedError(
+            "WorkbenchModelCollection does not use get_component_litemp_percentage(); "
+            "do not override or call it. Quantize options for each component are "
+            "built by the component's own get_hub_quantize_options(), which reads "
+            "the Lite-MP percentage from the component's "
+            "get_hub_litemp_percentage(precision). To set it, define "
+            "get_hub_litemp_percentage() on the component class (the BaseModel "
+            "subclass), not on the collection."
+        )
 
     def get_component_hub_quantize_options(
         self, component_name: str, precision: Precision, other_options: str = ""

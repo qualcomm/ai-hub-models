@@ -354,9 +354,6 @@ class WaftStereoEncoder(BaseModel):
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return CocoStereoCalibrationDataset
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 def build_calibration_data(
     collection_model: WorkbenchModelCollection,
@@ -428,9 +425,6 @@ class WaftStereoEncoderQuantizable(  # type: ignore[misc]
         # Set by WaftStereo.from_pretrained to a plain-float WaftStereo so
         # get_calibration_data can chain through unquantized components.
         self.collection: WaftStereo | None = None
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
 
     def get_calibration_data(
         self,
@@ -512,9 +506,6 @@ class WaftStereoClassification(BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"disparity": TensorSpec()}
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class WaftStereoClassificationQuantizable(  # type: ignore[misc]
     AIMETOnnxQuantizableMixin, WaftStereoClassification
@@ -532,9 +523,6 @@ class WaftStereoClassificationQuantizable(  # type: ignore[misc]
         WaftStereoClassification.__init__(self, net)
         AIMETOnnxQuantizableMixin.__init__(self, quant_sim, onnx_bundle=onnx_bundle)
         self.collection: WaftStereo | None = None
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a8
 
     def get_calibration_data(
         self,
@@ -641,9 +629,6 @@ class WaftStereoRegression(BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"disparity": TensorSpec()}
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class WaftStereo(WorkbenchModelCollection):
     """WAFT-Stereo (DAv2S-4): warping-based iterative stereo disparity estimation."""
@@ -664,6 +649,15 @@ class WaftStereo(WorkbenchModelCollection):
         self.encoder = encoder
         self.classification = classification
         self.regression = regression
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "encoder": Precision.w8a16,
+            "classification": Precision.w8a8,
+            "regression": Precision.float,
+        }[component_name]
 
     @classmethod
     def from_pretrained(

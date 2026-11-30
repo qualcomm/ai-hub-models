@@ -211,9 +211,6 @@ class AGPoseBackbone(BaseModel):
             c.float(),  # (B, 3)
         )
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
     def get_input_spec(
         self,
         batch_size: int = 1,
@@ -410,9 +407,6 @@ class AGPoseRotationHead(BaseModel):
         """
         r, t, s = self.model(pre_pose_feat, c)
         return r.float(), t.float(), s.float()
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
     def get_input_spec(self, batch_size: int = 1) -> InputSpec:
         return {

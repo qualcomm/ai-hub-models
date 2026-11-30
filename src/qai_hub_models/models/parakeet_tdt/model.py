@@ -132,9 +132,6 @@ class ParakeetEncoder(BaseModel):
             ),
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
     def get_hub_compile_options(
         self,
         target_runtime: TargetRuntime,
@@ -282,9 +279,6 @@ class ParakeetDecoder(BaseModel):
             ),
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a8_mixed_fp16
-
     def get_hub_compile_options(
         self,
         target_runtime: TargetRuntime,
@@ -383,9 +377,6 @@ class ParakeetJoint(BaseModel):
             ),
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a8_mixed_fp16
-
     @staticmethod
     def get_hub_litemp_percentage(precision: Precision) -> float:
         """Return the Lite-MP FP16 override percentage.
@@ -452,17 +443,11 @@ class ParakeetTDT(WorkbenchModelCollection):
             if component_name == "joint":
                 return Precision.w8a8_mixed_fp16
             return Precision.w8a8
-        return super().get_component_mixed_precision(component_name, precision)
-
-    def get_component_litemp_percentage(
-        self, component_name: str, precision: Precision
-    ) -> float | None:
-        if component_name == "joint" and precision in (
-            Precision.mixed,
-            Precision.mixed_with_float,
-        ):
-            return LITEMP_PERCENTAGE
-        return None
+        return {
+            "encoder": Precision.float,
+            "decoder": Precision.w8a8_mixed_fp16,
+            "joint": Precision.w8a8_mixed_fp16,
+        }[component_name]
 
     @classmethod
     def from_pretrained(cls, hf_model_id: str = HF_MODEL_ID) -> Self:

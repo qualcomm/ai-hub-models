@@ -188,9 +188,6 @@ class BEVDetEncoder(BaseModel):
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return PandaSetBevDataset
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a8_mixed_int16
-
     def get_hub_litemp_percentage(self, _: Precision) -> float:
         return 5
 
@@ -328,10 +325,6 @@ class BEVDetPooler(BaseModel):
             inference_options += " --compute_unit cpu"
         return inference_options
 
-    def component_precision(self) -> Precision:
-        # No learned weights and needs fp32 for the cumsum.
-        return Precision.float
-
 
 class BEVDetDecoder(BaseModel):
     """
@@ -457,9 +450,6 @@ class BEVDetDecoder(BaseModel):
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return PandaSetBevDataset
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16_mixed_fp16
-
     def get_hub_litemp_percentage(self, _: Precision) -> float:
         """Returns the Lite-MP percentage value for the specified mixed precision quantization."""
         return 5
@@ -477,6 +467,16 @@ class BEVDet(WorkbenchModelCollection):
         self.pooler = pooler
         self.decoder = decoder
         self.bboxcoder = decoder.bboxcoder
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "encoder": Precision.w8a8_mixed_int16,
+            # Pooler has no learned weights and needs fp32 for the cumsum.
+            "pooler": Precision.float,
+            "decoder": Precision.w8a16_mixed_fp16,
+        }[component_name]
 
     def get_input_spec(
         self,

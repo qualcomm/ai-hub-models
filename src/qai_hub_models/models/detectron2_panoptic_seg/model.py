@@ -230,9 +230,6 @@ class Detectron2PanopticProposalGenerator(Detectron2):
         """Lite-MP percentage for mixed-precision quantization."""
         return HUB_LITEMP_PERCENTAGE
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
     def get_input_spec(
         self,
         batch_size: int = 1,
@@ -436,9 +433,6 @@ class Detectron2PanopticROIHead(Detectron2):
         """Lite-MP percentage for mixed-precision quantization."""
         return HUB_LITEMP_PERCENTAGE
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a8
-
     def get_input_spec(
         self,
         head_height: int = 200,
@@ -544,6 +538,14 @@ class Detectron2PanopticSeg(WorkbenchModelCollection):
         )
         self.proposal_generator = proposal_generator
         self.roi_head = roi_head
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "proposal_generator": Precision.w8a16,
+            "roi_head": Precision.w8a8,
+        }[component_name]
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return Detectron2PanopticCocoDataset

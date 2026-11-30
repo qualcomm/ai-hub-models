@@ -67,15 +67,9 @@ class Decoder_KO(Decoder):
     def from_pretrained(cls) -> Self:
         return cls(get_tts_object(TTSLanguage.KOREAN))
 
-    def component_precision(self) -> Precision:
-        return Precision.float
-
 
 class BertWrapper_KO(BertWrapper):
     language = TTSLanguage.KOREAN
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
 
 
 class MeloTTS_KO(MeloTTS):
@@ -94,3 +88,16 @@ class MeloTTS_KO(MeloTTS):
             charsiu_encoder=T5Encoder.from_pretrained(),
             charsiu_decoder=T5Decoder.from_pretrained(),
         )
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "encoder": Precision.float,
+            "sdp": Precision.float,
+            "flow": Precision.w8a16,
+            "decoder": Precision.float,
+            "bert_wrapper": Precision.w8a16,
+            "charsiu_encoder": Precision.float,
+            "charsiu_decoder": Precision.float,
+        }[component_name]

@@ -157,10 +157,6 @@ class Gemma4VisionEncoder(BaseModel):
     ) -> torch.Tensor:
         return self.veg(pixel_values, image_position_ids)
 
-    def component_precision(self) -> Precision:
-        """Precision this VEG is compiled at (float=FP16 today)."""
-        return self._precision
-
     @classmethod
     def from_pretrained(
         cls,
@@ -335,10 +331,10 @@ class Gemma4VisionEncoder(BaseModel):
 
         The collection export passes the *text* precision (w4a16) down to every
         component, so an unsupported precision is narrowed to the VEG's own
-        ``component_precision()`` rather than emitted verbatim.
+        own precision rather than emitted verbatim.
         """
         if precision not in self.supported_precisions:
-            precision = self.component_precision()
+            precision = self._precision
         compile_options = super().get_hub_compile_options(
             target_runtime,
             precision,

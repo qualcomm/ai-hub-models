@@ -125,12 +125,7 @@ def _add_truncate_64bit_compile_options(
 
 
 class _GroundingDINOTComponentMixin(BaseModel):
-    """Shared get_hub_compile_options() for the three collection components.
-
-    Subclasses must still override `component_precision()` (each component
-    has its own fixed precision); BaseModel's version raises NotImplementedError
-    until they do.
-    """
+    """Shared get_hub_compile_options() for the three collection components."""
 
     def get_hub_compile_options(
         self,
@@ -140,11 +135,6 @@ class _GroundingDINOTComponentMixin(BaseModel):
         device: Device | None = None,
         context_graph_name: str | None = None,
     ) -> str:
-        # The collection export passes the collection-wide precision (e.g.
-        # mixed_with_float, which carries no quantize dtype of its own) to
-        # every component, so narrow it to this component's own precision.
-        if precision in (Precision.mixed, Precision.mixed_with_float):
-            precision = self.component_precision()
         compile_options = super().get_hub_compile_options(
             target_runtime, precision, other_compile_options, device, context_graph_name
         )
@@ -453,9 +443,6 @@ class GroundingDINOTCollectionVision(_GroundingDINOTComponentMixin):
             spec[f"src_{i}"] = TensorSpec()
         return spec
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class GroundingDINOTCollectionBert(_GroundingDINOTComponentMixin):
     """BERT text-encoder half of GroundingDINO-T.
@@ -538,9 +525,6 @@ class GroundingDINOTCollectionBert(_GroundingDINOTComponentMixin):
 
     def get_output_spec(self) -> OutputSpec:
         return {"encoded_text": TensorSpec()}
-
-    def component_precision(self) -> Precision:
-        return Precision.float
 
 
 class GroundingDINOTCollectionFusionDecoder(_GroundingDINOTComponentMixin):
@@ -720,9 +704,6 @@ class GroundingDINOTCollectionFusionDecoder(_GroundingDINOTComponentMixin):
             "pred_boxes": TensorSpec(),
         }
 
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
-
 
 class GroundingDINOTCollection(WorkbenchModelCollection):
     """GroundingDINO-T collection split into vision, bert, and fusion_decoder
@@ -737,6 +718,15 @@ class GroundingDINOTCollection(WorkbenchModelCollection):
     default text) exercise text/attention-mask structure the w8a16
     quantizer never saw during calibration and are not separately validated.
     """
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "vision": Precision.w8a16,
+            "bert": Precision.float,
+            "fusion_decoder": Precision.w8a16,
+        }[component_name]
 
     def __init__(
         self,

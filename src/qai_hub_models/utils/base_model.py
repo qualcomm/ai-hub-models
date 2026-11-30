@@ -159,19 +159,6 @@ class WorkbenchModel(ABC, FromPretrainedProtocol, EvaluatableModelProtocol):
         """
         return None
 
-    def component_precision(self) -> Precision:
-        """
-        If this is a component in a collection model, the parent model may declare
-        a "variable" precision, where different components use different precisions.
-
-        Returns
-        -------
-        Precision
-            The precision to which this model should be quantized when the parent
-            collection model uses "variable" precision.
-        """
-        raise NotImplementedError("This model does not support mixed precision.")
-
     # -- Less likely, but subclasses may override these --
 
     def get_output_names(self) -> list[str]:

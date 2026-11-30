@@ -11,7 +11,6 @@ from transformers import T5ForConditionalGeneration
 from transformers.models.t5.modeling_t5 import T5Attention
 from typing_extensions import Self
 
-from qai_hub_models import Precision
 from qai_hub_models.models.templates.common import replace_module_recursively
 from qai_hub_models.models.templates.voiceai_tts.t5_attention import T5AttentionMod
 from qai_hub_models.utils.base_model import BaseModel
@@ -112,9 +111,6 @@ class T5Encoder(BaseModel):
     def from_pretrained(cls) -> Self:
         t5model = T5ForConditionalGeneration.from_pretrained(CHARSIU_MODEL_ID).eval()
         return cls(t5model)
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
 
 
 class T5Decoder(BaseModel):
@@ -273,6 +269,3 @@ class T5Decoder(BaseModel):
     def from_pretrained(cls) -> Self:
         t5model = T5ForConditionalGeneration.from_pretrained(CHARSIU_MODEL_ID).eval()
         return cls(t5model, MAX_NUM_INPUT_IDS)
-
-    def component_precision(self) -> Precision:
-        return Precision.w8a16
