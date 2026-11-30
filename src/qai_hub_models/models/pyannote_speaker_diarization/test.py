@@ -43,6 +43,7 @@ def test_numerics() -> None:
     seg = PyannoteSegmentation.from_pretrained()
     seg.eval()
 
+    torch.manual_seed(0)
     waveforms = torch.randn(1, 1, SEG_DURATION_FRAMES)
     with torch.no_grad():
         out_orig = orig(waveforms)
