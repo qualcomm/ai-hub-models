@@ -1,31 +1,34 @@
-name: IGEV-PlusPlus
-id: igev_plusplus
-headline: Real-time iterative geometry encoding for stereo matching and disparity estimation.
-domain: Computer Vision
 description: IGEV++ RT is the real-time variant of IGEV++ for stereo matching and disparity estimation using lightweight geometry encoding volumes and iterative GRU-based refinement.
-use_case: Depth Estimation
-tags: []
+disabled_paths:
+- precision: PRECISION_FLOAT
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+  scorecard_failure: 'Failing jobs: jp1kn4m7g'
+- precision: PRECISION_FLOAT
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
+  scorecard_failure: 'Failing jobs: j5698ykn5'
+domain: MODEL_DOMAIN_COMPUTER_VISION
+external_repos:
+- commit_sha: 099dec97989780d151700459c682df1cc2c18e88
+  name: igev_plusplus
+  patches_filename: igev_plusplus_patches.diff
+  repo_url: https://github.com/gangweiX/IGEV-plusplus.git
+has_on_target_demo: true
+headline: Real-time iterative geometry encoding for stereo matching and disparity estimation.
+id: igev_plusplus
+license_type: MODEL_LICENSE_MIT
+license_url: https://github.com/gangweiX/IGEV-plusplus/blob/main/LICENSE
+name: IGEV-PlusPlus
 numerics_benchmark:
   dataset_name: sceneflow_ft3d
   metric_name: EPE
   source: AI Hub Models Reference Eval
   unit: px
   value: 0.5546
-
-license_type: mit
-research_paper: https://arxiv.org/abs/2409.00638
-research_paper_title: "IGEV++: Iterative Multi-range Geometry Encoding Volumes for Stereo Matching"
-source_repo: https://github.com/gangweiX/IGEV-plusplus
-license: https://github.com/gangweiX/IGEV-plusplus/blob/main/LICENSE
-external_repos:
-  igev_plusplus:
-    repo_url: https://github.com/gangweiX/IGEV-plusplus.git
-    commit_sha: 099dec97989780d151700459c682df1cc2c18e88
-    patches_filename: igev_plusplus_patches.diff
 requires_aot_prepare: true
+research_paper: https://arxiv.org/abs/2409.00638
+research_paper_title: 'IGEV++: Iterative Multi-range Geometry Encoding Volumes for Stereo Matching'
+source_repo: https://github.com/gangweiX/IGEV-plusplus
 templates:
 - corevision
 - stereo_depth
-supported_precisions:
-- float
-has_on_target_demo: true
+use_case: MODEL_USE_CASE_DEPTH_ESTIMATION

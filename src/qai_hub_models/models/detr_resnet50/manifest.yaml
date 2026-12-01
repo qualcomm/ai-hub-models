@@ -1,4 +1,8 @@
 description: DETR is a machine learning model that can detect objects (trained on COCO dataset).
+disabled_paths:
+- precision: PRECISION_W8A16_MIXED_FP16
+  runtime: RUNTIME_QNN_DLC
+  scorecard_failure: 'Failing jobs: j56976j75'
 domain: MODEL_DOMAIN_COMPUTER_VISION
 has_on_target_demo: true
 headline: Transformer based object detector with ResNet50 backbone.

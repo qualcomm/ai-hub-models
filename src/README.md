@@ -387,7 +387,6 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [OWL-V2](https://aihub.qualcomm.com/models/owlv2) | `qai_hub_models.models.owlv2` |
 | [OWL-ViT](https://aihub.qualcomm.com/models/owl_vit) | `qai_hub_models.models.owl_vit` |
 | [PPE-Detection](https://aihub.qualcomm.com/models/gear_guard_net) | `qai_hub_models.models.gear_guard_net` |
-| [Person-Foot-Detection](https://aihub.qualcomm.com/models/foot_track_net) | `qai_hub_models.models.foot_track_net` |
 | [RF-DETR](https://aihub.qualcomm.com/models/rf_detr) | `qai_hub_models.models.rf_detr` |
 | [RTMDet](https://aihub.qualcomm.com/models/rtmdet) | `qai_hub_models.models.rtmdet` |
 | [ResNet34-SSD](https://aihub.qualcomm.com/models/resnet34_ssd1200) | `qai_hub_models.models.resnet34_ssd1200` |
@@ -459,6 +458,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | | |
 | [EasyOCR](https://aihub.qualcomm.com/models/easyocr) | `qai_hub_models.models.easyocr` |
 | [GR00TN1.5](https://aihub.qualcomm.com/models/grootn15) | `qai_hub_models.models.grootn15` |
+| [GR00TN1.7](https://aihub.qualcomm.com/models/grootn17) | `qai_hub_models.models.grootn17` |
 | [MiniLM-v2](https://aihub.qualcomm.com/models/minilm_v2) | `qai_hub_models.models.minilm_v2` |
 | [OpenAI-Clip](https://aihub.qualcomm.com/models/openai_clip) | `qai_hub_models.models.openai_clip` |
 | [OpusMT-De-En](https://aihub.qualcomm.com/models/opus_mt_de_en) | `qai_hub_models.models.opus_mt_de_en` |
@@ -514,6 +514,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [NeuTTS-2E](https://aihub.qualcomm.com/models/neutts_2e) | `qai_hub_models.models.neutts_2e` |
 | [PiperTTS-DE](https://aihub.qualcomm.com/models/pipertts_de) | `qai_hub_models.models.pipertts_de` |
 | [PiperTTS-EN](https://aihub.qualcomm.com/models/pipertts_en) | `qai_hub_models.models.pipertts_en` |
+| [PiperTTS-EN-Amy](https://aihub.qualcomm.com/models/pipertts_en_amy) | `qai_hub_models.models.pipertts_en_amy` |
 | [PiperTTS-IT](https://aihub.qualcomm.com/models/pipertts_it) | `qai_hub_models.models.pipertts_it` |
 | | |
 | **Voice Activity Detection**

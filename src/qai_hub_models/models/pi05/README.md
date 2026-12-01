@@ -22,7 +22,7 @@ qai-hub-models perf Pi0.5
 qai-hub-models numerics Pi0.5
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch Pi0.5 --runtime qnn_context_binary --precision mixed
+qai-hub-models fetch Pi0.5 --runtime precompiled_qnn_onnx --precision mixed
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

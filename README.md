@@ -387,7 +387,6 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [OWL-V2](https://aihub.qualcomm.com/models/owlv2) | [qai_hub_models.models.owlv2](src/qai_hub_models/models/owlv2/README.md) |
 | [OWL-ViT](https://aihub.qualcomm.com/models/owl_vit) | [qai_hub_models.models.owl_vit](src/qai_hub_models/models/owl_vit/README.md) |
 | [PPE-Detection](https://aihub.qualcomm.com/models/gear_guard_net) | [qai_hub_models.models.gear_guard_net](src/qai_hub_models/models/gear_guard_net/README.md) |
-| [Person-Foot-Detection](https://aihub.qualcomm.com/models/foot_track_net) | [qai_hub_models.models.foot_track_net](src/qai_hub_models/models/foot_track_net/README.md) |
 | [RF-DETR](https://aihub.qualcomm.com/models/rf_detr) | [qai_hub_models.models.rf_detr](src/qai_hub_models/models/rf_detr/README.md) |
 | [RTMDet](https://aihub.qualcomm.com/models/rtmdet) | [qai_hub_models.models.rtmdet](src/qai_hub_models/models/rtmdet/README.md) |
 | [ResNet34-SSD](https://aihub.qualcomm.com/models/resnet34_ssd1200) | [qai_hub_models.models.resnet34_ssd1200](src/qai_hub_models/models/resnet34_ssd1200/README.md) |
@@ -459,6 +458,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | | |
 | [EasyOCR](https://aihub.qualcomm.com/models/easyocr) | [qai_hub_models.models.easyocr](src/qai_hub_models/models/easyocr/README.md) |
 | [GR00TN1.5](https://aihub.qualcomm.com/models/grootn15) | [qai_hub_models.models.grootn15](src/qai_hub_models/models/grootn15/README.md) |
+| [GR00TN1.7](https://aihub.qualcomm.com/models/grootn17) | [qai_hub_models.models.grootn17](src/qai_hub_models/models/grootn17/README.md) |
 | [MiniLM-v2](https://aihub.qualcomm.com/models/minilm_v2) | [qai_hub_models.models.minilm_v2](src/qai_hub_models/models/minilm_v2/README.md) |
 | [OpenAI-Clip](https://aihub.qualcomm.com/models/openai_clip) | [qai_hub_models.models.openai_clip](src/qai_hub_models/models/openai_clip/README.md) |
 | [OpusMT-De-En](https://aihub.qualcomm.com/models/opus_mt_de_en) | [qai_hub_models.models.opus_mt_de_en](src/qai_hub_models/models/opus_mt_de_en/README.md) |
@@ -514,6 +514,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [NeuTTS-2E](https://aihub.qualcomm.com/models/neutts_2e) | [qai_hub_models.models.neutts_2e](src/qai_hub_models/models/neutts_2e/README.md) |
 | [PiperTTS-DE](https://aihub.qualcomm.com/models/pipertts_de) | [qai_hub_models.models.pipertts_de](src/qai_hub_models/models/pipertts_de/README.md) |
 | [PiperTTS-EN](https://aihub.qualcomm.com/models/pipertts_en) | [qai_hub_models.models.pipertts_en](src/qai_hub_models/models/pipertts_en/README.md) |
+| [PiperTTS-EN-Amy](https://aihub.qualcomm.com/models/pipertts_en_amy) | [qai_hub_models.models.pipertts_en_amy](src/qai_hub_models/models/pipertts_en_amy/README.md) |
 | [PiperTTS-IT](https://aihub.qualcomm.com/models/pipertts_it) | [qai_hub_models.models.pipertts_it](src/qai_hub_models/models/pipertts_it/README.md) |
 | | |
 | **Voice Activity Detection**

@@ -5,14 +5,70 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 85
       min: 1
-    inference_time_milliseconds: 33.559
+    inference_time_milliseconds: 33.994
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jgj8oo8x5
+    id: jp1kn1x2g
+    status: Passed
+  runtime: RUNTIME_TFLITE
+  tool_versions:
+    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Arduino VENTUNO Q
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 3
+      min: 0
+    inference_time_milliseconds: 32.28
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgdydm1eg
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Arduino VENTUNO Q
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 10
+      min: 1
+    inference_time_milliseconds: 42.69
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgo7l96q5
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing IQ-9075 EVK
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 84
+      min: 0
+    inference_time_milliseconds: 30.122
+    layer_counts:
+      npu: 569
+      total: 569
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j571en3l5
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -22,16 +78,90 @@ performance_metrics:
   device: Dragonwing IQ-9075 EVK
   metrics:
     estimated_peak_memory_range_mb:
-      max: 84
-      min: 1
-    inference_time_milliseconds: 29.821
+      max: 5
+      min: 2
+    inference_time_milliseconds: 30.011
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j5w0lr63p
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing IQ-9075 EVK
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 11
+      min: 3
+    inference_time_milliseconds: 41.166
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jpvyln6kp
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing IQ-X7181
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 0
+      min: 0
+    inference_time_milliseconds: 24.215
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j5698ml05
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing IQ-X7181
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 71
+      min: 71
+    inference_time_milliseconds: 32.976
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgkw2kxwg
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing Q-8750
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 230
+      min: 7
+    inference_time_milliseconds: 13.128
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: j5wr8806p
+    id: jp08m9q65
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -41,16 +171,53 @@ performance_metrics:
   device: Dragonwing Q-8750
   metrics:
     estimated_peak_memory_range_mb:
-      max: 222
+      max: 191
+      min: 4
+    inference_time_milliseconds: 13.422
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp8dervx5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Dragonwing Q-8750
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 197
+      min: 9
+    inference_time_milliseconds: 20.672
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jprml730g
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: QCS8550 (Proxy)
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 3
       min: 1
-    inference_time_milliseconds: 13.212
+    inference_time_milliseconds: 24.083
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jp1m77m2p
+    id: j5w0lzn6p
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -60,111 +227,207 @@ performance_metrics:
   device: QCS8550 (Proxy)
   metrics:
     estimated_peak_memory_range_mb:
-      max: 3
-      min: 1
-    inference_time_milliseconds: 23.945
+      max: 2
+      min: 0
+    inference_time_milliseconds: 24.575
     layer_counts:
-      npu: 569
-      total: 569
+      npu: 559
+      total: 559
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jgo9oo9xg
+    id: jg97zqnl5
     status: Passed
-  runtime: RUNTIME_TFLITE
+  runtime: RUNTIME_QNN_DLC
   tool_versions:
-    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: QCS8550 (Proxy)
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 77
+      min: 0
+    inference_time_milliseconds: 33.189
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j56980465
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: Yolo-R
   device: SA7255P ADP
   metrics:
     estimated_peak_memory_range_mb:
-      max: 219
+      max: 41
+      min: 17
+    inference_time_milliseconds: 297.589
+    layer_counts:
+      cpu: 61
+      gpu: 508
+      total: 569
+    primary_compute_unit: GPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgj6rymxp
+    status: Passed
+  runtime: RUNTIME_TFLITE
+  tool_versions:
+    litert: 1.4.2
+- component: Yolo-R
+  device: SA8255P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 218
       min: 1
-    inference_time_milliseconds: 90.74
+    inference_time_milliseconds: 29.282
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jp0xddx6p
+    id: jgzqly9kg
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
     litert: 1.4.2
     qairt: 2.51.0.260929181845
-- component: Yolo-R
-  device: SA8255P ADP
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 41
-      min: 17
-    inference_time_milliseconds: 133.821
-    layer_counts:
-      cpu: 77
-      gpu: 508
-      total: 585
-    primary_compute_unit: GPU
-  precision: PRECISION_FLOAT
-  profile_job:
-    id: j5wlrmk4p
-    status: Passed
-  runtime: RUNTIME_TFLITE
 - component: Yolo-R
   device: SA8295P ADP
   metrics:
     estimated_peak_memory_range_mb:
       max: 272
       min: 1
-    inference_time_milliseconds: 36.787
+    inference_time_milliseconds: 36.827
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jp8k66kxp
+    id: jpe07x11g
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
     litert: 1.4.2
     qairt: 2.51.0.260929181845
 - component: Yolo-R
+  device: SA8295P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 240
+      min: 0
+    inference_time_milliseconds: 38.026
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jpe07x31g
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
   device: SA8650P ADP
   metrics:
     estimated_peak_memory_range_mb:
-      max: 41
-      min: 17
-    inference_time_milliseconds: 133.821
-    layer_counts:
-      cpu: 77
-      gpu: 508
-      total: 585
-    primary_compute_unit: GPU
-  precision: PRECISION_FLOAT
-  profile_job:
-    id: j5wlrmk4p
-    status: Passed
-  runtime: RUNTIME_TFLITE
-- component: Yolo-R
-  device: Samsung Galaxy S22 5G
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 373
-      min: 0
-    inference_time_milliseconds: 42.474
+      max: 218
+      min: 1
+    inference_time_milliseconds: 29.282
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jg9qkk2vp
+    id: jgzqly9kg
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
     litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: SA8775P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 218
+      min: 1
+    inference_time_milliseconds: 29.282
+    layer_counts:
+      npu: 569
+      total: 569
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgzqly9kg
+    status: Passed
+  runtime: RUNTIME_TFLITE
+  tool_versions:
+    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S22 5G
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 374
+      min: 1
+    inference_time_milliseconds: 42.675
+    layer_counts:
+      npu: 569
+      total: 569
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp3lz7ylp
+    status: Passed
+  runtime: RUNTIME_TFLITE
+  tool_versions:
+    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S22 5G
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 297
+      min: 0
+    inference_time_milliseconds: 42.615
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp46y40v5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S22 5G
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 307
+      min: 0
+    inference_time_milliseconds: 50.0
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp1knmz8g
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: Yolo-R
   device: Samsung Galaxy S24
@@ -188,16 +451,72 @@ performance_metrics:
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
-      max: 222
-      min: 1
-    inference_time_milliseconds: 13.212
+      max: 230
+      min: 7
+    inference_time_milliseconds: 13.128
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jp1m77m2p
+    id: jp08m9q65
+    status: Passed
+  runtime: RUNTIME_TFLITE
+  tool_versions:
+    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S25
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 191
+      min: 4
+    inference_time_milliseconds: 13.422
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp8dervx5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S25
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 197
+      min: 9
+    inference_time_milliseconds: 20.672
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jprml730g
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S26
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 228
+      min: 1
+    inference_time_milliseconds: 11.226
+    layer_counts:
+      npu: 569
+      total: 569
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgkw20n2g
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -207,16 +526,53 @@ performance_metrics:
   device: Samsung Galaxy S26
   metrics:
     estimated_peak_memory_range_mb:
-      max: 227
+      max: 192
+      min: 0
+    inference_time_milliseconds: 12.436
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgkw20m2g
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S26
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 194
       min: 1
-    inference_time_milliseconds: 11.21
+    inference_time_milliseconds: 20.634
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jpykoy38g
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon 8 Elite Extreme Gen 6 QRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 223
+      min: 1
+    inference_time_milliseconds: 7.578
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jgdm88meg
+    id: jp3lz73lp
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -226,16 +582,53 @@ performance_metrics:
   device: Snapdragon 8 Elite Extreme Gen 6 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 224
+      max: 188
+      min: 0
+    inference_time_milliseconds: 10.522
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgl9y8r8g
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon 8 Elite Extreme Gen 6 QRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 194
+      min: 0
+    inference_time_milliseconds: 18.996
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp8dekyk5
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon 8 Elite Gen 6 QRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 219
       min: 1
-    inference_time_milliseconds: 7.533
+    inference_time_milliseconds: 10.336
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jgnwoowrg
+    id: j5698mj05
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -245,16 +638,127 @@ performance_metrics:
   device: Snapdragon 8 Elite Gen 6 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 219
+      max: 183
+      min: 0
+    inference_time_milliseconds: 10.585
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j5qxl1o4p
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon 8 Elite Gen 6 QRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 194
+      min: 6
+    inference_time_milliseconds: 22.582
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp08mx095
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon X Elite CRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 0
+      min: 0
+    inference_time_milliseconds: 24.215
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j5698ml05
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon X Elite CRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 71
+      min: 71
+    inference_time_milliseconds: 32.976
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgkw2kxwg
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon X2 Elite CRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 0
+      min: 0
+    inference_time_milliseconds: 12.689
+    layer_counts:
+      npu: 559
+      total: 559
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgo7lwqx5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon X2 Elite CRD
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 5
+      min: 5
+    inference_time_milliseconds: 21.194
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j5qxldqnp
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon XR2 Gen 2
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 374
       min: 1
-    inference_time_milliseconds: 10.328
+    inference_time_milliseconds: 42.675
     layer_counts:
       npu: 569
       total: 569
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: j5mloolwg
+    id: jp3lz7ylp
     status: Passed
   runtime: RUNTIME_TFLITE
   tool_versions:
@@ -264,35 +768,53 @@ performance_metrics:
   device: Snapdragon XR2 Gen 2
   metrics:
     estimated_peak_memory_range_mb:
-      max: 373
+      max: 297
       min: 0
-    inference_time_milliseconds: 42.474
+    inference_time_milliseconds: 42.615
     layer_counts:
-      npu: 569
-      total: 569
+      npu: 559
+      total: 559
     primary_compute_unit: NPU
   precision: PRECISION_FLOAT
   profile_job:
-    id: jg9qkk2vp
+    id: jp46y40v5
     status: Passed
-  runtime: RUNTIME_TFLITE
+  runtime: RUNTIME_QNN_DLC
   tool_versions:
-    litert: 1.4.2
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Snapdragon XR2 Gen 2
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 307
+      min: 0
+    inference_time_milliseconds: 50.0
+    layer_counts:
+      npu: 548
+      total: 548
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp1knmz8g
+    status: Passed
+  runtime: RUNTIME_ONNX
+  tool_versions:
+    onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: Yolo-R
   device: Arduino VENTUNO Q
   metrics:
     estimated_peak_memory_range_mb:
-      max: 8
-      min: 2
-    inference_time_milliseconds: 13.331
+      max: 10
+      min: 5
+    inference_time_milliseconds: 13.576
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp2z446rp
+    id: j571e80v5
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -301,16 +823,16 @@ performance_metrics:
   device: Arduino VENTUNO Q
   metrics:
     estimated_peak_memory_range_mb:
-      max: 7
-      min: 1
-    inference_time_milliseconds: 21.527
+      max: 11
+      min: 7
+    inference_time_milliseconds: 21.653
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgkkoomwg
+    id: j5qxld2op
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -320,16 +842,16 @@ performance_metrics:
   device: Dragonwing IQ-9075 EVK
   metrics:
     estimated_peak_memory_range_mb:
-      max: 7
-      min: 2
-    inference_time_milliseconds: 15.074
+      max: 12
+      min: 7
+    inference_time_milliseconds: 14.777
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp0xddq9p
+    id: jprml780g
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -338,16 +860,16 @@ performance_metrics:
   device: Dragonwing IQ-9075 EVK
   metrics:
     estimated_peak_memory_range_mb:
-      max: 7
-      min: 1
-    inference_time_milliseconds: 23.091
+      max: 11
+      min: 7
+    inference_time_milliseconds: 23.078
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jglqoorjp
+    id: jgo7l91k5
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -357,16 +879,16 @@ performance_metrics:
   device: Dragonwing IQ-X7181
   metrics:
     estimated_peak_memory_range_mb:
-      max: 2
-      min: 2
-    inference_time_milliseconds: 15.097
+      max: 7
+      min: 7
+    inference_time_milliseconds: 15.059
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp8k66okp
+    id: j571e82v5
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -375,16 +897,16 @@ performance_metrics:
   device: Dragonwing IQ-X7181
   metrics:
     estimated_peak_memory_range_mb:
-      max: 37
-      min: 37
-    inference_time_milliseconds: 23.114
+      max: 32
+      min: 32
+    inference_time_milliseconds: 23.285
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgdm88lrg
+    id: j5qxld3op
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -395,15 +917,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 301
-      min: 5
-    inference_time_milliseconds: 135.794
+      min: 4
+    inference_time_milliseconds: 147.86
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgdm889rg
+    id: jpvyln0kp
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -412,16 +934,16 @@ performance_metrics:
   device: Dragonwing Q-7790
   metrics:
     estimated_peak_memory_range_mb:
-      max: 288
+      max: 289
       min: 2
-    inference_time_milliseconds: 18.769
+    inference_time_milliseconds: 18.943
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp1m7708p
+    id: jgkw2kewg
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -430,16 +952,16 @@ performance_metrics:
   device: Dragonwing Q-7790
   metrics:
     estimated_peak_memory_range_mb:
-      max: 315
-      min: 3
-    inference_time_milliseconds: 33.636
+      max: 318
+      min: 5
+    inference_time_milliseconds: 33.72
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j560rrj65
+    id: jpvylnvrp
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -450,15 +972,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 286
-      min: 2
-    inference_time_milliseconds: 6.956
+      min: 0
+    inference_time_milliseconds: 7.022
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jg9qkkvlp
+    id: jpykoy18g
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -468,15 +990,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 306
-      min: 2
-    inference_time_milliseconds: 13.811
+      min: 0
+    inference_time_milliseconds: 13.752
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j5qdzzkng
+    id: jgkw2kqng
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -487,15 +1009,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 9
-      min: 4
-    inference_time_milliseconds: 48.747
+      min: 5
+    inference_time_milliseconds: 49.715
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp1m77l8p
+    id: jgl9yq4jg
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -504,16 +1026,16 @@ performance_metrics:
   device: QCS8550 (Proxy)
   metrics:
     estimated_peak_memory_range_mb:
-      max: 4
-      min: 2
-    inference_time_milliseconds: 14.125
+      max: 12
+      min: 5
+    inference_time_milliseconds: 14.191
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j5mloo2dg
+    id: j5w0lr23p
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -522,16 +1044,16 @@ performance_metrics:
   device: QCS8550 (Proxy)
   metrics:
     estimated_peak_memory_range_mb:
-      max: 40
-      min: 0
-    inference_time_milliseconds: 22.238
+      max: 13
+      min: 5
+    inference_time_milliseconds: 22.11
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp0xdd79p
+    id: jprml7y7g
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -541,34 +1063,34 @@ performance_metrics:
   device: SA8255P ADP
   metrics:
     estimated_peak_memory_range_mb:
-      max: 310
+      max: 271
       min: 1
-    inference_time_milliseconds: 15.488
-    layer_counts:
-      npu: 563
-      total: 563
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jgnn290rg
-    status: Passed
-  runtime: RUNTIME_QNN_DLC
-  tool_versions:
-    qairt: 2.45.0.260326154327
-- component: Yolo-R
-  device: SA8295P ADP
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 274
-      min: 0
-    inference_time_milliseconds: 19.12
+    inference_time_milliseconds: 14.514
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgj8oomv5
+    id: jp8dek2k5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: SA8295P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 274
+      min: 0
+    inference_time_milliseconds: 19.121
+    layer_counts:
+      npu: 560
+      total: 560
+    primary_compute_unit: NPU
+  precision: PRECISION_W8A16
+  profile_job:
+    id: jpykoyz8g
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -577,34 +1099,34 @@ performance_metrics:
   device: SA8650P ADP
   metrics:
     estimated_peak_memory_range_mb:
-      max: 310
+      max: 271
       min: 1
-    inference_time_milliseconds: 15.488
-    layer_counts:
-      npu: 563
-      total: 563
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jgnn290rg
-    status: Passed
-  runtime: RUNTIME_QNN_DLC
-  tool_versions:
-    qairt: 2.45.0.260326154327
-- component: Yolo-R
-  device: Samsung Galaxy S22 5G
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 339
-      min: 2
-    inference_time_milliseconds: 21.788
+    inference_time_milliseconds: 14.514
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jpen88j1p
+    id: jp8dek2k5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: SA8775P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 271
+      min: 1
+    inference_time_milliseconds: 14.514
+    layer_counts:
+      npu: 560
+      total: 560
+    primary_compute_unit: NPU
+  precision: PRECISION_W8A16
+  profile_job:
+    id: jp8dek2k5
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -613,16 +1135,34 @@ performance_metrics:
   device: Samsung Galaxy S22 5G
   metrics:
     estimated_peak_memory_range_mb:
-      max: 369
-      min: 0
-    inference_time_milliseconds: 29.346
+      max: 341
+      min: 2
+    inference_time_milliseconds: 22.026
+    layer_counts:
+      npu: 560
+      total: 560
+    primary_compute_unit: NPU
+  precision: PRECISION_W8A16
+  profile_job:
+    id: jgj6r8vvp
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Yolo-R
+  device: Samsung Galaxy S22 5G
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 371
+      min: 3
+    inference_time_milliseconds: 29.331
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp8k669kp
+    id: j5qxldenp
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -670,15 +1210,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 286
-      min: 2
-    inference_time_milliseconds: 6.956
+      min: 0
+    inference_time_milliseconds: 7.022
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jg9qkkvlp
+    id: jpykoy18g
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -688,15 +1228,15 @@ performance_metrics:
   metrics:
     estimated_peak_memory_range_mb:
       max: 306
-      min: 2
-    inference_time_milliseconds: 13.811
+      min: 0
+    inference_time_milliseconds: 13.752
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j5qdzzkng
+    id: jgkw2kqng
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -706,16 +1246,16 @@ performance_metrics:
   device: Samsung Galaxy S26
   metrics:
     estimated_peak_memory_range_mb:
-      max: 288
-      min: 2
-    inference_time_milliseconds: 5.542
+      max: 294
+      min: 7
+    inference_time_milliseconds: 5.545
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j578kkzvp
+    id: jgo7l92q5
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -724,16 +1264,16 @@ performance_metrics:
   device: Samsung Galaxy S26
   metrics:
     estimated_peak_memory_range_mb:
-      max: 316
-      min: 1
-    inference_time_milliseconds: 14.489
+      max: 321
+      min: 6
+    inference_time_milliseconds: 14.483
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jpvneexkg
+    id: j5w0lrqmp
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -743,16 +1283,16 @@ performance_metrics:
   device: Snapdragon 7 Gen 4 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 288
+      max: 289
       min: 2
-    inference_time_milliseconds: 18.769
+    inference_time_milliseconds: 18.943
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp1m7708p
+    id: jgkw2kewg
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -761,16 +1301,16 @@ performance_metrics:
   device: Snapdragon 7 Gen 4 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 315
-      min: 3
-    inference_time_milliseconds: 33.636
+      max: 318
+      min: 5
+    inference_time_milliseconds: 33.72
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j560rrj65
+    id: jpvylnvrp
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -780,16 +1320,16 @@ performance_metrics:
   device: Snapdragon 8 Elite Extreme Gen 6 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 295
+      max: 296
       min: 2
-    inference_time_milliseconds: 5.308
+    inference_time_milliseconds: 5.241
     layer_counts:
       npu: 566
       total: 566
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp2z448rp
+    id: jp1knm28g
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -800,14 +1340,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 321
       min: 3
-    inference_time_milliseconds: 15.879
+    inference_time_milliseconds: 15.978
     layer_counts:
       npu: 554
       total: 554
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jg9qkkewp
+    id: jpykoy6lg
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -817,16 +1357,16 @@ performance_metrics:
   device: Snapdragon 8 Elite Gen 6 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 263
-      min: 2
-    inference_time_milliseconds: 8.924
+      max: 261
+      min: 0
+    inference_time_milliseconds: 9.037
     layer_counts:
       npu: 565
       total: 565
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j5mloordg
+    id: jgj6r8dvp
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -835,16 +1375,16 @@ performance_metrics:
   device: Snapdragon 8 Elite Gen 6 QRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 284
-      min: 0
-    inference_time_milliseconds: 19.329
+      max: 287
+      min: 3
+    inference_time_milliseconds: 19.579
     layer_counts:
       npu: 553
       total: 553
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgz088ko5
+    id: jp46y2v15
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -854,16 +1394,16 @@ performance_metrics:
   device: Snapdragon X Elite CRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 2
-      min: 2
-    inference_time_milliseconds: 15.097
+      max: 7
+      min: 7
+    inference_time_milliseconds: 15.059
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp8k66okp
+    id: j571e82v5
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -872,16 +1412,16 @@ performance_metrics:
   device: Snapdragon X Elite CRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 37
-      min: 37
-    inference_time_milliseconds: 23.114
+      max: 32
+      min: 32
+    inference_time_milliseconds: 23.285
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jgdm88lrg
+    id: j5qxld3op
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -891,16 +1431,16 @@ performance_metrics:
   device: Snapdragon X2 Elite CRD
   metrics:
     estimated_peak_memory_range_mb:
-      max: 2
-      min: 2
-    inference_time_milliseconds: 6.57
+      max: 7
+      min: 7
+    inference_time_milliseconds: 6.534
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: j5qdzz8ng
+    id: jpx8lz935
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -911,14 +1451,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 2
       min: 2
-    inference_time_milliseconds: 15.252
+    inference_time_milliseconds: 15.165
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jpxz33235
+    id: jgo7l9vk5
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -928,16 +1468,16 @@ performance_metrics:
   device: Snapdragon XR2 Gen 2
   metrics:
     estimated_peak_memory_range_mb:
-      max: 339
+      max: 341
       min: 2
-    inference_time_milliseconds: 21.788
+    inference_time_milliseconds: 22.026
     layer_counts:
       npu: 560
       total: 560
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jpen88j1p
+    id: jgj6r8vvp
     status: Passed
   runtime: RUNTIME_QNN_DLC
   tool_versions:
@@ -946,16 +1486,16 @@ performance_metrics:
   device: Snapdragon XR2 Gen 2
   metrics:
     estimated_peak_memory_range_mb:
-      max: 369
-      min: 0
-    inference_time_milliseconds: 29.346
+      max: 371
+      min: 3
+    inference_time_milliseconds: 29.331
     layer_counts:
       npu: 548
       total: 548
     primary_compute_unit: NPU
   precision: PRECISION_W8A16
   profile_job:
-    id: jp8k669kp
+    id: j5qxldenp
     status: Passed
   runtime: RUNTIME_ONNX
   tool_versions:
@@ -974,6 +1514,7 @@ supported_chipsets:
 - qualcomm-qcs6490
 - qualcomm-qcs8275
 - qualcomm-qcs8550-proxy
+- qualcomm-sa8775p
 - qualcomm-sa8650p
 - qualcomm-sa8255p
 - qualcomm-qcs8450
@@ -1018,6 +1559,9 @@ supported_devices:
 - Dragonwing RB3 Gen 2 Vision Kit
 - Arduino VENTUNO Q
 - QCS8550 (Proxy)
+- SA8775P ADP
+- SA8255P ADP
+- SA8650P ADP
 - Dragonwing Q-6690 MTP
 - Dragonwing IQ-9075 EVK
 - SA7255P ADP

@@ -1,3 +1,6 @@
+> [!WARNING]
+> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
+
 # [Person-Foot-Detection: Multi-task Human detector](https://aihub.qualcomm.com/models/foot_track_net)
 
 Real-time multiple person detection with accurate feet localization optimized for mobile and edge.
@@ -22,7 +25,7 @@ qai-hub-models perf Person-Foot-Detection
 qai-hub-models numerics Person-Foot-Detection
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch Person-Foot-Detection --runtime tflite --precision float
+qai-hub-models fetch Person-Foot-Detection --runtime qnn_context_binary --precision float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

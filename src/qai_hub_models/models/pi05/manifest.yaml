@@ -1,5 +1,9 @@
 default_device: Dragonwing IQ-9075 EVK
 description: Pi0.5 is a vision-language-action model that co-trains on diverse data sources (robot demos, web data, semantic subtasks) to enable open-world generalization for long-horizon robotic manipulation.
+disabled_paths:
+- precision: PRECISION_MIXED
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+  scorecard_failure: 'Failing jobs: jg97z2jw5'
 domain: MODEL_DOMAIN_MULTIMODAL
 headline: State-of-the-art generalist robotic foundation model trained on vision, language, and action to enable dexterous, zero-shot physical task execution across diverse robot platforms.
 id: pi05

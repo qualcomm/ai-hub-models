@@ -1,6 +1,3 @@
-> [!WARNING]
-> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
-
 # [GR00TN1.7: State-of-the-art vision-language-action model for dexterous robot manipulation, enabling zero-shot generalization across diverse embodiments via diffusion-based action generation](https://aihub.qualcomm.com/models/grootn17)
 
 GR00T N1.7 is a vision-language-action (VLA) model for generalist robot control. The model uses a Qwen3-VL (Cosmos-Reason2-2B) backbone with mRoPE and DeepStack visual injection, and a 32-layer flow-matching DiT action head, for dexterous, long-horizon manipulation tasks.

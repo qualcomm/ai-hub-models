@@ -1,4 +1,29 @@
 description: Real-time multiple person detection with accurate feet localization optimized for mobile and edge.
+disabled_paths:
+- precision: PRECISION_FLOAT
+  runtime: RUNTIME_TFLITE
+  scorecard_failure: 'Failing jobs: jp2qwno6p'
+- precision: PRECISION_FLOAT
+  runtime: RUNTIME_QNN_DLC
+  scorecard_failure: 'Failing jobs: jp1kjxmng'
+- precision: PRECISION_FLOAT
+  runtime: RUNTIME_ONNX
+  scorecard_failure: 'Failing jobs: jp8dxvlz5'
+- precision: PRECISION_W8A8
+  runtime: RUNTIME_TFLITE
+  scorecard_failure: 'Failing jobs: jgj6rnn8p'
+- precision: PRECISION_W8A8
+  runtime: RUNTIME_QNN_DLC
+  scorecard_failure: 'Failing jobs: jp08m04e5'
+- precision: PRECISION_W8A8
+  runtime: RUNTIME_ONNX
+  scorecard_failure: 'Failing jobs: j5w0l636p'
+- precision: PRECISION_W8A16
+  runtime: RUNTIME_QNN_DLC
+  scorecard_failure: 'Failing jobs: jg97mevq5'
+- precision: PRECISION_W8A16
+  runtime: RUNTIME_ONNX
+  scorecard_failure: 'Failing jobs: jgo7rqq45'
 domain: MODEL_DOMAIN_COMPUTER_VISION
 has_on_target_demo: true
 headline: Multi-task Human detector.

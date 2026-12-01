@@ -22,7 +22,7 @@ qai-hub-models perf NetVLAD
 qai-hub-models numerics NetVLAD
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch NetVLAD --runtime tflite --precision w8a8_mixed_int16
+qai-hub-models fetch NetVLAD --runtime onnx --precision w8a8_mixed_int16
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.
