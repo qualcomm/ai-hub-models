@@ -28,24 +28,24 @@ performance_metrics:
   llm_metrics:
   - context_length: 1024
     desired_compute_unit: npu
-    prefill_tokens_per_second: 823.933806
-    tokens_per_second: 9.077562
+    prefill_tokens_per_second: 826.781063
+    tokens_per_second: 9.126327
   - context_length: 2048
     desired_compute_unit: npu
-    prefill_tokens_per_second: 734.206269
-    tokens_per_second: 8.456388
+    prefill_tokens_per_second: 740.284795
+    tokens_per_second: 8.759964
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 627.766915
-    tokens_per_second: 7.809293
+    prefill_tokens_per_second: 619.258354
+    tokens_per_second: 7.799102
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 853.387381
-    tokens_per_second: 9.257953
+    prefill_tokens_per_second: 856.768977
+    tokens_per_second: 9.469716
   precision: PRECISION_W4A16
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
-    geniex: v0.11.0
+    geniex: v0.12.0
     qairt: 2.51.0.260929
 - component: Qwen3-VL-8B-Instruct
   device: Dragonwing IQ-X7181
@@ -134,14 +134,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 23
       min: 5
-    inference_time_milliseconds: 226.046
+    inference_time_milliseconds: 225.442
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jpxz03d95
+    id: jp2qz284p
     status: Passed
   runtime: RUNTIME_GENIE
   tool_versions:
@@ -152,14 +152,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 23
       min: 5
-    inference_time_milliseconds: 225.773
+    inference_time_milliseconds: 225.937
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: j5qd4zmmg
+    id: jpyky9w7g
     status: Passed
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
@@ -168,16 +168,34 @@ performance_metrics:
   device: Dragonwing IQ-9075 EVK
   metrics:
     estimated_peak_memory_range_mb:
-      max: 25
-      min: 7
-    inference_time_milliseconds: 241.838
+      max: 23
+      min: 5
+    inference_time_milliseconds: 246.108
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jgkk6o9og
+    id: jprm7zk9g
+    status: Passed
+  runtime: RUNTIME_GENIE
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: Vision-Encoder
+  device: Dragonwing IQ-9075 EVK
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 25
+      min: 7
+    inference_time_milliseconds: 243.078
+    layer_counts:
+      npu: 1652
+      total: 1652
+    primary_compute_unit: NPU
+  precision: PRECISION_W4A16
+  profile_job:
+    id: jp2qz264p
     status: Passed
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
@@ -188,14 +206,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 267.623
+    inference_time_milliseconds: 266.384
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jgdm688lg
+    id: jgndwj2rp
     status: Passed
   runtime: RUNTIME_GENIE
   tool_versions:
@@ -206,14 +224,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 266.58
+    inference_time_milliseconds: 268.012
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jp8kj648p
+    id: jprm7zq9g
     status: Passed
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
@@ -260,14 +278,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 267.623
+    inference_time_milliseconds: 266.384
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jgdm688lg
+    id: jgndwj2rp
     status: Passed
   runtime: RUNTIME_GENIE
   tool_versions:
@@ -278,14 +296,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 266.58
+    inference_time_milliseconds: 268.012
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jp8kj648p
+    id: jprm7zq9g
     status: Passed
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
@@ -296,14 +314,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 115.235
+    inference_time_milliseconds: 114.606
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jpr7xoneg
+    id: jp08xny65
     status: Passed
   runtime: RUNTIME_GENIE
   tool_versions:
@@ -314,14 +332,14 @@ performance_metrics:
     estimated_peak_memory_range_mb:
       max: 7
       min: 7
-    inference_time_milliseconds: 114.675
+    inference_time_milliseconds: 115.291
     layer_counts:
       npu: 1652
       total: 1652
     primary_compute_unit: NPU
   precision: PRECISION_W4A16
   profile_job:
-    id: jglqwo1lp
+    id: jp08xnq65
     status: Passed
   runtime: RUNTIME_GENIEX_QAIRT
   tool_versions:
