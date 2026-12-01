@@ -765,6 +765,9 @@ jobs:
           1. Write the full comment markdown to '/tmp/breeze_scorecard_comment.md'.
           2. Emit it via
              'python3 scripts/breeze_nightly/emit_comment_b64.py /tmp/breeze_scorecard_comment.md'
+        The comment is posted on qcom-ai-hub/tetracode, so write every issue/PR
+        reference with its repo (qcom-ai-hub/ai-hub-models-internal#N); the emit
+        script rejects a bare #N.
         A downstream 'post_scorecard_breeze_comment' job downloads the file as an
         artifact (falling back to this job's log) and posts it to ISSUE_URL.
 
@@ -865,5 +868,6 @@ jobs:
           GH_TOKEN: ${{ secrets.STAGING_GH_TOKEN }}
           ISSUE_URL: ${{ needs.aggregate_scorecard_results.outputs.regression_issue_url }}
         run: |
+          python3 scripts/breeze_nightly/issue_refs.py /tmp/breeze/comment.md
           echo "Posting Breeze comment to $ISSUE_URL"
           gh issue comment "$ISSUE_URL" --body-file /tmp/breeze/comment.md

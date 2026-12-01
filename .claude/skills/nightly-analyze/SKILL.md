@@ -235,6 +235,9 @@ For each tag whose `*_ISSUE_URL` is non-empty (`workbench`, `general`):
    ```
    python3 scripts/breeze_nightly/emit_comment_b64.py /tmp/breeze_comment_<tag>.md <tag>
    ```
+   If it exits 2 with `NOT EMITTED`, the comment has a bare `#N`. Rewrite each listed
+   reference with its repo (`qcom-ai-hub/ai-hub-models-internal#N` or
+   `qcom-ai-hub/tetracode#N`), then run the same command again.
 
 That's the entire post-step from your side. An issue with no emitted comment
 gets no comment. Do NOT call `gh issue comment` or
@@ -273,7 +276,7 @@ retries will exhaust the turn cap. Keep the comment under 65,000 characters.
 
 | Commit | Date (UTC) | Author | Message | Related Failure | Suspect? |
 |--------|------------|--------|---------|-----------------|----------|
-| ... | MM-DD HH:MM | ... | ... | #1 (model_name) | reason |
+| ... | MM-DD HH:MM | ... | ... | No. 1 (model_name) | reason |
 
 ---
 

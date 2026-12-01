@@ -379,6 +379,9 @@ jobs:
                '/tmp/breeze_comment_workbench.md' and/or '/tmp/breeze_comment_general.md'.
             2. Emit each with its tag, e.g.
                'python3 scripts/breeze_nightly/emit_comment_b64.py /tmp/breeze_comment_workbench.md workbench'
+          Comments are posted on qcom-ai-hub/tetracode, so write every issue/PR
+          reference with its repo (qcom-ai-hub/ai-hub-models-internal#N); the emit
+          script rejects a bare #N.
           A downstream 'post_breeze_comment' job recovers each tagged comment from
           this job's log and posts it only to its matching issue.
 
@@ -471,6 +474,7 @@ jobs:
                       echo "::warning::No '$TAG' comment in agent log; not posting to $URL"
                       continue
                   fi
+                  python3 scripts/breeze_nightly/issue_refs.py "/tmp/breeze/comment_$TAG.md"
                   echo "Posting $TAG Breeze comment to $URL"
                   gh issue comment "$URL" --body-file "/tmp/breeze/comment_$TAG.md"
                   POSTED=$((POSTED + 1))

@@ -22,7 +22,7 @@ Injected via the workflow prompt:
 - ALWAYS use `--json` and `--jq` flags for `gh` API calls — never parse human-readable text
 - NEVER use `!=` in `--jq` expressions — bash mangles `!`. Use `select(.x == "y")` instead
 - NEVER assign to a specific person — route to teams only (czar rotates weekly)
-- Use fully-qualified cross-repo references: `qcom-ai-hub/ai-hub-models-internal#N`
+- Every issue/PR reference names its repo: `qcom-ai-hub/ai-hub-models-internal#N` for PRs, `qcom-ai-hub/tetracode#N` for tetracode issues. The comment is posted on tetracode, so a bare `#5200` links to tetracode#5200 (an unrelated 2023 issue). `emit_comment_b64.py` rejects any bare `#N`
 - Keep the final comment under 65,000 characters
 - If a file is missing, note it and proceed with available data
 
@@ -189,6 +189,8 @@ comment from this job's log and posts it to `ISSUE_URL`.
    ```
    python3 scripts/breeze_nightly/emit_comment_b64.py /tmp/breeze_scorecard_comment.md
    ```
+   If it exits 2 with `NOT EMITTED`, the comment has a bare `#N`. Rewrite each listed
+   reference with its repo (see Critical Rules), then run the same command again.
 
 Do NOT call `gh issue comment` or `gh api .../qcom-ai-hub/tetracode/...`.
 
