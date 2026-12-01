@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import posixpath
 import shutil
+from collections.abc import Iterable
 from pathlib import Path
 
 from packaging.version import Version
@@ -27,6 +28,13 @@ from qai_hub_models_cli.fetch import get_asset_url
 from qai_hub_models_cli.proto.model_metadata_pb2 import ModelMetadata
 from qai_hub_models_cli.proto.shared.precision_pb2 import Precision
 from qai_hub_models_cli.proto.shared.runtime_pb2 import Runtime
+from qai_hub_models_cli.proto.shared.tensor_spec_pb2 import (
+    BboxFormat,
+    ColorFormat,
+    DType,
+    IoType,
+    TensorSpec,
+)
 from qai_hub_models_cli.proto_helpers._common import (
     fetch_proto,
     model_cache_path,
@@ -35,6 +43,8 @@ from qai_hub_models_cli.proto_helpers._common import (
     read_proto_yaml,
 )
 from qai_hub_models_cli.proto_helpers.release_manifest import resolve_model_id
+from qai_hub_models_cli.proto_helpers.tool_versions import format_tool_versions
+from qai_hub_models_cli.utils import build_table
 from qai_hub_models_cli.versions import CURRENT_VERSION
 
 # Longest first, so ".tar.gz" wins over ".gz".
@@ -72,8 +82,8 @@ def metadata_url_for_asset(asset_url: str, suffix: str = METADATA_PROTO_SUFFIX) 
 
 def get_model_metadata(
     model: str,
-    runtime: Runtime.ValueType | str,
-    precision: Precision.ValueType | str,
+    runtime: Runtime.ValueType | str | None,
+    precision: Precision.ValueType | str | None,
     chipset: str | None = None,
     device: str | None = None,
     version: Version = CURRENT_VERSION,
@@ -177,3 +187,86 @@ def read_model_metadata(path: str | Path) -> ModelMetadata:
         return read_proto(file, ModelMetadata)
     except Exception as e:
         raise CLIUserError(f"Could not parse {file} as ModelMetadata: {e}") from e
+
+
+def _format_range(spec: TensorSpec) -> str:
+    if not spec.HasField("value_range"):
+        return ""
+    kind = spec.value_range.WhichOneof("type")
+    if kind is None:
+        return ""
+    r = getattr(spec.value_range, kind)
+    low = f"{r.min:g}" if r.HasField("min") else "-inf"
+    high = f"{r.max:g}" if r.HasField("max") else "inf"
+    return f"[{low}, {high}]"
+
+
+def _format_description(spec: TensorSpec) -> str:
+    notes = []
+    if spec.HasField("description"):
+        notes.append(spec.description)
+    # Every I/O is a tensor, so only the more specific types are worth noting.
+    if spec.io_type not in (IoType.IO_TYPE_UNSPECIFIED, IoType.IO_TYPE_TENSOR):
+        notes.append(IoType.Name(spec.io_type).removeprefix("IO_TYPE_").lower())
+    if spec.image_metadata.color_format:
+        notes.append(
+            ColorFormat.Name(spec.image_metadata.color_format).removeprefix(
+                "COLOR_FORMAT_"
+            )
+        )
+    if spec.bbox_metadata.bbox_format:
+        notes.append(
+            BboxFormat.Name(spec.bbox_metadata.bbox_format)
+            .removeprefix("BBOX_FORMAT_")
+            .lower()
+        )
+    if spec.softmax_applied:
+        notes.append("softmax applied")
+    if spec.HasField("labels_file"):
+        notes.append("labels")
+    return ", ".join(notes)
+
+
+def _format_tensor_table(title: str, specs: Iterable[TensorSpec]) -> str:
+    specs = list(specs)
+    # Quantization is a separate fact from the value range, so it gets its own
+    # columns, shown only when some tensor is quantized.
+    quantized = any(s.HasField("quantization_parameters") for s in specs)
+    rows = []
+    for spec in specs:
+        row = [
+            spec.name,
+            str(list(spec.shape)),
+            DType.Name(spec.dtype).removeprefix("DTYPE_").lower(),
+            _format_range(spec),
+        ]
+        if quantized:
+            if spec.HasField("quantization_parameters"):
+                q = spec.quantization_parameters
+                row += [f"{q.scale:g}", str(q.zero_point)]
+            else:
+                row += ["", ""]
+        row.append(_format_description(spec))
+        rows.append(row)
+    fields = ["Name", "Shape", "Dtype", "Range"]
+    if quantized:
+        fields += ["Scale", "Zero Point"]
+    fields.append("Description")
+    return build_table(fields, rows, wrap_column="Description", title=title)
+
+
+def format_model_io(metadata: ModelMetadata) -> str:
+    """Format the input/output tensor tables and tool versions of an asset."""
+    sections = []
+    multi_file = len(metadata.model_files) > 1
+    for model_file in metadata.model_files:
+        if multi_file:
+            width = len(model_file.filename) + 4
+            border = "+" + "=" * width + "+"
+            sections.append(
+                f"{border}\n| {model_file.filename:^{width - 2}} |\n{border}"
+            )
+        sections.append(_format_tensor_table("Inputs", model_file.inputs))
+        sections.append(_format_tensor_table("Outputs", model_file.outputs))
+    sections.append(f"Built with: {format_tool_versions(metadata.tool_versions)}")
+    return "\n\n".join(sections)

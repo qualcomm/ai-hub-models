@@ -45,7 +45,7 @@ the full flag list of any command.
 | Command    | Purpose                                                   | Example                                              |
 | ---------- | --------------------------------------------------------- | ---------------------------------------------------- |
 | `fetch`    | Download a model, or list options with `-i/--info` *      | `qai-hub-models fetch mobilenet_v2 -r tflite -p float` |
-| `info`     | Show metadata and download options for a model            | `qai-hub-models info mobilenet_v2`                  |
+| `info`     | Show metadata and download options for a model, or an asset's input/output tensors with asset filters like `-r` (see [Model inputs and outputs](#model-inputs-and-outputs)) | `qai-hub-models info mobilenet_v2`                  |
 | `perf`     | Show a model's performance metrics *                      | `qai-hub-models perf mobilenet_v2`                  |
 | `numerics` | Show a model's accuracy metrics *                         | `qai-hub-models numerics mobilenet_v2`              |
 | `find`     | Search past releases for a matching asset *               | `qai-hub-models find mobilenet_v2 -s qairt=2.45` |
@@ -188,6 +188,25 @@ qai-hub-models find mobilenet_v2 -r qnn -c qualcomm-snapdragon-8gen3 --all
 Each match is printed with its download table and a ready-to-run `fetch` command
 pinned to that release (`-v <version>`). Add `-q`/`--quiet` to print just the
 matching version numbers, one per line.
+
+## Model inputs and outputs
+
+`info` with asset filters shows how to call a downloaded asset: the name, shape,
+dtype, value range, quantization scale / zero point, and description of each
+input and output tensor, plus the tool versions it was built with. Pick the asset
+with the same `-r`/`-p`/`-c`/`-d`/`-s` filters `fetch` accepts; `-p` can be
+omitted when the model ships a single precision:
+
+```bash
+qai-hub-models info mobilenet_v2 -r tflite -p w8a8
+
+# AOT-compiled runtimes also need a chipset or device
+qai-hub-models info centernet_2d -r precompiled_qnn_onnx -p float -c qualcomm-snapdragon-8-elite-for-galaxy
+```
+
+Assets with several model files get one set of tables per file. I/O metadata is
+published for release 0.67.0 and later; LLMs print a link to the model README
+(Genie setup) instead.
 
 ## Python API
 

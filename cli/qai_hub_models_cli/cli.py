@@ -37,19 +37,29 @@ from qai_hub_models_cli.common import (
     sample_command,
 )
 from qai_hub_models_cli.envvars import verbose_exceptions_enabled
-from qai_hub_models_cli.errors import CLIUserError, UnsupportedVersionError
+from qai_hub_models_cli.errors import (
+    AssetNotFoundError,
+    CLIUserError,
+    UnsupportedVersionError,
+)
 from qai_hub_models_cli.fetch import fetch, get_asset_url
 from qai_hub_models_cli.find import find_matching_releases
 from qai_hub_models_cli.proto.model_manifest_pb2 import (
     MODEL_TAG_LLM,
     MODEL_TAG_VLM,
     ModelDomain,
+    ModelManifest,
     ModelTag,
     ModelUseCase,
 )
 from qai_hub_models_cli.proto.platform_pb2 import FormFactor, WebsiteWorld
 from qai_hub_models_cli.proto.release_manifest_pb2 import ReleaseManifestModelEntry
 from qai_hub_models_cli.proto_helpers.model_manifest import get_model_manifest
+from qai_hub_models_cli.proto_helpers.model_metadata import (
+    LAST_VERSION_WITHOUT_METADATA,
+    format_model_io,
+    get_model_metadata,
+)
 from qai_hub_models_cli.proto_helpers.model_numerics import (
     filter_numerics,
     format_numerics_table,
@@ -181,6 +191,7 @@ def _run_fetch(args: argparse.Namespace) -> None:
                 chipset=args.chipset,
                 device=args.device,
                 sdk_versions=sdk_versions,
+                include_io=args.qaihm_version > LAST_VERSION_WITHOUT_METADATA,
                 version=args.qaihm_version,
             )
         )
@@ -1380,8 +1391,35 @@ def add_list_runtimes_parser(
     return parser
 
 
+def _run_info_io(args: argparse.Namespace, manifest: ModelManifest) -> None:
+    if manifest.model_type_llm:
+        print(
+            f"I/O tables are not available for LLMs. See the model README for "
+            f"Genie setup instructions: {model_repo_url(manifest.id, args.qaihm_version)}"
+        )
+        return
+    try:
+        metadata = get_model_metadata(
+            args.model,
+            args.runtime,
+            args.precision,
+            chipset=args.chipset,
+            device=args.device,
+            version=args.qaihm_version,
+            sdk_versions=parse_sdk_version_filters(args.sdk_version or []),
+        )
+    except AssetNotFoundError as e:
+        raise AssetNotFoundError(
+            f"Couldn't pick a single {manifest.name} asset to show I/O for.\n{e}"
+        ) from e
+    print(format_model_io(metadata))
+
+
 def _run_info(args: argparse.Namespace) -> None:
     info = get_model_manifest(args.model, args.qaihm_version)
+    if any((args.runtime, args.precision, args.chipset, args.device, args.sdk_version)):
+        _run_info_io(args, info)
+        return
 
     url = f"{AIHUB_MODELS_URL}/{info.id}"
     width = max(len(info.name), len(url)) + 4
@@ -1520,6 +1558,7 @@ def _run_info(args: argparse.Namespace) -> None:
                 release_assets,
                 args.model,
                 include_metrics=True,
+                include_io=args.qaihm_version > LAST_VERSION_WITHOUT_METADATA,
                 version=args.qaihm_version,
             )
         )
@@ -1544,7 +1583,8 @@ def add_info_parser(
         "info",
         help="Show detailed information about a model.",
         description="Display model metadata including description, license, "
-        "technical details, and available download options.",
+        "technical details, and available download options. With asset filters "
+        "(e.g. --runtime), show that asset's input/output tensors instead.",
     )
     parser.add_argument(
         "model",
@@ -1552,6 +1592,7 @@ def add_info_parser(
         help="Model ID or display name (e.g. mobilenet_v2).",
     )
     add_version_arg(parser)
+    add_asset_filter_args(parser)
     parser.set_defaults(func=_run_info)
     return parser
 

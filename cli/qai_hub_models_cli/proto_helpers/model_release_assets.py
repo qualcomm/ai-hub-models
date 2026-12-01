@@ -171,6 +171,7 @@ def format_fetch_commands(
     url_only: bool = False,
     include_metrics: bool = False,
     include_info: bool = False,
+    include_io: bool = False,
     version: Version = CURRENT_VERSION,
 ) -> str:
     """Format the ``fetch``/``devices`` command hints shown beneath a table.
@@ -179,6 +180,7 @@ def format_fetch_commands(
     command as ``-s tool=version`` flags. When *include_metrics* is True,
     pointers to the ``perf`` and ``numerics`` commands are appended. When
     *include_info* is True, a pointer to the ``info`` command is appended. When
+    *include_io* is True, a pointer to ``info -r/-p`` is appended. When
     *version* is not the installed version, every suggested command carries
     ``-v <version>`` so it stays pinned to the release being browsed.
     """
@@ -225,6 +227,22 @@ def format_fetch_commands(
         )
         model_entries.append(
             ("Accuracy metrics", sample_command("numerics", model, vflag))
+        )
+    if include_io:
+        model_entries.append(
+            (
+                "Per-Asset Metadata (I/O)",
+                build_filter_command(
+                    "info",
+                    model,
+                    vflag,
+                    runtimes=[runtime] if runtime else None,
+                    precisions=[precision] if precision else None,
+                    chipsets=[chipset] if chipset else None,
+                    devices=[device] if device else None,
+                    show_chipset_placeholder=has_chipset_assets,
+                ),
+            )
         )
     model_entries.append(
         ("Get an asset URL" if url_only else "Download an asset", download_cmd)
