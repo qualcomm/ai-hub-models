@@ -107,6 +107,9 @@ jobs:
           NODE_VERSION: 22.x
           VENV_PATH: build/ci-envs/release
           IMPORT_MODE: ${{ inputs.import_mode }}
+          # Only shipped imports (create_pr) need I/O specs; branch builds point
+          # at unreleased asset URLs, so every metadata fetch would 403.
+          ZOO_IMPORT_FETCH_ASSET_METADATA: ${{ inputs.create_pr }}
 
         steps:
           - uses: actions/checkout@v7
