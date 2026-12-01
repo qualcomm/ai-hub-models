@@ -254,8 +254,8 @@ def test_restricted_model_excludes_release_assets(output_dir: Path) -> None:
     assert not (model_dir / "release-assets.pb").exists()
 
 
-def test_chipset_assets_mirrored_onto_compute_peer(tmp_path: Path) -> None:
-    """X Plus reuses the X Elite artifact, so its entry carries the same URL."""
+def test_chipset_assets_not_mirrored_onto_compute_peer_on_load(tmp_path: Path) -> None:
+    """Peer assets are added by the scorecard, not when the yaml is built into a proto."""
     assets = QAIHMModelReleaseAssets()
     assets.add_asset(
         QAIHMModelReleaseAssets.AssetDetails(s3_key="k/x-elite-genie"),
@@ -272,7 +272,4 @@ def test_chipset_assets_mirrored_onto_compute_peer(tmp_path: Path) -> None:
         proto = _build_release_assets_proto(model_id, "0.0.0")
 
     assert proto is not None
-    urls = {a.chipset: a.download_url for a in proto.assets}
-    assert (
-        urls["qualcomm-snapdragon-x-plus-8-core"] == urls["qualcomm-snapdragon-x-elite"]
-    )
+    assert [a.chipset for a in proto.assets] == ["qualcomm-snapdragon-x-elite"]

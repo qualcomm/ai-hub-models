@@ -13,7 +13,9 @@ import pytest
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard import ScorecardInferencePath
+from qai_hub_models.scorecard.device import ScorecardDevice
 from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
+from qai_hub_models.scorecard.results.scorecard_summary import ModelTestConfig
 from qai_hub_models.scorecard.results.yaml import ScorecardAssetYaml
 from qai_hub_models.scripts import collect_scorecard_assets_results as mod
 
@@ -250,3 +252,52 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
 
     assert len(written) == 1
     assert set(written[0].precisions) == {Precision.q4_0}
+
+
+X_ELITE = "qualcomm-snapdragon-x-elite"
+X_PLUS = "qualcomm-snapdragon-x-plus-8-core"
+
+
+def test_add_peer_chipset_assets_copies_source_and_keeps_existing_peers() -> None:
+    assets = _make_assets(
+        {
+            Precision.w4a16: {
+                "chipset": {
+                    X_ELITE: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/e.zip")}
+                }
+            },
+            Precision.w8a16: {
+                "chipset": {
+                    X_ELITE: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/e8.zip")},
+                    X_PLUS: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/p8.zip")},
+                }
+            },
+        }
+    )
+
+    assets.add_peer_chipset_assets()
+
+    copied = assets.get_asset(Precision.w4a16, X_PLUS, ScorecardInferencePath.GENIE)
+    assert copied is not None and copied.s3_key == "s3/e.zip"
+    own = assets.get_asset(Precision.w8a16, X_PLUS, ScorecardInferencePath.GENIE)
+    assert own is not None and own.s3_key == "s3/p8.zip"
+
+
+def test_release_assets_scope_includes_compute_peers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    device = ScorecardDevice.get("cs_x_elite")
+    monkeypatch.setattr(
+        mod, "get_model_component_and_graph_names", lambda *_a: (None, None, None)
+    )
+    monkeypatch.setattr(
+        ModelTestConfig,
+        "from_recipe_model",
+        lambda *_a: mock.Mock(
+            inference_tests=[(Precision.w4a16, ScorecardInferencePath.GENIE, device)]
+        ),
+    )
+
+    scope = mod._release_assets_scope(mock.Mock(id="m"), mock.Mock(), mock.Mock())
+
+    assert {chipset for (_, chipset, _) in scope} == {X_ELITE, X_PLUS}

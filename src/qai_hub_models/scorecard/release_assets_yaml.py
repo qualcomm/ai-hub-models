@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from qai_hub_models.configs.proto_helpers import (
 )
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard import ScorecardInferencePath
+from qai_hub_models.scorecard.device import compute_peer_chipsets
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
@@ -166,6 +168,20 @@ class QAIHMModelReleaseAssets(BaseQAIHMConfig):
                 if chipset not in self_prec.chipset_assets:
                     self_prec.chipset_assets[chipset] = {}
                 self_prec.chipset_assets[chipset].update(path_dict)
+
+    def add_peer_chipset_assets(self) -> None:
+        """Copy each chipset's assets onto its interchangeable compute peers.
+
+        Peers share one uploaded artifact, so the copy keeps the source's s3_key.
+        A peer that already has assets for a precision is left alone.
+        """
+        for prec_details in self.precisions.values():
+            for chipset in list(prec_details.chipset_assets):
+                for peer in compute_peer_chipsets(chipset) - {chipset}:
+                    if peer not in prec_details.chipset_assets:
+                        prec_details.chipset_assets[peer] = copy.deepcopy(
+                            prec_details.chipset_assets[chipset]
+                        )
 
     def get_asset(
         self,

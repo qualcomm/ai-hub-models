@@ -232,9 +232,6 @@ def get_model_release_assets(
     assets : ModelReleaseAssets | None
         The assets, or None if the model has none.
     """
-    # The scorecard package is not available in release builds, so import here.
-    from qai_hub_models.scorecard.device import compute_peer_chipsets
-
     source = _read_model_proto(model_id, "release-assets.yaml", ModelReleaseAssets)
     if not source.assets:
         return None
@@ -242,23 +239,9 @@ def get_model_release_assets(
     version = str(_set_url_version or CURRENT_VERSION)
     internal = is_internal_repo() and _set_url_version is not None
 
-    # Resolve URLs before copying to peers, which share one uploaded artifact.
-    assets = list(source.assets)
-    for asset in assets:
-        asset.download_url = _resolve_download_url(asset, model_id, version, internal)
-    present = {(a.precision, a.chipset) for a in assets if a.HasField("chipset")}
-    for asset in list(assets):
-        if not asset.HasField("chipset"):
-            continue
-        for peer in compute_peer_chipsets(asset.chipset) - {asset.chipset}:
-            if (asset.precision, peer) not in present:
-                peer_asset = ModelReleaseAssets.AssetDetails()
-                peer_asset.CopyFrom(asset)
-                peer_asset.chipset = peer
-                assets.append(peer_asset)
-
     out = ModelReleaseAssets(aihm_version=version, model_id=model_id)
-    for asset in assets:
+    for asset in source.assets:
+        asset.download_url = _resolve_download_url(asset, model_id, version, internal)
         if not asset.download_url:
             continue
         entry = out.assets.add()

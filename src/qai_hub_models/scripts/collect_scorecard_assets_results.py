@@ -11,6 +11,7 @@ from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
+from qai_hub_models.scorecard.device import compute_peer_chipsets
 from qai_hub_models.scorecard.envvars import (
     ArtifactsDirEnvvar,
     DeploymentEnvvar,
@@ -47,6 +48,8 @@ def _release_assets_scope(
     """The (precision, chipset, path) tuples this run was configured to produce.
 
     chipset is the target chipset for AOT-compiled runtimes and None otherwise.
+    Compute peers of a chipset are in scope too, since their assets are copies of
+    its assets and must be regenerated with them.
     """
     if manifest.id is None:
         raise ValueError(
@@ -64,6 +67,10 @@ def _release_assets_scope(
     for precision, path, device in test_params.inference_tests:
         chipset = device.chipset if path.runtime.is_aot_compiled else None
         scope.add((precision, chipset, path))
+        if chipset is not None:
+            scope.update(
+                (precision, peer, path) for peer in compute_peer_chipsets(chipset)
+            )
     return scope
 
 
@@ -140,6 +147,7 @@ def main() -> None:
             # Committed entries outside this run's scope (e.g. Genie, which the default
             # sweep skips) can still be disabled, so strip failures from the merged result.
             merged = remove_asset_failures(merged, manifest.disabled_paths)
+            merged.add_peer_chipset_assets()
             modified_files.append(str(merged.to_model_yaml(model_id)))
 
             # Update model status & reason, if applicable
