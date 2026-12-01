@@ -24,7 +24,10 @@ from qai_hub_models.utils.base_app import (
     CollectionModelEvalGenerator,
 )
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -185,13 +188,13 @@ class OwlV2CollectionApp(
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         image, input_id, attention_mask = model_input
         vision_output = self.vision_encoder(cast(torch.Tensor, image))
 
-        if isinstance(vision_output, AsyncOnDeviceResult):
+        if isinstance(vision_output, AsyncInferenceJobResult):
             yield vision_output
             image_embeds = cast(torch.Tensor, vision_output.wait())
             text_output = self.text_detector(
@@ -213,7 +216,7 @@ class OwlV2CollectionApp(
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> OwlV2CollectionApp:
         return cls(
             vision_encoder=models[0],  # type: ignore[arg-type]

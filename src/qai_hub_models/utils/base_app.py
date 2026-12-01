@@ -17,7 +17,10 @@ from qai_hub_models.utils.base_collection_model import (
     CollectionModel,
     WorkbenchModelCollection,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 CollectionModelT_contra = TypeVar(
@@ -29,9 +32,9 @@ RUN_MODEL_RETURN_TYPE = list[torch.Tensor] | torch.Tensor
 # Generator type for multi-component collection model evaluation pipelines.
 # Yields intermediate results per pipeline component; returns the final result.
 CollectionModelEvalGenerator = Generator[
-    tuple[torch.Tensor, ...] | AsyncOnDeviceResult,
+    tuple[torch.Tensor, ...] | AsyncInferenceJobResult,
     None,
-    tuple[torch.Tensor, ...] | AsyncOnDeviceResult,
+    tuple[torch.Tensor, ...] | AsyncInferenceJobResult,
 ]
 
 
@@ -86,13 +89,13 @@ class CollectionAppQuantizeProtocol(Protocol[CollectionModelT_contra]):
 @runtime_checkable
 class CollectionAppEvaluateProtocol(Protocol):
     @property
-    def uses_ondevice_model(self) -> bool:
-        """True if any component is an AsyncOnDeviceModel; False if all are local."""
-        return any(isinstance(v, AsyncOnDeviceModel) for v in vars(self).values())
+    def uses_inference_job_model(self) -> bool:
+        """True if any component is an AsyncInferenceJobModel; False if all are local."""
+        return any(isinstance(v, AsyncInferenceJobModel) for v in vars(self).values())
 
     @classmethod
     def from_components(
-        cls, models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel]
+        cls, models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel]
     ) -> CollectionAppEvaluateProtocol:
         """
         Create a collection app instance from a list of model components.
@@ -102,7 +105,7 @@ class CollectionAppEvaluateProtocol(Protocol):
         models
             List of model components to use in the collection app. Can be either:
             - list[ExecutableModelProtocol]: Models that can be executed locally
-            - list[AsyncOnDeviceModel]: Models compiled for on-device execution
+            - list[AsyncInferenceJobModel]: Models compiled for on-device execution
 
         Returns
         -------
@@ -113,7 +116,7 @@ class CollectionAppEvaluateProtocol(Protocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         """
@@ -126,7 +129,7 @@ class CollectionAppEvaluateProtocol(Protocol):
         ----------
         model_input
             Input data for the first model. Can be either:
-            - A generator yielding AsyncOnDeviceResult for on-device execution
+            - A generator yielding AsyncInferenceJobResult for on-device execution
             - A tuple of torch.Tensor for local execution
         model_batch_size
             Batch size to use when splitting inputs for model execution.

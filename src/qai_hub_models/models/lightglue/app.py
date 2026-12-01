@@ -31,7 +31,10 @@ from qai_hub_models.utils.base_app import (
     CollectionAppEvaluateProtocol,
     CollectionModelEvalGenerator,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 
@@ -91,7 +94,7 @@ class LightGlueApp(CollectionAppEvaluateProtocol):
 
     @classmethod
     def from_components(
-        cls, models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel]
+        cls, models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel]
     ) -> LightGlueApp:
         # components are ordered (superpoint, lightglue); LightGluePairDataset
         # already runs SuperPoint host-side, so only lightglue is invoked here.
@@ -99,7 +102,7 @@ class LightGlueApp(CollectionAppEvaluateProtocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         # self.model may be an on-device model: each positional arg is then a

@@ -44,7 +44,7 @@ from qai_hub_models.utils.hub_clients import (
     get_hub_client,
 )
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceResult,
+    AsyncInferenceJobResult,
     dataset_entries_from_batch,
 )
 from qai_hub_models.utils.input_spec import (
@@ -109,8 +109,8 @@ def hub_test_deployment() -> Generator[str, None, None]:
 
 
 def mock_on_device_model_call(inference_job: hub.InferenceJob) -> Callable:
-    def mock_call(self: Any, *args: Any) -> AsyncOnDeviceResult:
-        return AsyncOnDeviceResult(
+    def mock_call(self: Any, *args: Any) -> AsyncInferenceJobResult:
+        return AsyncInferenceJobResult(
             inference_job,
             self.target_runtime,
             self.channel_last_output,

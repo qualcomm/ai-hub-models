@@ -48,7 +48,7 @@ from qai_hub_models.utils.asset_loaders import (
     load_yaml,
 )
 from qai_hub_models.utils.external_repo import rewrite_hydra_targets
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 
 _STR_TOP_LEVEL = {"tuplan_garage", "nuplan_simulation", "transformer4planning"}
 
@@ -92,7 +92,7 @@ class StateTransformerApp:
     def __init__(
         self,
         model: Callable[[torch.Tensor, torch.Tensor, torch.Tensor], torch.Tensor]
-        | OnDeviceModel,
+        | InferenceJobModel,
     ) -> None:
         """
         Initialize the StateTransformerApp.
@@ -387,7 +387,7 @@ class StateTransformerApp:
             trajectory and key points overlaid.
         """
         model_output = self.model(high_res_raster, low_res_raster, context_actions)
-        # OnDeviceModel returns a bare tensor for a single-output model, but is
+        # InferenceJobModel returns a bare tensor for a single-output model, but is
         # typed to allow a tuple.
         traj_logits = (
             model_output[0] if isinstance(model_output, tuple) else model_output

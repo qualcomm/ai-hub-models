@@ -34,7 +34,7 @@ def test_on_device_inference_uses_built_hub_options() -> None:
         mock.patch.object(pipeline, "filter_kwargs", return_value={}),
         mock.patch.object(pipeline, "evaluate_on_dataset"),
         mock.patch.object(hub, "get_model"),
-        mock.patch.object(pipeline, "AsyncOnDeviceModel") as on_device_model,
+        mock.patch.object(pipeline, "AsyncInferenceJobModel") as on_device_model,
     ):
         pipeline.evaluate_model(
             source_dir=Path("/recipe"),

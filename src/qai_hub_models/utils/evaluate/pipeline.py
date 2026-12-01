@@ -30,7 +30,10 @@ from qai_hub_models.utils.export.context import (
 )
 from qai_hub_models.utils.export.pipeline import export_model as export_model_fn
 from qai_hub_models.utils.export.result import ExportIntermediates
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, compile_model_from_args
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    compile_model_from_args,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.kwarg_helpers import filter_kwargs
 from qai_hub_models.utils.precompiled_qnn_onnx import (
@@ -214,7 +217,7 @@ def evaluate_model(
                 "Compiled models must be compiled with AI Hub Workbench; they cannot be uploaded manually."
             )
 
-        on_device_model = AsyncOnDeviceModel(
+        on_device_model = AsyncInferenceJobModel(
             model=compiled_model,
             input_names=list(input_spec) if input_spec else None,
             device=device,

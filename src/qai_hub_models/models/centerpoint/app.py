@@ -32,7 +32,7 @@ from qai_hub_models.models.centerpoint.external_repos.centerpoint.det3d.models.b
 from qai_hub_models.models.centerpoint.external_repos.centerpoint.tools.demo_utils import (
     visual,
 )
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 
 
 def convert_numpy_to_tensor(obj: Any) -> Any:
@@ -83,7 +83,7 @@ class CenterPointApp:
             [torch.Tensor, torch.Tensor, torch.Tensor],
             tuple[torch.Tensor, torch.Tensor],
         ]
-        | OnDeviceModel,
+        | InferenceJobModel,
         cfg: Any,
     ) -> None:
         """

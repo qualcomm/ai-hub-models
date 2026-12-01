@@ -228,7 +228,7 @@ def job_failed_error(job: hub.Job) -> WorkbenchJobFailed:
     )
 
 
-class AsyncOnDeviceResult:
+class AsyncInferenceJobResult:
     def __init__(
         self,
         inference_job: hub.InferenceJob,
@@ -289,11 +289,11 @@ class AsyncOnDeviceResult:
         return tuple(output_torch)
 
 
-class AsyncOnDeviceModel:
+class AsyncInferenceJobModel:
     """
     Class that behaves like a pytorch model except when called, it runs an
-    inference job on hub and returns an AsyncOnDeviceResult. Calling
-    AsyncOnDeviceResult.wait() will return a torch result in the same format
+    inference job on hub and returns an AsyncInferenceJobResult. Calling
+    AsyncInferenceJobResult.wait() will return a torch result in the same format
     as the PyTorch model.
     """
 
@@ -361,7 +361,7 @@ class AsyncOnDeviceModel:
         | list[torch.Tensor | np.ndarray]
         | hub.Dataset
         | DatasetEntries,
-    ) -> AsyncOnDeviceResult:
+    ) -> AsyncInferenceJobResult:
         assert len(args) > 0, "At least 1 input should be provided for inference."
 
         dataset: hub.Dataset | DatasetEntries
@@ -386,7 +386,7 @@ class AsyncOnDeviceModel:
             options=self.inference_options,
         )
         assert isinstance(inference_job, hub.InferenceJob)
-        return AsyncOnDeviceResult(
+        return AsyncInferenceJobResult(
             inference_job,
             self.target_runtime,
             self.channel_last_output,
@@ -397,7 +397,7 @@ class AsyncOnDeviceModel:
         """
         Get the input specs for this model.
 
-        OnDeviceModel will adapt channel-first pyTorch input to channel last. Thus
+        InferenceJobModel will adapt channel-first pyTorch input to channel last. Thus
         channel-last shapes in AI Hub Workbench model will always be returned in channel-first format.
         """
         producer = self.model.get_producer()
@@ -433,7 +433,7 @@ class AsyncOnDeviceModel:
         )
 
 
-class OnDeviceModel(ExecutableModelProtocol):
+class InferenceJobModel(ExecutableModelProtocol):
     """
     Class that behaves like a pytorch model except when called, it runs an
     inference job on hub and returns a torch output.
@@ -463,7 +463,7 @@ class OnDeviceModel(ExecutableModelProtocol):
         output_names
             List of output names from the model.
         """
-        self.async_model = AsyncOnDeviceModel(
+        self.async_model = AsyncInferenceJobModel(
             model,
             input_names,
             device,
@@ -505,7 +505,7 @@ class OnDeviceModel(ExecutableModelProtocol):
         """
         Get the input specs for this model.
 
-        OnDeviceModel will adapt channel-first pyTorch input to channel last. Thus
+        InferenceJobModel will adapt channel-first pyTorch input to channel last. Thus
         channel-last shapes in AI Hub Workbench model will always be returned in channel-first format.
         """
         return self.async_model.get_input_spec()

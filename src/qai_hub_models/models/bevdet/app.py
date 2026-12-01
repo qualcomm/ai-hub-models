@@ -38,7 +38,10 @@ from qai_hub_models.utils.base_app import (
 )
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -397,7 +400,7 @@ class BEVDetApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol):
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> BEVDetApp:
         torch_model = BEVDet.from_pretrained()
         return cls(
@@ -409,7 +412,7 @@ class BEVDetApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult]
+        model_input: Generator[AsyncInferenceJobResult]
         | tuple[torch.Tensor, ...]
         | torch.Tensor,
         model_batch_size: int,
@@ -419,7 +422,7 @@ class BEVDetApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol):
         enc_output = self.encoder(cast(torch.Tensor, image))
         yield enc_output
 
-        if isinstance(enc_output, AsyncOnDeviceResult):
+        if isinstance(enc_output, AsyncInferenceJobResult):
             depth, feat = enc_output.wait()
             pool_output = self.pooler(
                 depth.split(model_batch_size, dim=0),
@@ -443,7 +446,7 @@ class BEVDetApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol):
             )
         yield pool_output
 
-        if isinstance(pool_output, AsyncOnDeviceResult):
+        if isinstance(pool_output, AsyncInferenceJobResult):
             bev_feature = cast(torch.Tensor, pool_output.wait())
             dec_output = self.decoder(bev_feature.split(model_batch_size, dim=0))
         else:

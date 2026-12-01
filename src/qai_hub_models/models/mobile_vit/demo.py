@@ -61,7 +61,7 @@ def demo(
     validate_on_device_demo_args(args, model_id)
 
     model = demo_model_from_cli_args(model_cls, model_id, args)
-    # OnDeviceModel is underspecified to meet the type requirements of the following
+    # InferenceJobModel is underspecified to meet the type requirements of the following
     app = MobileVITApp(model)
     print("Model Loaded")
 

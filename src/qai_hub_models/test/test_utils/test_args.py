@@ -41,7 +41,7 @@ from qai_hub_models.utils.export.context import resolve_recipe_dir  # noqa: E402
 from qai_hub_models.utils.export.dispatch import select_pipeline  # noqa: E402
 from qai_hub_models.utils.export.result import ExportResult  # noqa: E402
 from qai_hub_models.utils.inference import (  # noqa: E402
-    OnDeviceModel,
+    InferenceJobModel,
     compile_model_from_args,
 )
 
@@ -318,7 +318,7 @@ def test_demo_model_from_cli_args() -> None:
         "qai_hub_models.utils.args.compile_model_from_args", return_value=compile_mock
     ):
         model = demo_model_from_cli_args(ResnetModel, RESNET_MODEL_ID, args)
-        assert isinstance(model, OnDeviceModel)
+        assert isinstance(model, InferenceJobModel)
 
     args = parser.parse_args(["--eval-mode", "on-device"])
     with pytest.raises(CLIUserError, match="--device or --chipset must be specified"):

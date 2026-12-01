@@ -36,7 +36,10 @@ from qai_hub_models.utils.base_app import (
 )
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.labels import get_class_names
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
@@ -289,12 +292,12 @@ class Detectron2DetectionApp(
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         model_output = self.proposal_generator(*model_input)
         yield model_output
-        if isinstance(model_output, AsyncOnDeviceResult):
+        if isinstance(model_output, AsyncInferenceJobResult):
             features, proposals, objectness_logits = model_output.wait()
         else:
             features, proposals, objectness_logits = model_output
@@ -302,7 +305,7 @@ class Detectron2DetectionApp(
         model_inputs = (features, padded_proposals)
         model_output = (
             self.roi_head(*(x.split(model_batch_size, dim=0) for x in model_inputs))
-            if isinstance(model_output, AsyncOnDeviceResult)
+            if isinstance(model_output, AsyncInferenceJobResult)
             else self.roi_head(*model_inputs)
         )
         yield model_output
@@ -311,7 +314,7 @@ class Detectron2DetectionApp(
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> Detectron2DetectionApp:
         return cls(
             proposal_generator=models[0],  # type: ignore[arg-type]

@@ -35,9 +35,9 @@ from qai_hub_models.utils.base_app import (
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
-    OnDeviceModel,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+    InferenceJobModel,
 )
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
@@ -426,7 +426,7 @@ class ParakeetTDTApp(CollectionAppEvaluateProtocol):
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> ParakeetTDTApp:
         return cls(
             encoder=models[0],
@@ -436,7 +436,7 @@ class ParakeetTDTApp(CollectionAppEvaluateProtocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult, None, None]
+        model_input: Generator[AsyncInferenceJobResult, None, None]
         | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
@@ -584,7 +584,7 @@ class ParakeetTDTApp(CollectionAppEvaluateProtocol):
         """
         Run encoder on all chunks.
 
-        For OnDeviceModel: fan-out all jobs async then fan-in.
+        For InferenceJobModel: fan-out all jobs async then fan-in.
         For local nn.Module: run sequentially.
 
         Parameters
@@ -597,7 +597,7 @@ class ParakeetTDTApp(CollectionAppEvaluateProtocol):
         tuple[list[torch.Tensor], list[int]]
             Encoder outputs and valid encoder lengths, one per chunk.
         """
-        if isinstance(self.encoder, OnDeviceModel):
+        if isinstance(self.encoder, InferenceJobModel):
             # Compute valid encoder lengths from attention_mask BEFORE padding.
             # After subsampling factor 8: valid_len = mask_sum // 8
             # Cap valid_len to MAX_TIME_STEPS // 8 — overlap can push chunks past static shape.

@@ -50,7 +50,7 @@ def posenet_demo(model_cls: type[PosenetMobilenet], is_test: bool = False) -> No
     image = load_image(args.image)
     print("Model Loaded")
 
-    # OnDeviceModel is underspecified to have a fully-baked type here
+    # InferenceJobModel is underspecified to have a fully-baked type here
     app = PosenetApp(model, input_spec=input_spec)  # type: ignore[arg-type]
     keypoints = app.predict_pose_keypoints(image)
     assert isinstance(keypoints, Image)

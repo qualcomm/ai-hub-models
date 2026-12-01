@@ -69,7 +69,7 @@ def test_long_audio_on_device_encoder_chunks() -> None:
         def wait(self) -> torch.Tensor:
             return self.output
 
-    class FakeOnDeviceModel:
+    class FakeInferenceJobModel:
         def __init__(self) -> None:
             self.calls: list[tuple[torch.Tensor, torch.Tensor]] = []
 
@@ -88,7 +88,7 @@ def test_long_audio_on_device_encoder_chunks() -> None:
             return FakeAsyncResult(output)
 
     app = ParakeetTDTApp.__new__(ParakeetTDTApp)
-    fake_encoder = FakeOnDeviceModel()
+    fake_encoder = FakeInferenceJobModel()
     app.encoder = fake_encoder  # type: ignore[assignment]
 
     # Force more than one audio chunk.
@@ -128,7 +128,7 @@ def test_long_audio_on_device_encoder_chunks() -> None:
             }
         )
 
-    with patch.object(app_module, "OnDeviceModel", FakeOnDeviceModel):
+    with patch.object(app_module, "InferenceJobModel", FakeInferenceJobModel):
         outputs, valid_lengths = app._run_encoder_chunks(chunk_inputs)
 
     assert len(outputs) == len(chunks)

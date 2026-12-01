@@ -28,7 +28,10 @@ from qai_hub_models.utils.base_app import (
     CollectionAppEvaluateProtocol,
     CollectionModelEvalGenerator,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 
 ENCODER_IMG_SIZE = 1024
 MASK_THRESHOLD = 0.0
@@ -320,7 +323,7 @@ class SAMApp(CollectionAppEvaluateProtocol):
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> Self:
         """Build from collection components ordered [encoder part(s)..., decoder]."""
         return cls(
@@ -335,7 +338,7 @@ class SAMApp(CollectionAppEvaluateProtocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         point_coords: ChunkedTensor
@@ -355,7 +358,7 @@ class SAMApp(CollectionAppEvaluateProtocol):
         features: Any = image
         for part in self.sam_encoder_splits:
             features = part(features)
-            if isinstance(features, AsyncOnDeviceResult):
+            if isinstance(features, AsyncInferenceJobResult):
                 yield features
                 features = features.wait()
                 features = features[0] if isinstance(features, tuple) else features
@@ -365,5 +368,5 @@ class SAMApp(CollectionAppEvaluateProtocol):
 
         # The decoder may be an on-device model taking per-job chunk tuples.
         output = cast(Any, self.sam_decoder)(features, point_coords, point_labels)
-        yield output if isinstance(output, AsyncOnDeviceResult) else tuple(output)
-        return output if isinstance(output, AsyncOnDeviceResult) else tuple(output)
+        yield output if isinstance(output, AsyncInferenceJobResult) else tuple(output)
+        return output if isinstance(output, AsyncInferenceJobResult) else tuple(output)

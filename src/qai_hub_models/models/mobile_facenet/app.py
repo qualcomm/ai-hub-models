@@ -39,7 +39,10 @@ from qai_hub_models.utils.base_collection_model import (
     WorkbenchModelCollection,
 )
 from qai_hub_models.utils.base_dataset import DatasetSplit
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 
@@ -57,8 +60,8 @@ class MobileFaceNetApp:
 
     def __init__(
         self,
-        face_detector: ExecutableModelProtocol | AsyncOnDeviceModel,
-        face_recognizer: ExecutableModelProtocol | AsyncOnDeviceModel,
+        face_detector: ExecutableModelProtocol | AsyncInferenceJobModel,
+        face_recognizer: ExecutableModelProtocol | AsyncInferenceJobModel,
         threshold: float = 0.0,
     ) -> None:
         self.face_detector = face_detector
@@ -221,16 +224,16 @@ class MobileFaceNetApp:
         )
 
     @property
-    def uses_ondevice_model(self) -> bool:
-        """True if any component is an AsyncOnDeviceModel; False if all are local."""
-        return isinstance(self.face_detector, AsyncOnDeviceModel) or isinstance(
-            self.face_recognizer, AsyncOnDeviceModel
+    def uses_inference_job_model(self) -> bool:
+        """True if any component is an AsyncInferenceJobModel; False if all are local."""
+        return isinstance(self.face_detector, AsyncInferenceJobModel) or isinstance(
+            self.face_recognizer, AsyncInferenceJobModel
         )
 
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> MobileFaceNetApp:
         """
         Create a MobileFaceNetApp from a list of model components.
@@ -252,7 +255,7 @@ class MobileFaceNetApp:
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         # LFW verification is scored on the dataset's own landmark annotations
@@ -269,9 +272,9 @@ class MobileFaceNetApp:
             output = self.face_recognizer(*chunks)
 
         yield output
-        if isinstance(output, AsyncOnDeviceResult):
+        if isinstance(output, AsyncInferenceJobResult):
             output = output.wait()
-        return cast("tuple[torch.Tensor, ...] | AsyncOnDeviceResult", output)
+        return cast("tuple[torch.Tensor, ...] | AsyncInferenceJobResult", output)
 
     @classmethod
     def get_calibration_data(

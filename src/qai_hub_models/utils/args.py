@@ -54,7 +54,7 @@ from qai_hub_models.utils.export.result import (
     MultiGraphCollectionExportIntermediates,
     MultiGraphExportIntermediates,
 )
-from qai_hub_models.utils.inference import OnDeviceModel, compile_model_from_args
+from qai_hub_models.utils.inference import InferenceJobModel, compile_model_from_args
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.kwarg_helpers import filter_kwargs, get_params
 from qai_hub_models.utils.qai_hub_helpers import (
@@ -858,12 +858,12 @@ def demo_model_components_from_cli_args(
     model_cls: type[WorkbenchModelCollectionT],
     model_id: str,
     cli_args: argparse.Namespace,
-) -> tuple[WorkbenchModelCollectionT, tuple[WorkbenchModel | OnDeviceModel, ...]]:
+) -> tuple[WorkbenchModelCollectionT, tuple[WorkbenchModel | InferenceJobModel, ...]]:
     """
     Load a collection model and its components for an on-device or local demo.
 
     Instantiates the collection via from_pretrained, then wraps each component
-    in OnDeviceModel if on-device mode is active.
+    in InferenceJobModel if on-device mode is active.
 
     Parameters
     ----------
@@ -878,16 +878,16 @@ def demo_model_components_from_cli_args(
     -------
     collection : WorkbenchModelCollectionT
         The instantiated collection model (from from_pretrained).
-    components : tuple[WorkbenchModel | OnDeviceModel, ...]
+    components : tuple[WorkbenchModel | InferenceJobModel, ...]
         Model instances for each component (ordered by collection.component_names).
-        Wrapped in OnDeviceModel when on-device mode is active.
+        Wrapped in InferenceJobModel when on-device mode is active.
     """
     assert issubclass(model_cls, FromPretrainedProtocol)
     collection = model_from_cli_args(model_cls, cli_args)
     component_names = collection.component_names
     is_on_device = "eval_mode" in cli_args and cli_args.eval_mode == EvalMode.ON_DEVICE
 
-    res: list[WorkbenchModel | OnDeviceModel] = []
+    res: list[WorkbenchModel | InferenceJobModel] = []
     if not is_on_device:
         res.extend([collection.components[comp_name] for comp_name in component_names])
     else:
@@ -916,7 +916,7 @@ def demo_model_components_from_cli_args(
                 assert not isinstance(target_model, list)
                 print(f"Exported asset: {model_id}::{comp_name}\n")
             res.append(
-                OnDeviceModel(
+                InferenceJobModel(
                     target_model,
                     list(component.get_input_spec().keys()),
                     cli_args.device,
@@ -932,23 +932,23 @@ def demo_model_from_cli_args(
     model_id: str,
     cli_args: argparse.Namespace,
     component: str | None = None,
-) -> FromPretrainedTypeVar | OnDeviceModel:
+) -> FromPretrainedTypeVar | InferenceJobModel:
     """
     Create this model from an argparse namespace.
     Default behavior is to assume the CLI args have the same names as from_pretrained method args.
 
     If the model is a WorkbenchModel and an on-device demo is requested,
-        the WorkbenchModel will be wrapped in an OnDeviceModel.
+        the WorkbenchModel will be wrapped in an InferenceJobModel.
     """
     is_on_device = "eval_mode" in cli_args and cli_args.eval_mode == EvalMode.ON_DEVICE
-    inference_model: FromPretrainedTypeVar | OnDeviceModel
+    inference_model: FromPretrainedTypeVar | InferenceJobModel
     inference_model = model_from_cli_args(model_cls, cli_args)
     if is_on_device and issubclass(model_cls, WorkbenchModel):
         assert isinstance(inference_model, WorkbenchModel)
         device: hub.Device = cli_args.device
         if cli_args.hub_model_id:
             model_from_hub = hub.get_model(cli_args.hub_model_id)
-            inference_model = OnDeviceModel(
+            inference_model = InferenceJobModel(
                 model_from_hub,
                 list(inference_model.get_input_spec().keys()),
                 device,
@@ -968,7 +968,7 @@ def demo_model_from_cli_args(
             )
             assert isinstance(target_model, hub.Model)
             input_names = list(inference_model.get_input_spec().keys())
-            inference_model = OnDeviceModel(
+            inference_model = InferenceJobModel(
                 target_model,
                 input_names,
                 device,
@@ -1062,14 +1062,14 @@ def get_model_input_spec_parser(
 
 
 def input_spec_from_cli_args(
-    model: WorkbenchModel | OnDeviceModel, cli_args: argparse.Namespace
+    model: WorkbenchModel | InferenceJobModel, cli_args: argparse.Namespace
 ) -> InputSpec:
     """
     Create this model's input spec from an argparse namespace.
     Default behavior is to assume the CLI args have the same names as get_input_spec method args.
     Also, fetches shapes if demo is run on-device.
     """
-    if isinstance(model, OnDeviceModel):
+    if isinstance(model, InferenceJobModel):
         assert "eval_mode" in cli_args and cli_args.eval_mode == EvalMode.ON_DEVICE
         producer = model.model.get_producer()
         assert isinstance(producer, hub.CompileJob)

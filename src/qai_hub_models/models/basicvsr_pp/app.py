@@ -39,8 +39,8 @@ from qai_hub_models.utils.base_app import (
 from qai_hub_models.utils.base_dataset import DatasetSplit, instantiate_dataset
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
 )
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
@@ -63,13 +63,13 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
 
     def __init__(
         self,
-        flownet: ExecutableModelProtocol | AsyncOnDeviceModel,
-        feat_extract: ExecutableModelProtocol | AsyncOnDeviceModel,
-        prop_backward_1: ExecutableModelProtocol | AsyncOnDeviceModel,
-        prop_forward_1: ExecutableModelProtocol | AsyncOnDeviceModel,
-        prop_backward_2: ExecutableModelProtocol | AsyncOnDeviceModel,
-        prop_forward_2: ExecutableModelProtocol | AsyncOnDeviceModel,
-        reconstruction: ExecutableModelProtocol | AsyncOnDeviceModel,
+        flownet: ExecutableModelProtocol | AsyncInferenceJobModel,
+        feat_extract: ExecutableModelProtocol | AsyncInferenceJobModel,
+        prop_backward_1: ExecutableModelProtocol | AsyncInferenceJobModel,
+        prop_forward_1: ExecutableModelProtocol | AsyncInferenceJobModel,
+        prop_backward_2: ExecutableModelProtocol | AsyncInferenceJobModel,
+        prop_forward_2: ExecutableModelProtocol | AsyncInferenceJobModel,
+        reconstruction: ExecutableModelProtocol | AsyncInferenceJobModel,
     ) -> None:
         self.flownet = flownet
         self.feat_extract = feat_extract
@@ -109,16 +109,18 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         ]
 
     @staticmethod
-    def _wait(result: torch.Tensor | AsyncOnDeviceResult) -> torch.Tensor:
+    def _wait(result: torch.Tensor | AsyncInferenceJobResult) -> torch.Tensor:
         """Resolve a submitted result to a tensor."""
-        if isinstance(result, AsyncOnDeviceResult):
+        if isinstance(result, AsyncInferenceJobResult):
             waited = result.wait()
             return waited[0] if isinstance(waited, tuple) else waited
         return result
 
     @classmethod
     def _call(
-        cls, model: ExecutableModelProtocol | AsyncOnDeviceModel, *args: torch.Tensor
+        cls,
+        model: ExecutableModelProtocol | AsyncInferenceJobModel,
+        *args: torch.Tensor,
     ) -> torch.Tensor:
         """Submit and immediately wait — use only where the result is needed before the next call."""
         return cls._wait(model(*args))
@@ -133,8 +135,8 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         spatial_feats = [self._wait(h) for h in feat_handles]
 
         # --- Phase 2: optical flow (all independent — submit all, wait all) ---
-        flow_handles_bwd: list[torch.Tensor | AsyncOnDeviceResult] = []
-        flow_handles_fwd: list[torch.Tensor | AsyncOnDeviceResult] = []
+        flow_handles_bwd: list[torch.Tensor | AsyncInferenceJobResult] = []
+        flow_handles_fwd: list[torch.Tensor | AsyncInferenceJobResult] = []
         for i in range(t - 1):
             flow_handles_bwd.append(self.flownet(frames[i], frames[i + 1]))
             flow_handles_fwd.append(self.flownet(frames[i + 1], frames[i]))
@@ -240,7 +242,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> BasicVSRPlusPlusApp:
         """Construct app from ordered component list [flownet, feat_extract, prop_b1, prop_f1, prop_b2, prop_f2, recon]."""
         assert len(models) == 7, f"Expected 7 components, got {len(models)}"
@@ -260,7 +262,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         feat1: torch.Tensor,
         flow_bwd: torch.Tensor,
         flow_fwd: torch.Tensor,
-        prop_models: Mapping[str, ExecutableModelProtocol | AsyncOnDeviceModel],
+        prop_models: Mapping[str, ExecutableModelProtocol | AsyncInferenceJobModel],
         zeros_feat: torch.Tensor,
         zeros_flow: torch.Tensor,
     ) -> tuple[dict[str, tuple[torch.Tensor, ...]], list[torch.Tensor]]:
@@ -424,7 +426,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         (1, 3, 4H, 4W) HR tensor via StopIteration.value.
 
         On-device path: drives all 7 on-device components, yielding each
-        AsyncOnDeviceResult so the harness can track job progress.
+        AsyncInferenceJobResult so the harness can track job progress.
         """
         if isinstance(model_input, tuple):
             lr_clip = model_input[0].squeeze(0)  # (1,2,3,H,W) → (2,3,H,W)
@@ -449,8 +451,8 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         zeros_flow = lr0.new_zeros(1, 2, h, w)
 
         # Phase 1: feature extraction for both frames (submit both, wait both).
-        feat0_async = cast(AsyncOnDeviceResult, self.feat_extract(lr0))
-        feat1_async = cast(AsyncOnDeviceResult, self.feat_extract(lr1))
+        feat0_async = cast(AsyncInferenceJobResult, self.feat_extract(lr0))
+        feat1_async = cast(AsyncInferenceJobResult, self.feat_extract(lr1))
         yield feat0_async
         yield feat1_async
         spatial_feat0 = cast(torch.Tensor, feat0_async.wait())
@@ -459,8 +461,8 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
         # Phase 2: optical flow for the one adjacent pair.
         # Backward: flownet(lr0, lr1) warps lr1 toward lr0.
         # Forward:  flownet(lr1, lr0) warps lr0 toward lr1.
-        flow_bwd_async = cast(AsyncOnDeviceResult, self.flownet(lr0, lr1))
-        flow_fwd_async = cast(AsyncOnDeviceResult, self.flownet(lr1, lr0))
+        flow_bwd_async = cast(AsyncInferenceJobResult, self.flownet(lr0, lr1))
+        flow_fwd_async = cast(AsyncInferenceJobResult, self.flownet(lr1, lr0))
         yield flow_bwd_async
         yield flow_fwd_async
         flow_bwd = cast(
@@ -494,7 +496,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
             if backward:
                 # Step 0: frame index 1 (no prior flow/feat)
                 prop_async_step0 = cast(
-                    AsyncOnDeviceResult,
+                    AsyncInferenceJobResult,
                     prop_model(
                         zeros_feat,
                         zeros_feat,
@@ -509,7 +511,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
 
                 # Step 1: frame index 0 (uses flow_bwd, feat_prop from step 0)
                 prop_async_step1 = cast(
-                    AsyncOnDeviceResult,
+                    AsyncInferenceJobResult,
                     prop_model(
                         feat_prop_1,
                         zeros_feat,
@@ -526,7 +528,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
             else:
                 # Step 0: frame index 0 (no prior flow/feat)
                 prop_async_step0 = cast(
-                    AsyncOnDeviceResult,
+                    AsyncInferenceJobResult,
                     prop_model(
                         zeros_feat,
                         zeros_feat,
@@ -541,7 +543,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
 
                 # Step 1: frame index 1 (uses flow_fwd, feat_prop from step 0)
                 prop_async_step1 = cast(
-                    AsyncOnDeviceResult,
+                    AsyncInferenceJobResult,
                     prop_model(
                         feat_prop_0,
                         zeros_feat,
@@ -560,7 +562,7 @@ class BasicVSRPlusPlusApp(CollectionAppEvaluateProtocol, CollectionAppQuantizePr
 
         # Phase 4: reconstruct frame index 1 only.
         recon_async = cast(
-            AsyncOnDeviceResult,
+            AsyncInferenceJobResult,
             self.reconstruction(spatial_feat1, b1_feat, f1_feat, b2_feat, f2_feat, lr1),
         )
         yield recon_async

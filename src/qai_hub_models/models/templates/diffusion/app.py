@@ -13,7 +13,7 @@ import torch
 from transformers import CLIPTokenizer
 
 from qai_hub_models.protocols import ExecutableModelProtocol
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 
 OUT_H, OUT_W = 512, 512
 
@@ -128,7 +128,7 @@ class StableDiffusionApp:
             # Embed using the text encoder neural network
             # Encode input and empty prompt in one go
             print(f"\nExtracting embeddings (inference on TextEncoder)\n{'-' * 50}")
-            if isinstance(self.text_encoder, OnDeviceModel):
+            if isinstance(self.text_encoder, InferenceJobModel):
                 # Batch data into one inference job
                 embeddings = self.text_encoder(
                     [
@@ -354,7 +354,7 @@ def run_diffusion_steps_on_latents(
 
                 unet_inputs["uncond_emb"].append(uncond_embeddings)
 
-                if isinstance(unet, OnDeviceModel):
+                if isinstance(unet, InferenceJobModel):
                     # Batch data into one inference job
                     noise = cast(
                         torch.Tensor,
@@ -374,7 +374,7 @@ def run_diffusion_steps_on_latents(
                         latent_input, time_input, uncond_embeddings, *controlnet_out
                     )
                 noise_pred = noise_uncond + guidance_scale * (noise_cond - noise_uncond)
-            elif isinstance(unet, OnDeviceModel):
+            elif isinstance(unet, InferenceJobModel):
                 # Batch data into one inference job
                 noise_pred = cast(
                     torch.Tensor,

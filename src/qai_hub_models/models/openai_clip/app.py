@@ -37,8 +37,8 @@ from qai_hub_models.utils.asset_loaders import load_image
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    OnDeviceModel,
+    AsyncInferenceJobModel,
+    InferenceJobModel,
 )
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.labels import get_class_names
@@ -62,8 +62,8 @@ class ClipApp(ZeroShotCollectionApp):
 
     def __init__(
         self,
-        image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel,
-        text_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel,
+        image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel,
+        text_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel,
         logit_scale: float = 100.0,
     ) -> None:
         self.image_encoder = image_encoder
@@ -120,7 +120,7 @@ class ClipApp(ZeroShotCollectionApp):
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> ClipApp:
         """
         Construct a ClipApp from a list of model components.
@@ -129,7 +129,7 @@ class ClipApp(ZeroShotCollectionApp):
         ----------
         models
             [image_encoder, text_encoder] — either local ExecutableModelProtocol
-            instances or compiled AsyncOnDeviceModel instances.
+            instances or compiled AsyncInferenceJobModel instances.
 
         Returns
         -------
@@ -162,7 +162,9 @@ class ClipApp(ZeroShotCollectionApp):
                 )
                 # Cast to match image encoder dtype. Local models have .parameters();
                 # on-device models default to fp32.
-                if isinstance(self.image_encoder, (OnDeviceModel, AsyncOnDeviceModel)):
+                if isinstance(
+                    self.image_encoder, (InferenceJobModel, AsyncInferenceJobModel)
+                ):
                     image_dtype = torch.float32
                 else:
                     image_dtype = next(self.image_encoder.parameters()).dtype  # type: ignore[attr-defined]

@@ -44,7 +44,10 @@ from qai_hub_models.utils.base_app import (
     CollectionModelEvalGenerator,
 )
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -187,9 +190,9 @@ class GroundingDINOTCollectionApp(
 
     def __init__(
         self,
-        vision: ExecutableModelProtocol | AsyncOnDeviceModel,
-        bert: ExecutableModelProtocol | AsyncOnDeviceModel,
-        fusion_decoder: ExecutableModelProtocol | AsyncOnDeviceModel,
+        vision: ExecutableModelProtocol | AsyncInferenceJobModel,
+        bert: ExecutableModelProtocol | AsyncInferenceJobModel,
+        fusion_decoder: ExecutableModelProtocol | AsyncInferenceJobModel,
         text: str,
     ) -> None:
         """
@@ -239,7 +242,7 @@ class GroundingDINOTCollectionApp(
                 self._text_self_attention_masks,
                 *vision_outputs,
             )
-            if isinstance(fusion_decoder_out, AsyncOnDeviceResult):
+            if isinstance(fusion_decoder_out, AsyncInferenceJobResult):
                 fusion_decoder_out = fusion_decoder_out.wait()
             pred_logits, pred_boxes = cast(
                 "tuple[torch.Tensor, torch.Tensor]", fusion_decoder_out
@@ -302,7 +305,7 @@ class GroundingDINOTCollectionApp(
         image_tensor = preprocess_PIL_image(resized_image)
         with torch.no_grad():
             vision_out = self.vision(image_tensor)
-            if isinstance(vision_out, AsyncOnDeviceResult):
+            if isinstance(vision_out, AsyncInferenceJobResult):
                 vision_out = vision_out.wait()
             vision_outputs = cast("tuple[torch.Tensor, ...]", vision_out)
 
@@ -312,7 +315,7 @@ class GroundingDINOTCollectionApp(
                 self._position_ids,
                 self._text_self_attention_masks,
             )
-            if isinstance(bert_out, AsyncOnDeviceResult):
+            if isinstance(bert_out, AsyncInferenceJobResult):
                 bert_out = bert_out.wait()
             encoded_text = cast("torch.Tensor", bert_out)
         return self.predict_from_outputs(
@@ -327,7 +330,7 @@ class GroundingDINOTCollectionApp(
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
         prompt_text: list[str] | str | None = None,
     ) -> GroundingDINOTCollectionApp:
         """
@@ -337,7 +340,7 @@ class GroundingDINOTCollectionApp(
         ----------
         models
             The collection's components in `(vision, bert, fusion_decoder)` order. Can
-            be either local models or AsyncOnDeviceModel wrappers.
+            be either local models or AsyncInferenceJobModel wrappers.
         prompt_text
             Grounding text prompt(s). A list is joined into a single caption
             with " . " separators. If None, the app is created with an empty prompt.
@@ -513,7 +516,7 @@ class GroundingDINOTCollectionApp(
         """Run the vision, bert, and fusion_decoder components in sequence for evaluation.
 
         model_input is either a tuple of (image, *text_inputs) torch.Tensor for
-        local execution, or a generator yielding AsyncOnDeviceResult per
+        local execution, or a generator yielding AsyncInferenceJobResult per
         component for on-device execution (image first, then the 5 text
         tensors). model_batch_size is used to re-split on-device outputs for
         the next component in the pipeline.
@@ -530,7 +533,9 @@ class GroundingDINOTCollectionApp(
             image = next(model_input)
             text_inputs = tuple(next(model_input) for _ in range(5))
 
-        vision_out: tuple[torch.Tensor, ...] | AsyncOnDeviceResult = self.vision(image)
+        vision_out: tuple[torch.Tensor, ...] | AsyncInferenceJobResult = self.vision(
+            image
+        )
         yield vision_out
 
         (
@@ -540,12 +545,12 @@ class GroundingDINOTCollectionApp(
             position_ids,
             text_self_attention_masks,
         ) = text_inputs
-        bert_out: torch.Tensor | AsyncOnDeviceResult = self.bert(
+        bert_out: torch.Tensor | AsyncInferenceJobResult = self.bert(
             input_ids, token_type_ids, position_ids, text_self_attention_masks
         )
-        yield bert_out if isinstance(bert_out, AsyncOnDeviceResult) else (bert_out,)
+        yield bert_out if isinstance(bert_out, AsyncInferenceJobResult) else (bert_out,)
 
-        if isinstance(vision_out, AsyncOnDeviceResult):
+        if isinstance(vision_out, AsyncInferenceJobResult):
             # wait() concatenates chunks back into one full-batch tensor per
             # output; re-split to match the still-chunked text tensors below.
             vision_tensors = tuple(
@@ -554,19 +559,21 @@ class GroundingDINOTCollectionApp(
         else:
             vision_tensors = vision_out
 
-        if isinstance(bert_out, AsyncOnDeviceResult):
+        if isinstance(bert_out, AsyncInferenceJobResult):
             encoded_text = cast(torch.Tensor, bert_out.wait()).split(
                 model_batch_size, dim=0
             )
         else:
             encoded_text = bert_out
 
-        det_out: tuple[torch.Tensor, ...] | AsyncOnDeviceResult = self.fusion_decoder(
-            encoded_text,
-            attention_mask,
-            position_ids,
-            text_self_attention_masks,
-            *vision_tensors,
+        det_out: tuple[torch.Tensor, ...] | AsyncInferenceJobResult = (
+            self.fusion_decoder(
+                encoded_text,
+                attention_mask,
+                position_ids,
+                text_self_attention_masks,
+                *vision_tensors,
+            )
         )
         yield det_out
         return det_out

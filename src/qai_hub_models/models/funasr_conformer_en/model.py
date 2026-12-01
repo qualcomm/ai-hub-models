@@ -39,7 +39,7 @@ DEFAULT_AUDIO_LENGTH = 160000  # 10s x 16kHz
 
 # Actual frame count produced by WavFrontend for DEFAULT_AUDIO_LENGTH samples.
 # WavFrontend: 25ms window / 10ms shift → ~998 fbank frames, LFR n=6 → ceil(998/6)=167.
-# This must match the model's traced input shape and the OnDeviceModel input spec.
+# This must match the model's traced input shape and the InferenceJobModel input spec.
 DEFAULT_NUM_FRAMES = 167
 
 

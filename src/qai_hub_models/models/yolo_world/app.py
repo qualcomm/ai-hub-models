@@ -24,7 +24,10 @@ from qai_hub_models.utils.base_app import (
 )
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.labels import get_class_names
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
@@ -51,8 +54,8 @@ class YoloWorldDetectionApp(
 
     def __init__(
         self,
-        detector: ExecutableModelProtocol | AsyncOnDeviceModel,
-        text_encoder: ExecutableModelProtocol | AsyncOnDeviceModel,
+        detector: ExecutableModelProtocol | AsyncInferenceJobModel,
+        text_encoder: ExecutableModelProtocol | AsyncInferenceJobModel,
     ) -> None:
         """
         Initialize YoloWorldDetectionApp.
@@ -69,8 +72,10 @@ class YoloWorldDetectionApp(
         self.text_encoder = text_encoder
 
     # Set by from_components() for on-device evaluation.
-    _collection_detector: ExecutableModelProtocol | AsyncOnDeviceModel | None = None
-    _collection_text_encoder: ExecutableModelProtocol | AsyncOnDeviceModel | None = None
+    _collection_detector: ExecutableModelProtocol | AsyncInferenceJobModel | None = None
+    _collection_text_encoder: (
+        ExecutableModelProtocol | AsyncInferenceJobModel | None
+    ) = None
     # Set by from_components() to fix prompt_text for eval runs.
     prompt_text: list[str] = []
 
@@ -84,7 +89,7 @@ class YoloWorldDetectionApp(
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
         prompt_text: list[str] | str | None = None,
     ) -> YoloWorldDetectionApp:
         """
@@ -185,7 +190,7 @@ class YoloWorldDetectionApp(
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         # model_input is (image,) from the COCO eval dataset.
@@ -201,8 +206,8 @@ class YoloWorldDetectionApp(
         detector = self._collection_detector or self.detector
 
         assert text_encoder is not None
-        text_output: AsyncOnDeviceResult | tuple[torch.Tensor, ...]
-        if isinstance(text_encoder, AsyncOnDeviceModel):
+        text_output: AsyncInferenceJobResult | tuple[torch.Tensor, ...]
+        if isinstance(text_encoder, AsyncInferenceJobModel):
             # On-device path: text encoder expects raw token IDs.
             tokens = YoloWorldTextEncoder.tokenize_classes(self.prompt_text)
             text_output = text_encoder(tokens)
@@ -215,7 +220,7 @@ class YoloWorldDetectionApp(
             )
         yield text_output
 
-        if isinstance(text_output, AsyncOnDeviceResult):
+        if isinstance(text_output, AsyncInferenceJobResult):
             txt_feats_raw = text_output.wait()
             txt_feats = (
                 txt_feats_raw[0] if isinstance(txt_feats_raw, tuple) else txt_feats_raw

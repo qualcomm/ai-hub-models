@@ -27,7 +27,10 @@ from qai_hub_models.utils.base_app import (
     CollectionModelEvalGenerator,
 )
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 
@@ -67,13 +70,13 @@ class WaftStereoApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol
 
     @classmethod
     def from_components(
-        cls, models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel]
+        cls, models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel]
     ) -> WaftStereoApp:
         return cls(models[0], models[1], models[2])  # type: ignore[arg-type]
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         img1, img2 = model_input
@@ -81,7 +84,7 @@ class WaftStereoApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol
         enc_output = self.encoder(cast(torch.Tensor, img1), cast(torch.Tensor, img2))
         yield enc_output
 
-        if isinstance(enc_output, AsyncOnDeviceResult):
+        if isinstance(enc_output, AsyncInferenceJobResult):
             fmap1, fmap2, net_state = enc_output.wait()
             cls_output = self.classification(
                 fmap1.split(model_batch_size, dim=0),
@@ -96,7 +99,7 @@ class WaftStereoApp(CollectionAppEvaluateProtocol, CollectionAppQuantizeProtocol
             )
         yield cls_output
 
-        if isinstance(cls_output, AsyncOnDeviceResult):
+        if isinstance(cls_output, AsyncInferenceJobResult):
             disp = cls_output.wait()
             reg_output = self.regression(
                 fmap1.split(model_batch_size, dim=0),

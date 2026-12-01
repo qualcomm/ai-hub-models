@@ -51,7 +51,10 @@ from qai_hub_models.utils.base_app import (
 )
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -429,13 +432,13 @@ class Detectron2PanopticSegApp(
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         pg_output = self.proposal_generator(*model_input)
         yield pg_output
 
-        if isinstance(pg_output, AsyncOnDeviceResult):
+        if isinstance(pg_output, AsyncInferenceJobResult):
             (
                 feature_p2,
                 feature_p3,
@@ -477,7 +480,7 @@ class Detectron2PanopticSegApp(
             roi_output = self.roi_head(*roi_inputs)
             yield roi_output
 
-            if isinstance(roi_output, AsyncOnDeviceResult):
+            if isinstance(roi_output, AsyncInferenceJobResult):
                 boxes, scores, mask_logits = roi_output.wait()
             else:
                 boxes, scores, mask_logits = roi_output
@@ -497,7 +500,7 @@ class Detectron2PanopticSegApp(
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> Detectron2PanopticSegApp:
         return cls(
             proposal_generator=models[0],

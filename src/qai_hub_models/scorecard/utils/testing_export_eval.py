@@ -117,7 +117,7 @@ from qai_hub_models.utils.hub_clients import (
     deployment_is_prod,
     get_default_hub_deployment,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel
+from qai_hub_models.utils.inference import AsyncInferenceJobModel
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.onnx.helpers import ONNXBundle
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
@@ -1900,7 +1900,7 @@ def accuracy_on_dataset_via_evaluate_and_export(
         side_effect=inference_output_datas,
     )
     on_device_call_patch = mock.patch.object(
-        AsyncOnDeviceModel,
+        AsyncInferenceJobModel,
         "__call__",
         new=callable_side_effect(
             iter([mock_on_device_model_call(x) for x in inference_jobs])
@@ -1918,7 +1918,7 @@ def accuracy_on_dataset_via_evaluate_and_export(
     # Run eval script to collect accuracy metrics
     num_samples = get_num_eval_samples(dataset_cls)
     inference_job = next(iter(inference_jobs))
-    on_device_model = AsyncOnDeviceModel(
+    on_device_model = AsyncInferenceJobModel(
         model=inference_job.model,
         input_names=None,
         device=inference_job.device,

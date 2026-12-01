@@ -41,7 +41,7 @@ from qai_hub_models.utils.asset_loaders import load_image
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
+    AsyncInferenceJobModel,
 )
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
@@ -67,8 +67,8 @@ class SigLIP2App(ZeroShotCollectionApp):
 
     def __init__(
         self,
-        image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel,
-        text_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel,
+        image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel,
+        text_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel,
         logit_scale: float,
         logit_bias: float,
         weights: str = DEFAULT_WEIGHTS,
@@ -138,7 +138,7 @@ class SigLIP2App(ZeroShotCollectionApp):
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> SigLIP2App:
         """
         Construct a SigLIP2App from a list of model components.
@@ -147,7 +147,7 @@ class SigLIP2App(ZeroShotCollectionApp):
         ----------
         models
             [image_encoder, text_encoder] — either local ExecutableModelProtocol
-            instances or compiled AsyncOnDeviceModel instances.
+            instances or compiled AsyncInferenceJobModel instances.
 
         Returns
         -------

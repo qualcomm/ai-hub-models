@@ -114,7 +114,7 @@ def test_predict_disparity_nondefault_aspect_ratio() -> None:
 
 def test_run_model_for_eval() -> None:
     """Nothing else here calls run_model_for_eval; this exercises its
-    sync-tensor path (plain callables, not AsyncOnDeviceResult) end-to-end.
+    sync-tensor path (plain callables, not AsyncInferenceJobResult) end-to-end.
     """
     fmap1, fmap2, net_state = (
         torch.ones(1, 2),

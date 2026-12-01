@@ -37,19 +37,22 @@ from qai_hub_models.models.templates.pose.topdown import (
 from qai_hub_models.utils.base_app import CollectionModelEvalGenerator
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_dataset import DatasetSplit
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 DETECTOR_SCORE_THRESHOLD = 0.3
 DETECTOR_NMS_IOU_THRESHOLD = 0.65
 
 
-class _HRNetPoseEvalResult(AsyncOnDeviceResult):
+class _HRNetPoseEvalResult(AsyncInferenceJobResult):
     """Attach host-side detector metadata to an asynchronous pose result."""
 
     def __init__(
         self,
-        pose_result: AsyncOnDeviceResult,
+        pose_result: AsyncInferenceJobResult,
         metadata: tuple[torch.Tensor, ...],
     ) -> None:
         self.pose_result = pose_result
@@ -61,7 +64,7 @@ class _HRNetPoseEvalResult(AsyncOnDeviceResult):
         return (heatmaps, *self.metadata)
 
 
-class _CompletedHRNetPoseEvalResult(AsyncOnDeviceResult):
+class _CompletedHRNetPoseEvalResult(AsyncInferenceJobResult):
     def __init__(self, output: tuple[torch.Tensor, ...]) -> None:
         self.output = output
 
@@ -139,8 +142,8 @@ class HRNetPoseApp:
 
     def __init__(
         self,
-        person_detector: ExecutableModelProtocol | AsyncOnDeviceModel,
-        pose_estimator: ExecutableModelProtocol | AsyncOnDeviceModel,
+        person_detector: ExecutableModelProtocol | AsyncInferenceJobModel,
+        pose_estimator: ExecutableModelProtocol | AsyncInferenceJobModel,
     ) -> None:
         self.person_detector = person_detector
         self.pose_estimator = pose_estimator
@@ -218,16 +221,16 @@ class HRNetPoseApp:
         return predicted_images
 
     @property
-    def uses_ondevice_model(self) -> bool:
-        """True if any component is an AsyncOnDeviceModel; False if all are local."""
-        return isinstance(self.person_detector, AsyncOnDeviceModel) or isinstance(
-            self.pose_estimator, AsyncOnDeviceModel
+    def uses_inference_job_model(self) -> bool:
+        """True if any component is an AsyncInferenceJobModel; False if all are local."""
+        return isinstance(self.person_detector, AsyncInferenceJobModel) or isinstance(
+            self.pose_estimator, AsyncInferenceJobModel
         )
 
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> HRNetPoseApp:
         """
         Create an HRNetPoseApp from a list of model components.
@@ -249,7 +252,7 @@ class HRNetPoseApp:
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         if isinstance(model_input, tuple):
@@ -262,7 +265,7 @@ class HRNetPoseApp:
 
         detector_output = self.person_detector(detector_input)  # type: ignore[arg-type]
         yield detector_output
-        if isinstance(detector_output, AsyncOnDeviceResult):
+        if isinstance(detector_output, AsyncInferenceJobResult):
             detector_output = detector_output.wait()
         boxes, scores, class_idx = detector_output
 
@@ -313,13 +316,13 @@ class HRNetPoseApp:
                 torch.empty(0),
                 torch.empty(0, dtype=torch.int64),
             )
-            if self.uses_ondevice_model:
+            if self.uses_inference_job_model:
                 return _CompletedHRNetPoseEvalResult(empty_output)
             return empty_output
 
         pose_inputs = torch.cat(crops)
-        pose_output: torch.Tensor | AsyncOnDeviceResult
-        if isinstance(self.pose_estimator, AsyncOnDeviceModel):
+        pose_output: torch.Tensor | AsyncInferenceJobResult
+        if isinstance(self.pose_estimator, AsyncInferenceJobModel):
             pose_output = self.pose_estimator(list(pose_inputs.split(model_batch_size)))
             yield pose_output
         else:
@@ -342,7 +345,7 @@ class HRNetPoseApp:
             torch.stack(areas),
             torch.tensor(batch_indices, dtype=torch.int64),
         )
-        if isinstance(pose_output, AsyncOnDeviceResult):
+        if isinstance(pose_output, AsyncInferenceJobResult):
             return _HRNetPoseEvalResult(pose_output, metadata)
         heatmaps = pose_output[0] if isinstance(pose_output, tuple) else pose_output
         return (heatmaps, *metadata)

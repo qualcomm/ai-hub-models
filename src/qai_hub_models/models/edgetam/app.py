@@ -111,7 +111,7 @@ class EdgeTAMVideoApp(CollectionAppQuantizeProtocol):
 
     Uses the 3 exported component interfaces (encoder, memory_encoder,
     video_decoder) for both CPU and on-device inference.
-    Components may be PyTorch modules (CPU) or OnDeviceModel wrappers
+    Components may be PyTorch modules (CPU) or InferenceJobModel wrappers
     (on-device). Memory attention always runs on CPU via sam2.
     """
 

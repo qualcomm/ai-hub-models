@@ -20,7 +20,7 @@ from qai_hub_models.models.wav2vec2_conformer.model import (
     SAMPLE_RATE,
 )
 from qai_hub_models.models.wav2vec2_conformer.utils import normalize_audio
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 
 
 class Wav2Vec2ConformerApp:
@@ -82,7 +82,7 @@ class Wav2Vec2ConformerApp:
             for c, _ in chunks
         ]
 
-        if isinstance(self.model, OnDeviceModel):
+        if isinstance(self.model, InferenceJobModel):
             # Fan-out: submit all inference jobs without blocking.
             async_results = [self.model.async_model(t) for t in chunk_tensors]
             # Fan-in: wait for all jobs and collect per-chunk argmax ids.

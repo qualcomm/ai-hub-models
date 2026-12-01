@@ -17,9 +17,9 @@ from qai_hub_models.utils.base_app import (
     CollectionModelEvalGenerator,
 )
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
-    OnDeviceModel,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+    InferenceJobModel,
     dataset_entries_from_batch,
 )
 
@@ -34,11 +34,11 @@ class ZeroShotCollectionApp(
     get_calibration_data.
     """
 
-    image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel
+    image_encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel
 
     @staticmethod
     def _run_encoder(
-        encoder: ExecutableModelProtocol[torch.Tensor] | AsyncOnDeviceModel,
+        encoder: ExecutableModelProtocol[torch.Tensor] | AsyncInferenceJobModel,
         inputs: torch.Tensor,
     ) -> torch.Tensor:
         """Run encoder on N inputs as a single Hub job (batch-1 compiled model).
@@ -48,7 +48,7 @@ class ZeroShotCollectionApp(
         rejects.  Instead we split into N batch-1 entries and submit one job.
         Local models are passed the tensor directly.
         """
-        if isinstance(encoder, (OnDeviceModel, AsyncOnDeviceModel)):
+        if isinstance(encoder, (InferenceJobModel, AsyncInferenceJobModel)):
             entries, _ = dataset_entries_from_batch(
                 (inputs, torch.empty(0)),
                 list(encoder.input_names),
@@ -56,14 +56,14 @@ class ZeroShotCollectionApp(
             )
             result = encoder(entries)
             waited = (
-                result.wait() if isinstance(result, AsyncOnDeviceResult) else result
+                result.wait() if isinstance(result, AsyncInferenceJobResult) else result
             )
             return waited[0] if isinstance(waited, tuple) else waited
         return encoder(inputs)
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         """Run image encoder only; evaluator uses pre-computed text embeddings.
@@ -80,6 +80,8 @@ class ZeroShotCollectionApp(
             return embeds
         else:
             image_tensor = cast(torch.Tensor, next(model_input))
-            async_result = cast(AsyncOnDeviceResult, self.image_encoder(image_tensor))
+            async_result = cast(
+                AsyncInferenceJobResult, self.image_encoder(image_tensor)
+            )
             yield async_result
             return async_result

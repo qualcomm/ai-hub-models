@@ -32,7 +32,7 @@ from qai_hub_models.utils.base_app import (
     CollectionAppEvaluateProtocol,
     CollectionModelEvalGenerator,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel
+from qai_hub_models.utils.inference import AsyncInferenceJobModel
 
 with torchaudio_compat():
     from pyannote.audio import Audio, Pipeline
@@ -55,7 +55,7 @@ class PyannoteSpeakerDiarizationApp(CollectionAppEvaluateProtocol):
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> PyannoteSpeakerDiarizationApp:
         """Create app from [segmentation, embedding] component list."""
         return cls(

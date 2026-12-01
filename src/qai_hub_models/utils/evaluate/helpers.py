@@ -54,8 +54,8 @@ from qai_hub_models.utils.base_evaluator import BaseEvaluator
 from qai_hub_models.utils.base_model import WorkbenchModel
 from qai_hub_models.utils.envvars import IsOnCIEnvvar
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
     dataset_entries_from_batch,
 )
 from qai_hub_models.utils.input_spec import InputSpec
@@ -686,7 +686,7 @@ def _validate_evaluate_intermediates_usage(
     evaluate_intermediates: EvaluateIntermediates | None,
     skip_waiting: bool,
     collection_inference_models: Mapping[str, CollectionAppEvaluateProtocol],
-    ai_hub_inference_models: Mapping[str, AsyncOnDeviceModel],
+    ai_hub_inference_models: Mapping[str, AsyncInferenceJobModel],
 ) -> bool:
     """Validate ``evaluate_intermediates``/``skip_waiting`` usage against
     ``evaluate``'s single-on-device-executor, no-collection-app constraints.
@@ -790,15 +790,15 @@ def evaluate(
     psnr_metrics : pd.DataFrame | None
         PSNR metrics comparing on-device outputs to torch outputs, or None if not computed.
     """
-    ai_hub_inference_models: dict[str, AsyncOnDeviceModel] = {}
+    ai_hub_inference_models: dict[str, AsyncInferenceJobModel] = {}
     collection_inference_models: dict[str, CollectionAppEvaluateProtocol] = {}
     local_inference_models: dict[
         str, ExecutableModelProtocol | CollectionAppEvaluateProtocol
     ] = {}
     for n, m in model_executors.items():
-        if isinstance(m, CollectionAppEvaluateProtocol) and m.uses_ondevice_model:
+        if isinstance(m, CollectionAppEvaluateProtocol) and m.uses_inference_job_model:
             collection_inference_models[n] = m
-        elif isinstance(m, AsyncOnDeviceModel):
+        elif isinstance(m, AsyncInferenceJobModel):
             ai_hub_inference_models[n] = m
         else:
             local_inference_models[n] = m
@@ -822,7 +822,9 @@ def evaluate(
     evaluators = {name: _get_evaluator(name, m) for name, m in model_executors.items()}
     # A collection app whose last pipeline stage runs on CPU returns its output
     # directly instead of a pending job.
-    async_outputs: dict[str, list[AsyncOnDeviceResult | tuple[torch.Tensor, ...]]] = {
+    async_outputs: dict[
+        str, list[AsyncInferenceJobResult | tuple[torch.Tensor, ...]]
+    ] = {
         name: [] for name in {**ai_hub_inference_models, **collection_inference_models}
     }
     collection_model_generators: dict[str, list[CollectionModelEvalGenerator]] = (
@@ -859,7 +861,7 @@ def evaluate(
         for model_name, async_model_executor in ai_hub_inference_models.items():
             if resuming:
                 assert evaluate_intermediates is not None
-                async_output = AsyncOnDeviceResult(
+                async_output = AsyncInferenceJobResult(
                     evaluate_intermediates.inference_jobs[batch_idx],
                     async_model_executor.target_runtime,
                     async_model_executor.channel_last_output,
@@ -945,7 +947,7 @@ def evaluate(
     if evaluate_intermediates is not None and not resuming:
         for batched_outputs in async_outputs.values():
             evaluate_intermediates.inference_jobs = [
-                cast(AsyncOnDeviceResult, output).inference_job
+                cast(AsyncInferenceJobResult, output).inference_job
                 for output in batched_outputs
             ]
 
@@ -953,7 +955,7 @@ def evaluate(
         return evaluators, None
 
     # Drain collection model generators round-robin until all have returned their
-    # final output (via StopIteration.value) — a pending AsyncOnDeviceResult, or
+    # final output (via StopIteration.value) — a pending AsyncInferenceJobResult, or
     # already-computed values if the pipeline ends on CPU.
     for model_name, gens in collection_model_generators.items():
         pending = set(range(len(gens)))
@@ -973,7 +975,7 @@ def evaluate(
                 async_model_output = batched_outputs[batch_idx]
                 model_output = (
                     async_model_output.wait()
-                    if isinstance(async_model_output, AsyncOnDeviceResult)
+                    if isinstance(async_model_output, AsyncInferenceJobResult)
                     else async_model_output
                 )
                 # A cached job runs its whole split; drop the samples past the request.
@@ -1101,7 +1103,7 @@ def evaluate_on_dataset(
     if use_cache:
         input_names = list(input_spec)
         channel_last_input = []
-        if isinstance(on_device_model, AsyncOnDeviceModel):
+        if isinstance(on_device_model, AsyncInferenceJobModel):
             channel_last_input = on_device_model.channel_last_input
 
         # When the cache is enabled, we don't want to load the torch dataset unless

@@ -39,8 +39,8 @@ from qai_hub_models.utils.base_app import (
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
 )
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.labels import get_class_names
@@ -148,7 +148,7 @@ class WeDetectApp(
             tuple[torch.Tensor, torch.Tensor, torch.Tensor],
         ],
         text_encoder: Callable[
-            [torch.Tensor, torch.Tensor], torch.Tensor | AsyncOnDeviceResult
+            [torch.Tensor, torch.Tensor], torch.Tensor | AsyncInferenceJobResult
         ],
         tokenizer: PreTrainedTokenizerBase,
         max_seq_len: int,
@@ -218,7 +218,7 @@ class WeDetectApp(
         """Tokenize *class_names* and run the text encoder.
 
         Handles both torch (returns Tensor) and on-device (returns
-        AsyncOnDeviceResult) text_encoder invocations. Returns a batched
+        AsyncInferenceJobResult) text_encoder invocations. Returns a batched
         embedding of shape ``(1, N, 768)`` where ``N`` matches the compiled
         row count (padded from class_names via empty-string tokens when
         needed).
@@ -228,7 +228,7 @@ class WeDetectApp(
             self.tokenizer, class_names, n_rows, self.max_seq_len
         )
         out = self.text_encoder(input_ids, attention_mask)
-        if isinstance(out, AsyncOnDeviceResult):
+        if isinstance(out, AsyncInferenceJobResult):
             resolved = out.wait()
             out = resolved[0] if isinstance(resolved, tuple) else resolved
         if isinstance(out, tuple):
@@ -294,7 +294,7 @@ class WeDetectApp(
             NCHW_fp32_resized,
             self._txt_feats_for_image(NCHW_fp32_resized, txt_feats),
         )
-        if isinstance(model_raw_output, AsyncOnDeviceResult):
+        if isinstance(model_raw_output, AsyncInferenceJobResult):
             model_output: tuple[torch.Tensor, ...] = model_raw_output.wait()
         else:
             model_output = model_raw_output
@@ -359,12 +359,12 @@ class WeDetectApp(
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> WeDetectApp:
         """Create app from collection components ``[detector, text_encoder]``.
 
         The tokenizer is loaded via ``cls._load_tokenizer()`` — no runtime
-        attribute is smuggled onto ``AsyncOnDeviceModel``.
+        attribute is smuggled onto ``AsyncInferenceJobModel``.
         """
         detector_component = models[0]
         text_encoder_component = models[1]
@@ -454,7 +454,7 @@ class WeDetectApp(
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         if isinstance(model_input, tuple):
@@ -480,7 +480,7 @@ class WeDetectApp(
         text_output = self.text_encoder(input_ids, attention_mask)
         yield (text_output,) if isinstance(text_output, torch.Tensor) else text_output
 
-        if isinstance(text_output, AsyncOnDeviceResult):
+        if isinstance(text_output, AsyncInferenceJobResult):
             enc_result = text_output.wait()
             txt_feats = enc_result[0] if isinstance(enc_result, tuple) else enc_result
         else:
@@ -492,8 +492,8 @@ class WeDetectApp(
             txt_feats.expand(chunk.shape[0], -1, -1).contiguous()
             for chunk in image_chunks
         )
-        det_output: AsyncOnDeviceResult | tuple[torch.Tensor, ...]
-        if isinstance(self.detector, AsyncOnDeviceModel):
+        det_output: AsyncInferenceJobResult | tuple[torch.Tensor, ...]
+        if isinstance(self.detector, AsyncInferenceJobModel):
             det_output = self.detector(image_chunks, txt_feats_chunks)
         else:
             # Local torch path: eval helper always slices to model_batch_size=1, so

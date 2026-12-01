@@ -47,9 +47,9 @@ from qai_hub_models.utils.base_app import (
 )
 from qai_hub_models.utils.evaluate.helpers import EvalMode
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
-    OnDeviceModel,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+    InferenceJobModel,
 )
 
 
@@ -58,12 +58,12 @@ def _split_to_list(t: torch.Tensor, B: int) -> list[torch.Tensor]:
     return [t[i : i + 1] for i in range(B)]
 
 
-class _PostprocessedAsyncResult(AsyncOnDeviceResult):
-    """Wraps AsyncOnDeviceResult; applies postprocess_fn lazily in wait()."""
+class _PostprocessedAsyncResult(AsyncInferenceJobResult):
+    """Wraps AsyncInferenceJobResult; applies postprocess_fn lazily in wait()."""
 
     def __init__(
         self,
-        inner: AsyncOnDeviceResult,
+        inner: AsyncInferenceJobResult,
         postprocess_fn: Callable[[torch.Tensor], torch.Tensor],
     ) -> None:
         self.__dict__ = inner.__dict__.copy()
@@ -76,10 +76,10 @@ class _PostprocessedAsyncResult(AsyncOnDeviceResult):
 
 
 def _wait(
-    result: torch.Tensor | tuple[torch.Tensor, ...] | AsyncOnDeviceResult,
+    result: torch.Tensor | tuple[torch.Tensor, ...] | AsyncInferenceJobResult,
 ) -> torch.Tensor | tuple[torch.Tensor, ...]:
-    """Resolve an AsyncOnDeviceResult to tensors; pass through tensors unchanged."""
-    if isinstance(result, AsyncOnDeviceResult):
+    """Resolve an AsyncInferenceJobResult to tensors; pass through tensors unchanged."""
+    if isinstance(result, AsyncInferenceJobResult):
         return result.wait()
     return result
 
@@ -87,12 +87,12 @@ def _wait(
 def _call_component(
     component: ExecutableModelProtocol,
     *tensors: torch.Tensor,
-) -> torch.Tensor | tuple[torch.Tensor, ...] | AsyncOnDeviceResult:
-    """Submit a component call. Callers are responsible for calling .wait() on AsyncOnDeviceResult."""
-    if isinstance(component, AsyncOnDeviceModel):
+) -> torch.Tensor | tuple[torch.Tensor, ...] | AsyncInferenceJobResult:
+    """Submit a component call. Callers are responsible for calling .wait() on AsyncInferenceJobResult."""
+    if isinstance(component, AsyncInferenceJobModel):
         B = tensors[0].shape[0]
         return component(*[_split_to_list(t, B) for t in tensors])  # type: ignore[arg-type]
-    if isinstance(component, OnDeviceModel):
+    if isinstance(component, InferenceJobModel):
         device = tensors[0].device
         B = tensors[0].shape[0]
         result = component(*[_split_to_list(t, B) for t in tensors])  # type: ignore[arg-type]
@@ -194,9 +194,9 @@ class GrootApp:
         self.device = device
 
     @property
-    def uses_ondevice_model(self) -> bool:
+    def uses_inference_job_model(self) -> bool:
         return any(
-            isinstance(m, AsyncOnDeviceModel)
+            isinstance(m, AsyncInferenceJobModel)
             for m in (self.vit, self.llm, self.vlm_proj, self.dit)
         )
 
@@ -420,7 +420,7 @@ class GrootApp:
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> CollectionAppEvaluateProtocol:
         """Build a GrootApp from a list of [vit, llm, vlm_proj, dit] components."""
         vit, llm, vlm_proj, dit = models
@@ -469,7 +469,7 @@ class GrootApp:
                 self.config.num_target_vision_tokens,
             )
             async_result = _call_component(self.dit, st, actions, cross_mask, *kv_flat)
-            assert isinstance(async_result, AsyncOnDeviceResult)
+            assert isinstance(async_result, AsyncInferenceJobResult)
             result: _PostprocessedAsyncResult | torch.Tensor = (
                 _PostprocessedAsyncResult(async_result, self._postprocess)
             )
@@ -571,7 +571,7 @@ def build_app(
         )
     on_device_components = {}
     for name, hub_id in zip(component_names, hub_ids, strict=False):
-        on_device_components[name] = OnDeviceModel(
+        on_device_components[name] = InferenceJobModel(
             model=hub.get_model(hub_id),
             input_names=[],
             device=device,

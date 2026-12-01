@@ -39,9 +39,9 @@ from qai_hub_models.protocols import ExecutableModelProtocol
 from qai_hub_models.utils.base_app import CollectionModelEvalGenerator
 from qai_hub_models.utils.evaluate.helpers import EvalMode
 from qai_hub_models.utils.inference import (
-    AsyncOnDeviceModel,
-    AsyncOnDeviceResult,
-    OnDeviceModel,
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+    InferenceJobModel,
 )
 from qai_hub_models.utils.input_spec import InputSpec
 
@@ -96,14 +96,14 @@ def _prepare_on_device_inputs(
 
 
 def _wait(
-    result: torch.Tensor | tuple[torch.Tensor, ...] | AsyncOnDeviceResult,
+    result: torch.Tensor | tuple[torch.Tensor, ...] | AsyncInferenceJobResult,
 ) -> torch.Tensor | tuple[torch.Tensor, ...]:
     """Resolve a submitted Hub result before its dependent stage runs."""
-    return result.wait() if isinstance(result, AsyncOnDeviceResult) else result
+    return result.wait() if isinstance(result, AsyncInferenceJobResult) else result
 
 
 def _call_component(
-    component: ExecutableModelProtocol | AsyncOnDeviceModel,
+    component: ExecutableModelProtocol | AsyncInferenceJobModel,
     *tensors: torch.Tensor,
     batch_axes: Sequence[int | None] | None = None,
     input_spec: InputSpec | None = None,
@@ -113,7 +113,7 @@ def _call_component(
     - FP nn.Module  : forward() accepts (B, ...) directly.
     - Device wrappers: package actual batch axes and wait for dependent results.
     """
-    if isinstance(component, (OnDeviceModel, AsyncOnDeviceModel)):
+    if isinstance(component, (InferenceJobModel, AsyncInferenceJobModel)):
         device = tensors[0].device
         if input_spec is not None:
             if len(tensors) != len(input_spec):
@@ -264,10 +264,10 @@ class GrootApp:
     def __init__(
         self,
         config: GrootAppConfig,
-        vit: ExecutableModelProtocol | AsyncOnDeviceModel,
-        llm: ExecutableModelProtocol | AsyncOnDeviceModel,
-        vlm_proj: ExecutableModelProtocol | AsyncOnDeviceModel,
-        dit: ExecutableModelProtocol | AsyncOnDeviceModel,
+        vit: ExecutableModelProtocol | AsyncInferenceJobModel,
+        llm: ExecutableModelProtocol | AsyncInferenceJobModel,
+        vlm_proj: ExecutableModelProtocol | AsyncInferenceJobModel,
+        dit: ExecutableModelProtocol | AsyncInferenceJobModel,
         device: str = "cpu",
     ) -> None:
         self.config = config
@@ -283,7 +283,7 @@ class GrootApp:
 
         for name in Model.component_classes:
             component = getattr(self, name)
-            if not isinstance(component, (OnDeviceModel, AsyncOnDeviceModel)):
+            if not isinstance(component, (InferenceJobModel, AsyncInferenceJobModel)):
                 continue
             expected = config.component_input_specs[name]
             actual = component.get_input_spec()
@@ -297,7 +297,7 @@ class GrootApp:
                 )
             async_model = (
                 component.async_model
-                if isinstance(component, OnDeviceModel)
+                if isinstance(component, InferenceJobModel)
                 else component
             )
             output_names = config.component_output_names[name]
@@ -308,9 +308,9 @@ class GrootApp:
             async_model.output_names = list(output_names)
 
     @property
-    def uses_ondevice_model(self) -> bool:
+    def uses_inference_job_model(self) -> bool:
         return any(
-            isinstance(component, (OnDeviceModel, AsyncOnDeviceModel))
+            isinstance(component, (InferenceJobModel, AsyncInferenceJobModel))
             for component in (self.vit, self.llm, self.vlm_proj, self.dit)
         )
 
@@ -537,7 +537,7 @@ class GrootApp:
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> GrootApp:
         if len(models) != len(Model.component_classes):
             raise ValueError("Expected four components in vit,llm,vlm_proj,dit order.")
@@ -608,7 +608,7 @@ def build_app(
         )
     on_device_components = {}
     for name, hub_id in zip(component_classes, hub_ids, strict=True):
-        on_device_components[name] = OnDeviceModel(
+        on_device_components[name] = InferenceJobModel(
             model=hub.get_model(hub_id),
             input_names=[],
             device=device,

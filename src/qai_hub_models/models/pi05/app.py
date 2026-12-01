@@ -30,7 +30,7 @@ from qai_hub_models.models.templates.corevision.image_processing import (
 from qai_hub_models.protocols import ExecutableModelProtocol
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -87,16 +87,16 @@ def _unbatch(tensor: torch.Tensor) -> list[torch.Tensor | np.ndarray]:
     return list(torch.unbind(tensor.unsqueeze(1)))
 
 
-class BatchedOnDeviceModel:
+class BatchedInferenceJobModel:
     """
-    Wraps OnDeviceModel to present a torch-module-like interface.
+    Wraps InferenceJobModel to present a torch-module-like interface.
 
     Accepts batched tensors as positional args (like a torch module),
-    internally unbatches them into per-sample lists for OnDeviceModel,
+    internally unbatches them into per-sample lists for InferenceJobModel,
     and returns the result as a tensor or tuple of tensors.
     """
 
-    def __init__(self, model: OnDeviceModel) -> None:
+    def __init__(self, model: InferenceJobModel) -> None:
         self.model = model
 
     def __call__(self, *args: torch.Tensor) -> torch.Tensor | tuple[torch.Tensor, ...]:
@@ -152,23 +152,23 @@ class Pi05App(torch.nn.Module):
         """
         super().__init__()
 
-        # When components are OnDeviceModel instances, wrap them so that
+        # When components are InferenceJobModel instances, wrap them so that
         # call sites can pass batched tensors directly (like a torch module).
-        self._on_device = isinstance(vision_encoder, OnDeviceModel)
+        self._on_device = isinstance(vision_encoder, InferenceJobModel)
         self.vision_encoder = vision_encoder
         self.token_emb = (
-            BatchedOnDeviceModel(token_emb)
-            if isinstance(token_emb, OnDeviceModel)
+            BatchedInferenceJobModel(token_emb)
+            if isinstance(token_emb, InferenceJobModel)
             else token_emb
         )
         self.action_expert = (
-            BatchedOnDeviceModel(action_expert)
-            if isinstance(action_expert, OnDeviceModel)
+            BatchedInferenceJobModel(action_expert)
+            if isinstance(action_expert, InferenceJobModel)
             else action_expert
         )
         self.backbone = (
-            BatchedOnDeviceModel(backbone)
-            if isinstance(backbone, OnDeviceModel)
+            BatchedInferenceJobModel(backbone)
+            if isinstance(backbone, InferenceJobModel)
             else backbone
         )
 

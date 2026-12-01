@@ -38,7 +38,10 @@ from qai_hub_models.utils.base_app import (
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_model import BaseModel
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -339,7 +342,7 @@ class SAM2App(CollectionAppEvaluateProtocol):
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> Self:
         """Build from collection components ordered [encoder, decoder]."""
         return cls(
@@ -352,7 +355,7 @@ class SAM2App(CollectionAppEvaluateProtocol):
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         point_coords: ChunkedTensor
@@ -375,7 +378,7 @@ class SAM2App(CollectionAppEvaluateProtocol):
         encoder_out = cast(Any, self.sam2_encoder)(image, norm_coords, point_labels)
         embeddings_index = PIX_FEAT if self.use_pix_feat else IMAGE_EMBEDDINGS
         decoder_inputs: tuple[Any, ...]
-        if isinstance(encoder_out, AsyncOnDeviceResult):
+        if isinstance(encoder_out, AsyncInferenceJobResult):
             yield encoder_out
             features = cast(tuple[torch.Tensor, ...], encoder_out.wait())
             decoder_inputs = tuple(
@@ -390,7 +393,9 @@ class SAM2App(CollectionAppEvaluateProtocol):
             )
 
         output = self.sam2_decoder(*decoder_inputs)
-        result = output if isinstance(output, AsyncOnDeviceResult) else tuple(output)
+        result = (
+            output if isinstance(output, AsyncInferenceJobResult) else tuple(output)
+        )
         yield result
         return result
 

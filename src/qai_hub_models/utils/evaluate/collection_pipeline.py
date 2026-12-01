@@ -37,7 +37,10 @@ from qai_hub_models.utils.export.result import (
     CollectionExportIntermediates,
     ComponentGroup,
 )
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, compile_model_from_args
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    compile_model_from_args,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.precompiled_qnn_onnx import (
     PrecompiledQnnOnnxModel,
@@ -200,7 +203,7 @@ def evaluate_model(
     input_spec: InputSpec | None = None
     torch_model_list = list(collection_model.components.values())
     model_executors: dict[str, CollectionAppEvaluateProtocol] = {}
-    on_device_model_list: list[AsyncOnDeviceModel] = []
+    on_device_model_list: list[AsyncInferenceJobModel] = []
 
     if not skip_torch_accuracy:
         assert app_cls is not None
@@ -265,7 +268,7 @@ def evaluate_model(
                     "Compiled models must be compiled with AI Hub Workbench; they cannot be uploaded manually."
                 )
             on_device_model_list.append(
-                AsyncOnDeviceModel(
+                AsyncInferenceJobModel(
                     model=compiled_model,
                     input_names=None,
                     device=device,

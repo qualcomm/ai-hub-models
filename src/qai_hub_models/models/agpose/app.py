@@ -39,7 +39,10 @@ from qai_hub_models.models.templates.corevision.image_processing_3d import (
     project_to_image,
 )
 from qai_hub_models.utils.base_app import CollectionModelEvalGenerator
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 
 
 class AGPoseCollectionApp:
@@ -58,8 +61,8 @@ class AGPoseCollectionApp:
 
     def __init__(
         self,
-        backbone: AGPoseBackbone | AsyncOnDeviceModel,
-        rotation_head: AGPoseRotationHead | AsyncOnDeviceModel,
+        backbone: AGPoseBackbone | AsyncInferenceJobModel,
+        rotation_head: AGPoseRotationHead | AsyncInferenceJobModel,
         intrinsics: dict | None = None,
     ) -> None:
         self.backbone = backbone
@@ -78,7 +81,7 @@ class AGPoseCollectionApp:
     @classmethod
     def from_components(
         cls,
-        models: list[ExecutableModelProtocol] | list[AsyncOnDeviceModel],
+        models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel],
     ) -> AGPoseCollectionApp:
         """
         Construct from ordered list of compiled/local components.
@@ -90,9 +93,9 @@ class AGPoseCollectionApp:
         )
 
     @property
-    def uses_ondevice_model(self) -> bool:
-        return isinstance(self.backbone, AsyncOnDeviceModel) or isinstance(
-            self.rotation_head, AsyncOnDeviceModel
+    def uses_inference_job_model(self) -> bool:
+        return isinstance(self.backbone, AsyncInferenceJobModel) or isinstance(
+            self.rotation_head, AsyncInferenceJobModel
         )
 
     def preprocess_depth(
@@ -202,7 +205,7 @@ class AGPoseCollectionApp:
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         inputs: list[torch.Tensor] = list(model_input)  # type: ignore[arg-type]
@@ -212,9 +215,9 @@ class AGPoseCollectionApp:
 
         yield backbone_output
 
-        if self.uses_ondevice_model:
+        if self.uses_inference_job_model:
             pre_pose_feat, c = backbone_output.wait()
-            # Pass split tensors — AsyncOnDeviceModel batches them into 1 Hub job.
+            # Pass split tensors — AsyncInferenceJobModel batches them into 1 Hub job.
             # model_batch_size=1 (hardcoded in evaluate()), so split(1) produces
             # a list of N tensors each (1,384,96) → N dataset entries → 1 Hub job.
             # Reduces rotation head Hub jobs from O(N) to 1 (same as detectron2/bevdet).
@@ -281,13 +284,13 @@ class AGPoseCollectionApp:
                 pts,
                 rgb_tensor,
             )
-            if self.uses_ondevice_model:
+            if self.uses_inference_job_model:
                 pre_pose_feat, c = backbone_output.wait()
             else:
                 pre_pose_feat, c = backbone_output  # type: ignore[misc]
 
             rotation_output = self.rotation_head(pre_pose_feat, c)
-            if self.uses_ondevice_model:
+            if self.uses_inference_job_model:
                 pred_rotation, pred_translation, pred_size = rotation_output.wait()
             else:
                 pred_rotation, pred_translation, pred_size = rotation_output  # type: ignore[misc]

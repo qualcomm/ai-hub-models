@@ -23,7 +23,7 @@ from qai_hub_models.models.funasr_conformer_en.utils import (
     ctc_bpe_decode,
 )
 from qai_hub_models.models.templates.conformer.utils import chunk_audio
-from qai_hub_models.utils.inference import OnDeviceModel
+from qai_hub_models.utils.inference import InferenceJobModel
 
 
 class FunASRConformerEnApp:
@@ -116,7 +116,7 @@ class FunASRConformerEnApp:
             # 16kHz, LFR n=6), avoiding a second WavFrontend pass for feats_len.
             valid_frames_list.append(audio_len_to_valid_frames(real_len, LFR_N))
 
-        if isinstance(self.model, OnDeviceModel):
+        if isinstance(self.model, InferenceJobModel):
             # One job over all chunks (each a batch-1 entry), like evaluate/helpers.py.
             output = self.model.async_model(
                 cast(list[torch.Tensor | np.ndarray], feats_list)

@@ -46,7 +46,10 @@ from qai_hub_models.utils.base_collection_model import (
     WorkbenchModelCollection,
 )
 from qai_hub_models.utils.base_dataset import DatasetSplit
-from qai_hub_models.utils.inference import AsyncOnDeviceModel, AsyncOnDeviceResult
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 
 REPO_PATH = EXTERNAL_REPO_PATHS["boundingbox_3d"]
@@ -389,16 +392,16 @@ class DeepBoxApp:
         raise ValueError(f"Unknown component: {component_name}")
 
     @property
-    def uses_ondevice_model(self) -> bool:
-        """True if any component is an AsyncOnDeviceModel; False if all are local."""
-        return isinstance(self.yolo, AsyncOnDeviceModel) or isinstance(
-            self.vgg, AsyncOnDeviceModel
+    def uses_inference_job_model(self) -> bool:
+        """True if any component is an AsyncInferenceJobModel; False if all are local."""
+        return isinstance(self.yolo, AsyncInferenceJobModel) or isinstance(
+            self.vgg, AsyncInferenceJobModel
         )
 
     @classmethod
     def from_components(
         cls,
-        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncOnDeviceModel],
+        models: Sequence[ExecutableModelProtocol] | Sequence[AsyncInferenceJobModel],
     ) -> DeepBoxApp:
         """
         Create a DeepBoxApp from a list of model components.
@@ -420,7 +423,7 @@ class DeepBoxApp:
 
     def run_model_for_eval(
         self,
-        model_input: Generator[AsyncOnDeviceResult] | tuple[torch.Tensor, ...],
+        model_input: Generator[AsyncInferenceJobResult] | tuple[torch.Tensor, ...],
         model_batch_size: int,
     ) -> CollectionModelEvalGenerator:
         # Two device jobs per samples-per-job group: one batched YOLO job over all
@@ -432,12 +435,12 @@ class DeepBoxApp:
         # Crops are batched safely because a crop is a full [1, 3, 224, 224]
         # dataset entry, not a compiled tensor dimension: AI Hub runs the batch-1
         # VGG artifact once per entry with no recompile.
-        on_device = isinstance(self.yolo, AsyncOnDeviceModel) or isinstance(
-            self.vgg, AsyncOnDeviceModel
+        on_device = isinstance(self.yolo, AsyncInferenceJobModel) or isinstance(
+            self.vgg, AsyncInferenceJobModel
         )
 
         # On device, model_input is a generator of per-sample [1, 3, H, W] chunk
-        # tuples; pass the chunks tuple to the AsyncOnDeviceModel as-is (one
+        # tuples; pass the chunks tuple to the AsyncInferenceJobModel as-is (one
         # dataset entry per sample), since collapsing to [B, 3, H, W] would fail on
         # a fixed batch-1 model. Locally it's a plain [B, 3, H, W] tuple. The
         # concatenated image_tensor is used only for CPU cropping below.
@@ -454,7 +457,7 @@ class DeepBoxApp:
         yolo_output = self.yolo(yolo_input)  # type: ignore[arg-type]
         yield yolo_output
 
-        if isinstance(yolo_output, AsyncOnDeviceResult):
+        if isinstance(yolo_output, AsyncInferenceJobResult):
             yolo_output = yolo_output.wait()
         pred_boxes_raw, pred_scores_raw, pred_class_idx_raw = yolo_output
 
@@ -558,7 +561,7 @@ class DeepBoxApp:
             assert vgg_result is not None  # crops truthy -> VGG was submitted above
             resolved = (
                 vgg_result.wait()
-                if isinstance(vgg_result, AsyncOnDeviceResult)
+                if isinstance(vgg_result, AsyncInferenceJobResult)
                 else vgg_result
             )
             orient_all, conf_all, dim_all = resolved

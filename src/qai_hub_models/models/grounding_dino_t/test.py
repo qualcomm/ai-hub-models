@@ -37,7 +37,7 @@ from qai_hub_models.models.templates.corevision.image_processing import (
     preprocess_PIL_image,
 )
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset, load_image
-from qai_hub_models.utils.inference import AsyncOnDeviceResult
+from qai_hub_models.utils.inference import AsyncInferenceJobResult
 
 # Golden detections for the demo image/text (box_threshold/text_threshold/nms_threshold
 # at predict()'s defaults). Captured from a known-good run; regenerate if the model,
@@ -219,14 +219,14 @@ def test_upstream_parity() -> None:
 
     with torch.no_grad():
         vision_out = app.vision(image_tensor)
-        assert not isinstance(vision_out, AsyncOnDeviceResult)
+        assert not isinstance(vision_out, AsyncInferenceJobResult)
         bert_out = app.bert(
             app._input_ids,
             app._token_type_ids,
             app._position_ids,
             app._text_self_attention_masks,
         )
-        assert not isinstance(bert_out, AsyncOnDeviceResult)
+        assert not isinstance(bert_out, AsyncInferenceJobResult)
         fusion_decoder_out = app.fusion_decoder(
             bert_out,
             app._attention_mask,
@@ -234,7 +234,7 @@ def test_upstream_parity() -> None:
             app._text_self_attention_masks,
             *vision_out,
         )
-        assert not isinstance(fusion_decoder_out, AsyncOnDeviceResult)
+        assert not isinstance(fusion_decoder_out, AsyncInferenceJobResult)
         patched_pred_logits, patched_pred_boxes = fusion_decoder_out
 
     np.testing.assert_allclose(

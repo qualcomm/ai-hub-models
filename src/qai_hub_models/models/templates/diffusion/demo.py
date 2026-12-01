@@ -181,7 +181,7 @@ def stable_diffusion_demo(
         unet=unet,
         tokenizer=tokenizer,
         scheduler=scheduler,
-        # OnDeviceModel account for channel_last already
+        # InferenceJobModel account for channel_last already
         channel_last_latent=False,
         host_device=host_device,
         controlnet=controlnet,
