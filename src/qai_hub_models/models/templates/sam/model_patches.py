@@ -14,6 +14,46 @@ import torch.nn.functional as F
 from torch import nn
 
 
+def sam_decoder_select_masks(
+    masks: torch.Tensor, scores: torch.Tensor, num_points: int
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """
+    Select the highest-scoring mask, matching SamOnnxModel.select_masks.
+
+    The upstream version gathers the winning mask with advanced indexing, which QNN
+    miscompiles. Here, a one-hot channel selector multiplies the masks and the
+    result is summed, which gives the same mask without indexing.
+
+    Parameters
+    ----------
+    masks
+        Candidate masks from the mask decoder, shape [B, N, H, W].
+    scores
+        Predicted IoU score for each candidate mask, shape [B, N].
+    num_points
+        Number of prompt points, including the padding point. Candidate 0 is
+        penalized when num_points is 2 or fewer and boosted when it is 3 or more.
+
+    Returns
+    -------
+    masks : torch.Tensor
+        The selected mask, shape [B, 1, H, W].
+    scores : torch.Tensor
+        The IoU score of the selected mask, shape [B, 1].
+    """
+    score_reweight = torch.tensor(
+        [[1000] + [0] * (masks.shape[1] - 1)], device=scores.device
+    )
+    best_idx = torch.argmax(scores + (num_points - 2.5) * score_reweight, dim=1)
+    selection = (
+        torch.arange(masks.shape[1], device=masks.device) == best_idx[:, None]
+    ).to(masks.dtype)
+    return (
+        (masks * selection[:, :, None, None]).sum(dim=1, keepdim=True),
+        (scores * selection).sum(dim=1, keepdim=True),
+    )
+
+
 def sam_decoder_predict_masks(
     self: Any,  # from segment_anything.modeling.mask_decoder import SamMaskDecoder
     image_embeddings: torch.Tensor,

@@ -1,11 +1,8 @@
 description: Transformer based encoder-decoder where prompts specify what to segment in an image thereby allowing segmentation without the need for additional training. The image encoder generates embeddings and the lightweight decoder operates on the embeddings for point and mask based image segmentation.
 disabled_paths:
 - precision: PRECISION_FLOAT
-  runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Failing jobs: jgzqlneog'
-- precision: PRECISION_FLOAT
   runtime: RUNTIME_QNN_DLC
-  scorecard_failure: 'Failing jobs: jpvyl7xkp'
+  scorecard_failure: 'Failing jobs: jp2zn9qxp'
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_ONNX
   scorecard_failure: 'Failing jobs: jp08mjzn5'
@@ -28,7 +25,7 @@ technical_details:
 - key: Input resolution
   string_value: 720p (720x1280)
 - key: Model checkpoint
-  string_value: vit_l
+  string_value: vit_b
 - key: Model size (sam_decoder)
   string_value: 19.6 MB
 - key: Number of parameters (sam_decoder)

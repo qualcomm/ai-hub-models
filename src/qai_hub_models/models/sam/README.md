@@ -25,7 +25,7 @@ qai-hub-models perf Segment-Anything-Model
 qai-hub-models numerics Segment-Anything-Model
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch Segment-Anything-Model --runtime qnn_context_binary --precision float
+qai-hub-models fetch Segment-Anything-Model --runtime tflite --precision float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

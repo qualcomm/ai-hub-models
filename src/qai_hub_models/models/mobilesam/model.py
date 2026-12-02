@@ -14,7 +14,6 @@ from mobile_sam import sam_model_registry
 from mobile_sam.modeling.mask_decoder import MLP as SAMMaskDecoderMLP
 from mobile_sam.modeling.sam import Sam
 from mobile_sam.modeling.transformer import TwoWayAttentionBlock, TwoWayTransformer
-from mobile_sam.utils.onnx import SamOnnxModel
 from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
@@ -25,6 +24,7 @@ from qai_hub_models.models.templates.sam.model_patches import (
     Conv2DInplaceLinearSAMTransformerMLPBlock,
     SplitHeadSAMDecoderAttention,
     sam_decoder_predict_masks,
+    sam_decoder_select_masks,
 )
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
@@ -196,8 +196,8 @@ class MobileSAMDecoder(BaseModel):
         )
 
         if self.return_single_mask:
-            masks, scores = SamOnnxModel.select_masks(
-                self, masks, scores, point_coords.shape[1]
+            masks, scores = sam_decoder_select_masks(
+                masks, scores, point_coords.shape[1]
             )
 
         return masks, scores

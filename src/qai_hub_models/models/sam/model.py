@@ -36,6 +36,7 @@ from qai_hub_models.models.templates.sam.model_patches import (
     Conv2DInplaceLinearSAMTransformerMLPBlock,
     SplitHeadSAMDecoderAttention,
     sam_decoder_predict_masks,
+    sam_decoder_select_masks,
 )
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
@@ -261,8 +262,8 @@ class SAMDecoder(BaseModel):
         )
 
         if self.return_single_mask:
-            masks, scores = SamOnnxModel.select_masks(
-                self, masks, scores, point_coords.shape[1]
+            masks, scores = sam_decoder_select_masks(
+                masks, scores, point_coords.shape[1]
             )
 
         return masks, scores
@@ -571,7 +572,9 @@ class SAM(WorkbenchModelCollection):
 
 
 class _SAMBase(SAM):
-    num_encoder_splits = 0
+    # The unsplit encoder exceeds device memory on S25. Two blocks per part runs on
+    # TFLite and QNN context binary; QNN DLC on-device graph prep needs 11 splits.
+    num_encoder_splits = 5
 
 
 class _SAMLarge(SAM):
