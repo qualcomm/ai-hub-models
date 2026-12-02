@@ -80,15 +80,31 @@ if [ "$ISSUE_TYPE" = "Onboarding" ]; then
   esac
 fi
 
-# 5. Apply labels
-if [ -n "$PR_LABEL" ]; then
+# 5. Apply labels, and remove the ones the ticket no longer calls for
+EXISTING_LABELS=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' -R "$REPO")
+
+for label in "Onboarding - Non-GenAI" "Onboarding - GenAI" "Onboarding - Robotics"; do
+  if [ "$label" != "$PR_LABEL" ] && grep -qxF "$label" <<< "$EXISTING_LABELS"; then
+    gh pr edit "$PR_NUMBER" --remove-label "$label" -R "$REPO"
+    echo "Removed label: $label"
+  fi
+done
+
+if [ -n "$PR_LABEL" ] && ! grep -qxF "$PR_LABEL" <<< "$EXISTING_LABELS"; then
   gh pr edit "$PR_NUMBER" --add-label "$PR_LABEL" -R "$REPO"
   echo "Applied label: $PR_LABEL"
+  if [ "$PR_LABEL" != "Onboarding - GenAI" ]; then
+    gh pr edit "$PR_NUMBER" --add-label "AGENT_FULL_REVIEW" -R "$REPO"
+    echo "Applied label: AGENT_FULL_REVIEW"
+  fi
 fi
 
 if echo "$JIRA_LABELS" | grep -q "CE_BU_IOT"; then
   gh pr edit "$PR_NUMBER" --add-label "IoT" -R "$REPO"
   echo "Applied label: IoT"
+elif grep -qxF "IoT" <<< "$EXISTING_LABELS"; then
+  gh pr edit "$PR_NUMBER" --remove-label "IoT" -R "$REPO"
+  echo "Removed label: IoT"
 fi
 
 # 6. Request the reviewers the labels call for

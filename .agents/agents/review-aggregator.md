@@ -17,7 +17,7 @@ You are given the PR number, the workflow run id, and the result of the lens job
 
 ## 1. Collect
 
-1. Check the PR with `gh pr view`. If it is closed or merged, post nothing and say why. If it is a draft, post inline comments and a `COMMENT` summary only. Never approve or request changes on a draft.
+1. Check the PR with `gh pr view`. If it is closed or merged, post nothing and say why. Review drafts like any other PR.
 2. Download the lens outputs: `gh run download <run id> -D /tmp/claude/lens-findings`. Each lens writes `review-findings/<lens agent>.md`.
 3. The expected lenses are all the agents in the table in `SKILL.md` (9 at the time of writing). Mark each one as `reported`, `no findings`, or `missing` (no file, empty file, or a failed job). A missing lens is never treated as clean.
 
@@ -28,20 +28,21 @@ You are given the PR number, the workflow run id, and the result of the lens job
 3. Resolve conflicts: if one lens says a step is fine and another flags it, re-read the code on the PR head and decide. If you cannot decide, list it under "Not verified".
 4. Re-verify before keeping anything of `high` severity: read the cited lines on the PR head and confirm the claim, using Phase 3 of `SKILL.md`. Demote or drop what does not hold.
 5. Compare every finding with the comments already on the PR, one finding at a time. Read the inline comments (`gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments`), the conversation comments, and `/tmp/pr-threads-state.json`. A finding is covered if an existing comment, from this pipeline or a person, already raises the same problem in the same place, whether the thread is open or resolved. Drop covered findings. Keep and post every finding that no comment covers. A prior review at the same head commit doesn't stop you from posting the findings it missed.
-6. Keep each lens's "not verified / not read" notes and merge them into one list.
+6. Reopen incomplete threads. If the author resolved a thread, whether the bot or a person started it, but its finding or comment still holds at the PR head, reopen the thread with the GraphQL `unresolveReviewThread` mutation (`gh api graphql`, using the thread id in `/tmp/pr-threads-state.json`). Then reply in it with `gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment id>/replies`, saying in one or two sentences what is still missing, with `file:line`. Don't reopen a thread whose problem is gone. Do this before you post the review.
+7. Keep each lens's "not verified / not read" notes and merge them into one list.
 
 ## 3. Decide the verdict
 
 | Condition | Verdict |
 |---|---|
-| Any `high` or `medium` finding is open and the PR is not a draft | `request_changes` |
-| Any `high` or `medium` finding is open and the PR is a draft | `comment` |
-| Any lens `missing`, or any unresolved "Not verified" item that matters, and nothing `high` or `medium` is open | `comment` |
-| All lenses reported, nothing `high` or `medium` is open, PR not a draft | `approve` |
+| Any `high` or `medium` finding is open | `request_changes` |
+| Any lens `missing`, or any unresolved "Not verified" item that matters | `request_changes` |
+| All lenses reported, nothing `high` or `medium` is open | `approve` |
 
 - A finding is open if it's new, or if an earlier comment already raises it and its thread is unresolved or no change was made. So request changes even when every `high` and `medium` finding is already covered by existing comments, as long as they're still open. Count how many are open before you choose.
-- `low` findings don't block approval. They still get an inline comment (see "Post").
-- Never approve when a lens is missing or the PR is a draft.
+- `low` findings never block approval, however many are open. Each new one still gets an inline comment (see "Post").
+- Before you decide, look through the unresolved comment threads that a person started, not the bot. Read `/tmp/pr-threads-state.json`, the code at the PR head, and the replies in each thread. Find the threads that still have a valid open item. For each one, give it a severity (`high`, `medium` or `low`) using the severity guide in `SKILL.md`, add it to the open findings so it counts in the totals above like any other open finding, and list it in the summary with its severity. Don't post it again as a new comment. Ignore every other human thread: fixed, incorrect, not relevant, or anything else.
+- The only verdicts are `approve` and `request_changes`. Never post a `COMMENT` review.
 - Say in the summary that the review is automated and does not replace the human reviewers.
 
 ## 4. Post
@@ -51,7 +52,7 @@ Post only the findings that no existing comment covers. If none remain and the v
 Post exactly one review, with the inline comments attached to it. Do not use the MCP inline-comment tool, it is not available in CI.
 
 1. Get the head SHA with `gh pr view <n> --json headRefOid`.
-2. Write `/tmp/claude/review.json` with `commit_id` (the head SHA), `event` (`REQUEST_CHANGES`, `COMMENT` or `APPROVE`, matching the verdict), `body` (the summary below), and `comments`. Each entry in `comments` is one finding of any severity (`high`, `medium` and `low`) with `path`, `line`, `side: "RIGHT"` and a `body` written as described in "Writing the comments". Add a suggestion block only when it fully resolves the issue. Use only lines that are on the new side of the diff, because GitHub rejects the whole review if one comment cannot be anchored. Move any finding you can't anchor into the summary body instead.
+2. Write `/tmp/claude/review.json` with `commit_id` (the head SHA), `event` (`REQUEST_CHANGES` or `APPROVE`, matching the verdict), `body` (the summary below), and `comments`. Each entry in `comments` is one finding of any severity (`high`, `medium` and `low`) with `path`, `line`, `side: "RIGHT"` and a `body` written as described in "Writing the comments". Add a suggestion block only when it fully resolves the issue. Use only lines that are on the new side of the diff, because GitHub rejects the whole review if one comment cannot be anchored. Move any finding you can't anchor into the summary body instead.
 3. Submit it with `gh api repos/<owner>/<repo>/pulls/<n>/reviews --method POST --input /tmp/claude/review.json`. The summary body uses this layout:
 
 ```
@@ -64,9 +65,13 @@ Lenses: <A reported, B no findings, ... K missing>
 
 Not verified or not read:
 - ...
+
+**To request a re-review, add the `AGENT_RE_REVIEW` label to this PR.**
 ```
 
-Don't repeat the inline comments in the summary.
+Don't repeat the inline comments in the summary. Mention earlier comments and threads only when they still have an open item. Don't list fixed ones.
+
+**Required: the summary must end with the bold re-review line.** Every summary you post, whatever the verdict, must tell the author how to request another review. The line is in the layout above. Write it exactly as shown, in bold, as the last line of the summary body. Before you submit, check that `body` ends with it.
 
 ## Writing the comments
 
@@ -118,5 +123,6 @@ Better:
 - Read-only on the repo. Do not edit, commit or push.
 - Post only on the PR you were given. Never on any other PR.
 - Every posted finding must have survived merging and, for `high`, re-verification.
+- The summary always ends with the bold re-review line from "Post". Never post a review without it.
 - Write every comment as "Writing the comments" describes. Read each one back before you post it, and cut anything that doesn't help the reader act.
 - If posting fails, report which comments were not posted. Do not retry in a loop.

@@ -1,16 +1,26 @@
 name: Code Review Onboarding
-run-name: Code Review Onboarding PR #${{ github.event.pull_request.number || inputs.pr_number }}
+run-name: Code Review Onboarding PR #${{ inputs.pr_number }}
 
-# Reviews a model-onboarding PR.
-#  - Round 1: when the "Onboarding - Non-GenAI" or "Onboarding - Robotics" label is added to a
-#    PR, or a labeled draft is marked ready for review, runs one review agent per lens, then an
-#    aggregator agent that merges their findings and posts the review.
-#  - Re-review: when someone re-requests review from the review bot, runs one agent that does
-#    every step of the skill itself, with no subagents.
-# Either can also be started by hand with a PR number.
+# Reviews a model-onboarding PR. Started by agent-review-requested.yml, or by hand.
+#  - review: runs one review agent per lens, then an aggregator agent that merges their findings
+#    and posts the review.
+#  - rereview: runs one agent that does every step of the skill itself, with no subagents.
+# Removes the AGENT_RE_REVIEW and AGENT_FULL_REVIEW labels from the PR once the review
+# has finished.
 on:
-  pull_request:
-    types: [labeled, review_requested, ready_for_review]
+  workflow_call:
+    inputs:
+      pr_number:
+        required: true
+        type: string
+      mode:
+        required: true
+        type: string
+      lenses:
+        description: '"all", or a comma-separated list of lens agents to run in a review'
+        required: false
+        type: string
+        default: all
   workflow_dispatch:
     inputs:
       pr_number:
@@ -24,44 +34,33 @@ on:
         options: [review, rereview]
         default: review
       lenses:
-        description: JSON list of lens agents to run in a review. Use one for a fast test.
+        description: '"all", or a comma-separated list of lens agents to run in a review. Use one lens for a fast test.'
         required: false
         type: string
-        default: '["review-math-fidelity","review-data-path","review-dataset-evaluator","review-quantization","review-outside-model-work","review-flexible-shapes","review-app-contract","review-manifest","review-structure"]'
+        default: all
 
 concurrency:
-  group: code-review-onboarding-${{ github.event.pull_request.number || inputs.pr_number }}
+  group: code-review-onboarding-${{ inputs.pr_number }}
   cancel-in-progress: true
 
 jobs:
-  # Decides what to run and holds the settings that every agent job shares.
+  # Holds the settings that every agent job shares.
   setup:
     name: setup
     runs-on: ubuntu-latest
     outputs:
-      mode: ${{ steps.resolve.outputs.mode }}
-      pr_number: ${{ steps.resolve.outputs.pr_number }}
-      lenses: ${{ steps.resolve.outputs.lenses }}
-      read_tools: ${{ steps.resolve.outputs.read_tools }}
-      lens_tools: ${{ steps.resolve.outputs.lens_tools }}
-      post_tools: ${{ steps.resolve.outputs.post_tools }}
+      mode: ${{ inputs.mode }}
+      pr_number: ${{ inputs.pr_number }}
+      lenses: ${{ steps.tools.outputs.lenses }}
+      read_tools: ${{ steps.tools.outputs.read_tools }}
+      lens_tools: ${{ steps.tools.outputs.lens_tools }}
+      post_tools: ${{ steps.tools.outputs.post_tools }}
     steps:
-      - name: Resolve the mode, PR number and tool lists
-        id: resolve
+      - name: Resolve the lenses and tool lists
+        id: tools
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_ACTION: ${{ github.event.action }}
-          ADDED_LABEL: ${{ github.event.label.name }}
-          REQUESTED_REVIEWER: ${{ github.event.requested_reviewer.login }}
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          IS_DRAFT: ${{ github.event.pull_request.draft }}
-          PR_FROM_EVENT: ${{ github.event.pull_request.number }}
-          PR_FROM_INPUT: ${{ inputs.pr_number }}
-          MODE_FROM_INPUT: ${{ inputs.mode }}
-          LENSES_FROM_INPUT: ${{ inputs.lenses }}
-          # The PR labels that mean a PR is a model onboarding.
-          ONBOARDING_LABELS: '["Onboarding - Non-GenAI", "Onboarding - Robotics"]'
-          DEFAULT_LENSES: '["review-math-fidelity","review-data-path","review-dataset-evaluator","review-quantization","review-outside-model-work","review-flexible-shapes","review-app-contract","review-manifest","review-structure"]'
+          LENSES_INPUT: ${{ inputs.lenses }}
+          ALL_LENSES: review-math-fidelity,review-data-path,review-dataset-evaluator,review-quantization,review-outside-model-work,review-flexible-shapes,review-app-contract,review-manifest,review-structure
           # Tools every agent gets: read the PR and the repo, fetch upstream source, write scratch files.
           READ_TOOLS: >-
             Bash(gh api:*),
@@ -95,37 +94,14 @@ jobs:
           POST_TOOLS: >-
             Bash(gh run download:*)
         run: |
-          set -euo pipefail
-
-          # True if a JSON list of label names (argument 1) has an onboarding label.
-          has_onboarding_label() {
-            echo "$1" | jq -e --argjson wanted "$ONBOARDING_LABELS" 'any(.[]; . as $l | $wanted | index($l))' > /dev/null
-          }
-
-          # mode is review, rereview, or skip (nothing to do for this event).
-          mode=skip
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            mode="${MODE_FROM_INPUT:-review}"
-          elif [[ "$EVENT_ACTION" == "labeled" && "$IS_DRAFT" != "true" ]]; then
-            if has_onboarding_label "[\"$ADDED_LABEL\"]"; then
-              mode=review
-            fi
-          elif [[ "$EVENT_ACTION" == "ready_for_review" ]]; then
-            # A labeled draft was skipped earlier, so this is its first review.
-            if has_onboarding_label "$PR_LABELS"; then
-              mode=review
-            fi
-          elif [[ "$EVENT_ACTION" == "review_requested" && "$REQUESTED_REVIEWER" == breeze-code-action* ]]; then
-            if has_onboarding_label "$PR_LABELS"; then
-              mode=rereview
-            fi
+          lenses="$LENSES_INPUT"
+          if [[ -z "$lenses" || "$lenses" == "all" ]]; then
+            lenses="$ALL_LENSES"
           fi
-          echo "Mode: $mode"
-
+          # The review matrix needs a JSON list.
+          lenses_json="[\"${lenses//,/\",\"}\"]"
           {
-            echo "mode=$mode"
-            echo "pr_number=${PR_FROM_EVENT:-$PR_FROM_INPUT}"
-            echo "lenses=${LENSES_FROM_INPUT:-$DEFAULT_LENSES}"
+            echo "lenses=$lenses_json"
             echo "read_tools=$(echo $READ_TOOLS)"
             echo "lens_tools=$(echo $LENS_TOOLS)"
             echo "post_tools=$(echo $POST_TOOLS)"
@@ -202,3 +178,25 @@ jobs:
         Re-review PR #${{ needs.setup.outputs.pr_number }} in ${{ github.repository }}.
         Follow .agents/agents/review-rereview.md. Read all of
         .agents/skills/model-onboarding-review/SKILL.md first, and work alone with no subagents.
+
+  # Clears the review request labels after the review has finished, whether or not it succeeded.
+  remove-label:
+    name: remove label
+    needs: [setup, review, aggregate, rereview]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Remove the review request labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          labels=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')
+          for label in AGENT_RE_REVIEW AGENT_FULL_REVIEW; do
+            if grep -qx "$label" <<< "$labels"; then
+              gh pr edit "$PR_NUMBER" --remove-label "$label"
+            fi
+          done
