@@ -23,7 +23,7 @@ qai-hub-models perf GR00TN1.5
 qai-hub-models numerics GR00TN1.5
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch GR00TN1.5 --runtime qnn_context_binary --precision mixed
+qai-hub-models fetch GR00TN1.5 --runtime qnn_context_binary --precision mixed_with_float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

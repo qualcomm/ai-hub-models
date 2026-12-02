@@ -3,6 +3,20 @@ disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_QNN_CONTEXT_BINARY
   scorecard_failure: 'Failing jobs: jgl9x36eg'
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_W8A16
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_W8A16
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_AUDIO
 has_on_target_demo: true
 headline: English speech recognition with Wav2Vec2-Conformer encoder and CTC decoder.

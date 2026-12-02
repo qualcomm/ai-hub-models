@@ -1,6 +1,25 @@
 datasets:
 - common_voice
 description: Zipformer streaming ASR (Automatic Speech Recognition) model is a state-of-the-art system designed for transcribing spoken language into written text streamingly. This model is based on the transformer architecture and has been optimized for edge inference by replacing linear layers with convolutional (conv) layers. It exhibits robust performance in realistic, noisy environments, making it highly reliable for real-world applications. Specifically, it excels in long-form transcription, capable of accurately transcribing audios. Time to the first token is the encoder's latency, while time to each additional token is joiner's latency, where we assume a max decoded length specified below.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  - Dragonwing Q-6690 MTP
+  - Snapdragon 7 Gen 4 QRD
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (S22, SA8295P, RB3 Gen 2 - HTP v68/v69 reject 16-bit x 16-bit MatMul) and https://github.com/qcom-ai-hub/tetracode/issues/16487 (RB3 Gen 2, Q-6690, 7 Gen 4 - no FP16 NPU; float I/O (--quantize_io false) and int32 to float Casts leave float tensors)
+  precision: PRECISION_MIXED
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  - Dragonwing Q-6690 MTP
+  - Snapdragon 7 Gen 4 QRD
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (S22, SA8295P, RB3 Gen 2 - HTP v68/v69 reject 16-bit x 16-bit MatMul) and https://github.com/qcom-ai-hub/tetracode/issues/16487 (RB3 Gen 2, Q-6690, 7 Gen 4 - no FP16 NPU; float I/O (--quantize_io false) and int32 to float Casts leave float tensors)
+  precision: PRECISION_MIXED
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_AUDIO
 external_repos:
 - commit_sha: 693f069de73fd91d7c2009571245d97221cc3a3f

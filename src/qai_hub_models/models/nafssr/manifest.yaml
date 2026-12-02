@@ -1,4 +1,19 @@
 description: NAFNET is designed for lightweight real-time upscaling of images.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_W8A16
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_W8A16
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_COMPUTER_VISION
 has_on_target_demo: true
 headline: Upscale images in real time using stereo technique.

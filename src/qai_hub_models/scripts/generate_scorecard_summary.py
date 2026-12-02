@@ -39,6 +39,7 @@ JOB_ID_PATTERN = re.compile(r"Job (?P<id>j\w+) failed:|job_id=(?P<repr_id>\w+)")
 JOB_STATUS_COLUMNS = {
     "Quantize": "quantize_status",
     "Compile": "compile_status",
+    "Link": "link_status",
     "Inference": "inference_status",
 }
 
@@ -150,7 +151,8 @@ def job_failures_table(results: pd.DataFrame) -> str:
             continue
         statuses = results[column].fillna("").astype(str)
         failed = int(statuses.str.startswith("Failed").sum())
-        total = int((statuses != "").sum() - (statuses == "skipped").sum())
+        skipped = statuses.str.lower().str.startswith("skipped")
+        total = int(((statuses != "") & ~skipped).sum())
         rows.append(
             {
                 "Status": "❌" if failed else "✅",

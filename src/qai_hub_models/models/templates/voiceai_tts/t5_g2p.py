@@ -46,9 +46,9 @@ class T5Encoder(BaseModel):
            a list of key value states
         """
         input_embeds = self.embed_tokens(input_ids)
-        extended_attention_mask = -10000.0 * (1 - encoder_attention_mask).unsqueeze(
-            0
-        ).unsqueeze(0)
+        extended_attention_mask = torch.where(
+            encoder_attention_mask > 0, 0.0, -10000.0
+        )[None, None]
         position_bias = None
         hidden_states = input_embeds
 
@@ -187,9 +187,9 @@ class T5Decoder(BaseModel):
                 updated key values
         """
         input_embeds = self.embed_tokens(input_ids)
-        encoder_extended_attention_mask = -10000.0 * (
-            1 - encoder_attention_mask
-        ).unsqueeze(0).unsqueeze(0)
+        encoder_extended_attention_mask = torch.where(
+            encoder_attention_mask > 0, 0.0, -10000.0
+        )[None, None]
         encoder_decoder_position_bias = encoder_extended_attention_mask
         hidden_states = input_embeds
 

@@ -1,6 +1,17 @@
 default_device: Dragonwing IQ-9075 EVK
 description: |
   GR00T N1.5 is a vision-language-action (VLA) model for generalist robot control. The model supports multiple robot embodiments and is designed for dexterous, long-horizon manipulation tasks.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509
+  precision: PRECISION_MIXED_WITH_FLOAT
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509
+  precision: PRECISION_MIXED_WITH_FLOAT
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_MULTIMODAL
 external_repos:
 - commit_sha: 4af2b622892f7dcb5aae5a3fb70bcb02dc217b96
@@ -26,7 +37,7 @@ research_paper: https://arxiv.org/abs/2503.14734
 research_paper_title: 'GR00T N1: An Open Foundation Model for Generalist Humanoid Robots'
 source_repo: https://github.com/NVIDIA/Isaac-GR00T/tree/n1.5-release
 supported_precisions:
-- PRECISION_MIXED
+- PRECISION_MIXED_WITH_FLOAT
 - PRECISION_FLOAT
 tags:
 - MODEL_TAG_GENERATIVE_AI

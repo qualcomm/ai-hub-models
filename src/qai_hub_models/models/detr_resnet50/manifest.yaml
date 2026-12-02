@@ -2,7 +2,7 @@ description: DETR is a machine learning model that can detect objects (trained o
 disabled_paths:
 - precision: PRECISION_W8A16_MIXED_FP16
   runtime: RUNTIME_QNN_DLC
-  scorecard_failure: 'Failing jobs: j56976j75'
+  scorecard_failure: "Hub QNN converter turns 2 weight DequantizeLinear outputs (val_2052_qdq, val_2407_qdq) into extra graph inputs, so the compiled DLC expects 3 inputs instead of 1 (compile jgj6vmd1p)"
 domain: MODEL_DOMAIN_COMPUTER_VISION
 has_on_target_demo: true
 headline: Transformer based object detector with ResNet50 backbone.

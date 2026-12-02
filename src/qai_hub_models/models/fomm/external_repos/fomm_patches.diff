@@ -30,7 +30,7 @@ index 06f7039..80aa3e4 100644
  
  
  class DenseMotionNetwork(nn.Module):
-@@ -49,7 +49,7 @@ class DenseMotionNetwork(nn.Module):
+@@ -49,15 +49,21 @@
          Eq 4. in the paper T_{s<-d}(z)
          """
          bs, _, h, w = source_image.shape
@@ -39,8 +39,30 @@ index 06f7039..80aa3e4 100644
          identity_grid = identity_grid.view(1, 1, h, w, 2)
          coordinate_grid = identity_grid - kp_driving['value'].view(bs, self.num_kp, 1, 1, 2)
          if 'jacobian' in kp_driving:
-@@ -74,7 +74,7 @@ class DenseMotionNetwork(nn.Module):
-         source_repeat = source_image.unsqueeze(1).unsqueeze(1).repeat(1, self.num_kp + 1, 1, 1, 1, 1)
+             jacobian = torch.matmul(kp_source['jacobian'], torch.inverse(kp_driving['jacobian']))
+-            jacobian = jacobian.unsqueeze(-3).unsqueeze(-3)
+-            jacobian = jacobian.repeat(1, 1, h, w, 1, 1)
+-            coordinate_grid = torch.matmul(jacobian, coordinate_grid.unsqueeze(-1))
+-            coordinate_grid = coordinate_grid.squeeze(-1)
++            jacobian = jacobian.view(bs, self.num_kp, 4, 1, 1)
++            grid_x = coordinate_grid[..., 0]
++            grid_y = coordinate_grid[..., 1]
++            coordinate_grid = torch.stack(
++                [
++                    jacobian[:, :, 0] * grid_x + jacobian[:, :, 1] * grid_y,
++                    jacobian[:, :, 2] * grid_x + jacobian[:, :, 3] * grid_y,
++                ],
++                dim=-1,
++            )
+ 
+         driving_to_source = coordinate_grid + kp_source['value'].view(bs, self.num_kp, 1, 1, 2)
+ 
+@@ -71,10 +77,10 @@
+         Eq 7. in the paper \hat{T}_{s<-d}(z)
+         """
+         bs, _, h, w = source_image.shape
+-        source_repeat = source_image.unsqueeze(1).unsqueeze(1).repeat(1, self.num_kp + 1, 1, 1, 1, 1)
++        source_repeat = source_image.unsqueeze(1).repeat(1, self.num_kp + 1, 1, 1, 1)
          source_repeat = source_repeat.view(bs * (self.num_kp + 1), -1, h, w)
          sparse_motions = sparse_motions.view((bs * (self.num_kp + 1), h, w, -1))
 -        sparse_deformed = F.grid_sample(source_repeat, sparse_motions)

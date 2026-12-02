@@ -2,10 +2,10 @@ description: HRNet-W48-OCR is a machine learning model that can segment images f
 disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Inference jobs slower than 4000ms: jp1knylng'
+  scorecard_failure: 'Profiling jobs slower than 4000ms: j560vkkv5'
 - precision: PRECISION_W8A16
   runtime: RUNTIME_QNN_DLC
-  scorecard_failure: 'Failing jobs: jgl9y22lg'
+  scorecard_failure: 'Profiling jobs slower than 4000ms: jgz0w1kz5; also the Hub QNN converter turns 6 weight/bias DequantizeLinear outputs in the OCR head into extra graph inputs, so the compiled DLC expects 7 inputs instead of 1 (compile j56924o75)'
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
 - commit_sha: 0bbb2880446ddff2d78f8dd7e8c4c610151d5a51

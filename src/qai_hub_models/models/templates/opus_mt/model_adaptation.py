@@ -13,6 +13,26 @@ from transformers import MarianMTModel
 from transformers.models.marian.modeling_marian import MarianAttention
 
 
+class AttentionMaskBias(torch.nn.Module):
+    """
+    Maps an integer {0, 1} attention mask to an additive bias {-100, 0} via a
+    lookup, so the exported graph has no int-to-float Cast (unquantizable on-device).
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Rows past 1 are padding so random dummy masks (values < 10) stay in range.
+        weight = torch.zeros(16, 1)
+        weight[0] = -100.0
+        self.encoder_mask_embedding = torch.nn.Embedding(16, 1)
+        self.encoder_mask_embedding.weight = torch.nn.Parameter(weight)
+
+    def forward(self, attention_mask: torch.Tensor) -> torch.Tensor:
+        """Return a (batch, 1, 1, seq_len) bias for a (batch, seq_len) mask."""
+        bias = self.encoder_mask_embedding(attention_mask)
+        return bias.permute(0, 2, 1).unsqueeze(1)
+
+
 class QcMarianAttention(torch.nn.Module):
     """Modified Marian Attention module."""
 
@@ -235,6 +255,7 @@ class QcMarianEncoder(torch.nn.Module):
 
         self.decoder_layers = marian_model.model.decoder.layers
         self.transpose_key = transpose_key
+        self.attention_mask_bias = AttentionMaskBias()
 
         # Replace attention modules with QcMarianAttention
         for encoder_layer in self.layers:
@@ -250,14 +271,8 @@ class QcMarianEncoder(torch.nn.Module):
 
         hidden_states = input_embeds + embed_pos
         bsz = encoder_attention_mask.shape[0]
-        seq_len = encoder_attention_mask.shape[1]
         # -10000 saturates the 16-bit activation range; -100 is still << any real logit.
-        extended_attention_mask = -100.0 * (
-            1 - encoder_attention_mask[:, None, None, :]
-        )
-        extended_attention_mask = extended_attention_mask.expand(
-            bsz, 1, seq_len, seq_len
-        )
+        extended_attention_mask = self.attention_mask_bias(encoder_attention_mask)
 
         for encoder_layer in self.layers:
             layer_outputs = encoder_layer(
@@ -314,6 +329,7 @@ class QcMarianDecoder(torch.nn.Module):
 
         self.lm_head = marian_model.lm_head
         self.transpose_key = transpose_key
+        self.attention_mask_bias = AttentionMaskBias()
 
         # Register final_logits_bias as a parameter to properly handle it in ONNX/QNN export
         # Clone, detach, and squeeze to convert from [1, vocab_size] to [vocab_size]
@@ -358,7 +374,7 @@ class QcMarianDecoder(torch.nn.Module):
         inputs_embeds = self.embed_tokens(input_ids) * self.embed_scale
         attention_mask = self.mask_embedding(position)
 
-        encoder_attention_mask = -100.0 * (1 - encoder_attention_mask[:, None, None, :])
+        encoder_attention_mask = self.attention_mask_bias(encoder_attention_mask)
 
         positions = self.embed_positions(position)
 

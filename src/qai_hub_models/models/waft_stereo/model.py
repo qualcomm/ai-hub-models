@@ -97,6 +97,21 @@ _SAFE_CHECKPOINT_GLOBALS = {
 }
 
 
+def _convex_upsample(info: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """
+    Single-channel 2x convex upsample; same math as WAFT.convex_upsample but
+    never builds a tensor above rank 5, which HTP cannot run.
+    """
+    n, c, h, w = info.shape
+    assert c == 1
+    weights = torch.softmax(mask.view(n, 9, 4, h, w), dim=1)
+    kernel = torch.eye(9, dtype=info.dtype, device=info.device).view(9, 1, 3, 3)
+    neighbors = F.conv2d(info, kernel, padding=1).unsqueeze(2)
+    up = (weights * neighbors).sum(dim=1).view(n, 2, 2, h, w)
+    up = up.permute(0, 1, 3, 4, 2).reshape(n, 2, h, 2 * w)
+    return up.permute(0, 2, 1, 3).reshape(n, 1, 2 * h, 2 * w)
+
+
 class _RestrictedCheckpointUnpickler(pickle.Unpickler):
     def find_class(self, module: str, name: str) -> Any:
         if (module, name) not in _SAFE_CHECKPOINT_GLOBALS:
@@ -595,7 +610,7 @@ class WaftStereoRegression(BaseModel):
             delta_disp = net.delta_disp_head(net_state)
             mask = 0.25 * net.delta_mask_head(net_state)
             disp = disp + delta_disp
-            disp_up = net.convex_upsample(disp * 2, mask)
+            disp_up = _convex_upsample(disp * 2, mask)
 
         return padder.unpad(disp_up)
 

@@ -388,8 +388,8 @@ def patched_lss_forward(
     ranks = ranks.reshape(-1)
     ranks, indices = ranks.sort()
     cam_feats_cat = cam_feats_cat.reshape(-1, 80)
-    cam_feats_cat = cam_feats_cat[indices]
-    geom_feats = geom_feats.reshape(2, -1)[:, indices]
+    cam_feats_cat = cam_feats_cat.index_select(0, indices)
+    geom_feats = geom_feats.reshape(2, -1).index_select(1, indices)
     # End Qualcomm Modification
     return cam_feats_cat, geom_feats, ranks
 

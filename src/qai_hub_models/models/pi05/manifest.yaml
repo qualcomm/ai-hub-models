@@ -1,9 +1,14 @@
 default_device: Dragonwing IQ-9075 EVK
 description: Pi0.5 is a vision-language-action model that co-trains on diverse data sources (robot demos, web data, semantic subtasks) to enable open-world generalization for long-horizon robotic manipulation.
 disabled_paths:
-- precision: PRECISION_MIXED
+- precision: PRECISION_MIXED_WITH_FLOAT
   runtime: RUNTIME_QNN_CONTEXT_BINARY
   scorecard_failure: 'Failing jobs: jg97z2jw5'
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509
+  precision: PRECISION_MIXED_WITH_FLOAT
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_MULTIMODAL
 headline: State-of-the-art generalist robotic foundation model trained on vision, language, and action to enable dexterous, zero-shot physical task execution across diverse robot platforms.
 id: pi05
@@ -28,7 +33,7 @@ research_paper: https://www.physicalintelligence.company/download/pi05.pdf
 research_paper_title: 'Pi0.5: a Vision-Language-Action Model with Open-World Generalization'
 source_repo: https://github.com/Physical-Intelligence/openpi
 supported_precisions:
-- PRECISION_MIXED
+- PRECISION_MIXED_WITH_FLOAT
 tags:
 - MODEL_TAG_GENERATIVE_AI
 - MODEL_TAG_ROBOTICS

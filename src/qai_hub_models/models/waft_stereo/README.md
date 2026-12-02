@@ -22,7 +22,7 @@ qai-hub-models perf WAFT-Stereo
 qai-hub-models numerics WAFT-Stereo
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch WAFT-Stereo --runtime onnx --precision float
+qai-hub-models fetch WAFT-Stereo --runtime qnn_dlc --precision float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

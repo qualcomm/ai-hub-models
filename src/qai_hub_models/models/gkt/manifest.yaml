@@ -1,6 +1,17 @@
 datasets:
 - nuscenes
 description: Geometry-guided Kernel Transformer is a machine learning model for generating a birds eye view represenation from the sensors(cameras) mounted on a vehicle.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509
+  precision: PRECISION_W8A16_MIXED_FP16
+  runtime: RUNTIME_QNN_CONTEXT_BINARY
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509
+  precision: PRECISION_W8A16_MIXED_FP16
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
 - commit_sha: 104c27f66799f620e54eb0242509ee3b041ae426

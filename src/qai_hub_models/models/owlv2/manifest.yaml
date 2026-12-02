@@ -1,11 +1,4 @@
 description: OWL-V2 (Open-World Localization with Vision Transformers) is an open-vocabulary object detector that uses a CLIP-based ViT-B/16 backbone. Given an image and one or more free-form text queries, the model predicts bounding boxes and confidence scores for each query.
-disabled_paths:
-- precision: PRECISION_MIXED
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  scorecard_failure: 'Failing jobs: j5m182k75'
-- precision: PRECISION_MIXED
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  scorecard_failure: 'Failing jobs: jgzqnkd6g'
 domain: MODEL_DOMAIN_COMPUTER_VISION
 has_on_target_demo: true
 headline: Open-Vocabulary Object Detection with Vision Transformers.
@@ -26,7 +19,7 @@ research_paper_title: Scaling Open-Vocabulary Object Detection
 source_repo: https://github.com/google-research/scenic/tree/main/scenic/projects/owl_vit
 supported_precisions:
 - PRECISION_FLOAT
-- PRECISION_MIXED
+- PRECISION_MIXED_WITH_FLOAT
 tags:
 - MODEL_TAG_FOUNDATION
 technical_details:

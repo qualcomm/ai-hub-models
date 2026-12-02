@@ -1,6 +1,20 @@
 datasets:
 - common_voice
 description: MeloTTS is a high-quality multi-lingual text-to-speech library for English, Chinese, Korean, Japanese and Spanish language.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  - Dragonwing RB3 Gen 2 Vision Kit
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_W8A16
+  runtime: RUNTIME_VOICE_AI
+- disable_devices:
+  - Samsung Galaxy S22 (Family)
+  - SA8295P ADP
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22509 (HTP v68/v69 reject 16-bit x 16-bit MatMul; context binary generation fails with exit code 14)
+  precision: PRECISION_MIXED_WITH_FLOAT
+  runtime: RUNTIME_VOICE_AI
 domain: MODEL_DOMAIN_AUDIO
 headline: High-quality text-to-speech for Japanese.
 id: melotts_ja

@@ -92,7 +92,7 @@ index bf0e286..31a8a6d 100644
 +        # bilinear_sampler_int_frac keeps the integer base and fractional flow
 +        # separate so fp16 NPUs do not lose sub-pixel precision at large coords.
 +        # On CPU/GPU inference fall back to the original fast single-call sampler.
-+        if torch.jit.is_tracing():
++        if torch.jit.is_tracing() or torch.compiler.is_exporting():
 +            base = self.coords.permute(0, 2, 3, 1)
 +            flow_nhwc = flow.permute(0, 2, 3, 1)
 +            right_feature = bilinear_sampler_int_frac(right_feature, base, flow_nhwc)
@@ -128,7 +128,7 @@ index bf0e286..31a8a6d 100644
 +    -- End Qualcomm Change
 +    """
 +    # -- Begin Qualcomm Change
-+    if not torch.jit.is_tracing():
++    if not (torch.jit.is_tracing() or torch.compiler.is_exporting()):
 +        return _corr_att_offset_original(self, left_feature, right_feature, flow, extra_offset, small_patch)
 +    # -- End Qualcomm Change
 +

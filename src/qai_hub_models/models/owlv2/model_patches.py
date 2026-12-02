@@ -443,3 +443,30 @@ def prepare_conv(model: Owlv2ForObjectDetection) -> None:
     for module in model.owlv2.vision_model.modules():
         if isinstance(module, Owlv2Attention):
             _split_attention_heads(module, group_size=VISION_HEAD_GROUP_SIZE)
+
+    # ── C. Box head output projection ─────────────────────────────────────
+    # Linear + the later "+ box_bias" add gets fused by the quantizer into a
+    # [3600, 4] bias that mismatches the per-channel weight scale.
+    model.box_head.add_module("dense2", _Conv1x1Linear(model.box_head.dense2))
+
+
+class _Conv1x1Linear(nn.Module):
+    """Linear over the last dim, implemented as Conv2d(1x1)."""
+
+    def __init__(self, linear: nn.Linear) -> None:
+        super().__init__()
+        self.conv = nn.Conv2d(
+            linear.in_features,
+            linear.out_features,
+            1,
+            bias=linear.bias is not None,
+        )
+        with torch.no_grad():
+            self.conv.weight.copy_(linear.weight[:, :, None, None])
+            if linear.bias is not None:
+                self.conv.bias.copy_(linear.bias)  # type: ignore[union-attr]
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # (B, N, C) → (B, C, N, 1) → conv → (B, N, C')
+        out = self.conv(x.permute(0, 2, 1).unsqueeze(-1))
+        return out.squeeze(-1).permute(0, 2, 1)

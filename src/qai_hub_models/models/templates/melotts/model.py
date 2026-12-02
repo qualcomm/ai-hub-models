@@ -305,8 +305,9 @@ class SDP(BaseModel):
         # logw_sdp = self.sdp_forward(x, x_mask, g, noise_scale_w)
         logw_dp = self.dp(x, x_mask, g=g)
 
-        # Dummy usage to force ONNX to include sdp_ratio as MeloTTS is currently using only duration predictor (DP) not SDP.
-        dummy = sdp_ratio * 0.0 + noise_scale_w * 0.0
+        # Dummy usage keeps sdp_ratio/noise_scale_w as graph inputs (only DP is used, not SDP).
+        # A nonzero factor is needed: the quantizer leaves inputs feeding only `* 0.0` unquantized.
+        dummy = (sdp_ratio + noise_scale_w) * 1e-6
         logw_dp = logw_dp + dummy
 
         logw2 = logw_dp.clone()
@@ -754,7 +755,7 @@ class BertWrapper(BaseModel):
             inputs_embeds=None,
             past_key_values_length=0,
         )
-        extended_attention_mask = -100.0 * (1 - attention_mask)
+        extended_attention_mask = torch.where(attention_mask > 0, 0.0, -100.0)
         encoder_outputs = self.encoder(  # type: ignore[operator]
             embedding_output,
             attention_mask=extended_attention_mask,

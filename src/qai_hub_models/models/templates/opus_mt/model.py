@@ -57,6 +57,8 @@ from qai_hub_models.utils.quantization_aimet_onnx import (
 MAX_SEQ_LEN_ENC = 256
 MAX_SEQ_LEN_DEC = 256
 NUM_CALIBRATION_SAMPLES = 100
+# Versions the en_jp asset path and the local quantization cache; bump on graph changes.
+MODEL_ASSET_VERSION = 2
 
 
 @lru_cache(maxsize=1)
@@ -65,7 +67,7 @@ def get_opus_model(mt_version: str) -> tuple[QcMarianEncoder, QcMarianDecoder]:
     if mt_version == "Helsinki-NLP/opus-mt-en-jap":
         mt_version = CachedWebModelAsset.from_asset_store(
             "opus_mt_en_ja",
-            2,
+            MODEL_ASSET_VERSION,
             "en_jp_torch_model_v2.zip",
         ).fetch(extract=True)  # Download QC trained en_jp model
         print(f"pt_model_path = {mt_version}")
@@ -342,7 +344,9 @@ def load_or_quantize_component(
     """
     model_name = fp_collection.hf_source.split("/")[-1]
     cache_dir = os.path.join(
-        LOCAL_STORE_DEFAULT_PATH, model_name, f"{component_name}_{precision!s}"
+        LOCAL_STORE_DEFAULT_PATH,
+        model_name,
+        f"{component_name}_{precision!s}_v{MODEL_ASSET_VERSION}",
     )
     onnx_path = os.path.join(cache_dir, "model.onnx")
     encodings_path = os.path.join(cache_dir, "model.encodings")

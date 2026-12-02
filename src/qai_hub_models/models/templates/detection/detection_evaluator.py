@@ -320,14 +320,15 @@ class DetectionEvaluator(mAPEvaluator):
                 for cat, bbox in zip(classes.tolist(), bboxes.tolist(), strict=False)
             ]
 
+            # min/max: reduced-precision models can emit x1 > x2, which podm asserts on.
             pd_bb_entry = [
                 BoundingBox.of_bbox(
                     image_id,
                     pred_cat,
-                    float(pred_bbox[0]) * self.scale_x,
-                    float(pred_bbox[1]) * self.scale_y,
-                    float(pred_bbox[2]) * self.scale_x,
-                    float(pred_bbox[3]) * self.scale_y,
+                    min(pred_bbox[0], pred_bbox[2]) * self.scale_x,
+                    min(pred_bbox[1], pred_bbox[3]) * self.scale_y,
+                    max(pred_bbox[0], pred_bbox[2]) * self.scale_x,
+                    max(pred_bbox[1], pred_bbox[3]) * self.scale_y,
                     float(pred_score),
                 )
                 for pred_cat, pred_score, pred_bbox in zip(

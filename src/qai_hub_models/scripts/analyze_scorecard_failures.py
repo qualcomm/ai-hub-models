@@ -43,7 +43,7 @@ def extract_failure_reason(status: str) -> str:
 def determine_failure_reason(row: pd.Series) -> tuple[str, str, str]:
     """
     Determine the primary failure reason and stage for a model run.
-    Check stages in order: quantize -> compile -> profile -> inference
+    Check stages in order: quantize -> compile -> link -> profile -> inference
 
     Parameters
     ----------
@@ -59,9 +59,21 @@ def determine_failure_reason(row: pd.Series) -> tuple[str, str, str]:
     job_url : str
         The URL of the failed job.
     """
-    stages = ["quantize_status", "compile_status", "profile_status", "inference_status"]
-    stage_names = ["Quantize", "Compile", "Profile", "Inference"]
-    url_columns = ["quantize_url", "compile_url", "profile_url", "inference_url"]
+    stages = [
+        "quantize_status",
+        "compile_status",
+        "link_status",
+        "profile_status",
+        "inference_status",
+    ]
+    stage_names = ["Quantize", "Compile", "Link", "Profile", "Inference"]
+    url_columns = [
+        "quantize_url",
+        "compile_url",
+        "link_url",
+        "profile_url",
+        "inference_url",
+    ]
 
     for status_col, stage_name, url_col in zip(
         stages, stage_names, url_columns, strict=False
@@ -79,6 +91,8 @@ def determine_failure_reason(row: pd.Series) -> tuple[str, str, str]:
                     # Add context based on stage and runtime
                     if stage_name == "Compile":
                         failure_reason = f"{runtime.upper()} compilation failed"
+                    elif stage_name == "Link":
+                        failure_reason = f"{runtime.upper()} linking failed"
                     elif stage_name == "Profile":
                         failure_reason = f"{runtime.upper()} profiling failed"
                     elif stage_name == "Inference":
@@ -189,7 +203,7 @@ def create_failure_analysis(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     # Sort by stage, then by failure count (descending)
-    stage_order = {"Quantize": 1, "Compile": 2, "Profile": 3, "Inference": 4}
+    stage_order = {"Quantize": 1, "Compile": 2, "Link": 3, "Profile": 4, "Inference": 5}
     failure_analysis[COL_STAGE_ORDER] = failure_analysis[COL_FAILURE_STAGE].map(
         stage_order
     )
