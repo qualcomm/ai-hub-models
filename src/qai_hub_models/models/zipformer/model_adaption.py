@@ -140,26 +140,14 @@ class QcRelPositionMultiheadAttention(nn.Module):
         pos = self.pos_emb.reshape(1, seq_len2, num_heads, pos_dim).permute(0, 2, 3, 1)
         pos_weights = torch.matmul(p, pos)
 
-        if torch.jit.is_tracing():
-            (batch_size, num_heads, time1, n) = pos_weights.shape
-            rows = torch.arange(start=time1 - 1, end=-1, step=-1)
-            cols = torch.arange(kv_len)
-            rows = rows.repeat(batch_size * num_heads).unsqueeze(-1)
-            indexes = rows + cols
-            pos_weights = pos_weights.reshape(-1, n)
-            pos_weights = torch.gather(pos_weights, dim=1, index=indexes)
-            pos_weights = pos_weights.reshape(batch_size, num_heads, time1, kv_len)
-        else:
-            pos_weights = pos_weights.as_strided(
-                (bsz, num_heads, seq_len, kv_len),
-                (
-                    pos_weights.stride(0),
-                    pos_weights.stride(1),
-                    pos_weights.stride(2) - pos_weights.stride(3),
-                    pos_weights.stride(3),
-                ),
-                storage_offset=pos_weights.stride(3) * (seq_len - 1),
-            )
+        # torch.export does not enter the TorchScript tracing branch.
+        # Use explicit indices for relative-to-absolute positions in every export path.
+        rows = torch.arange(seq_len - 1, -1, -1, device=pos_weights.device)
+        cols = torch.arange(kv_len, device=pos_weights.device)
+        indexes = rows.repeat(bsz * num_heads).unsqueeze(-1) + cols
+        pos_weights = torch.gather(
+            pos_weights.reshape(-1, seq_len2), dim=1, index=indexes
+        ).reshape(bsz, num_heads, seq_len, kv_len)
 
         attn_output_weights = torch.matmul(q, k) + pos_weights
         attn_output_weights = attn_output_weights.view(bsz * num_heads, seq_len, kv_len)

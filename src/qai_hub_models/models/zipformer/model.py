@@ -240,8 +240,6 @@ class ZipformerEncoder(BaseModel):
         device: Device | None = None,
         context_graph_name: str | None = None,
     ) -> str:
-        if target_runtime.qairt_version_changes_compilation:
-            other_compile_options += " --quantize_io false "
         if target_runtime != TargetRuntime.ONNX:
             other_compile_options += " --truncate_64bit_tensors --truncate_64bit_io "
         return super().get_hub_compile_options(
@@ -302,6 +300,14 @@ class ZipformerDecoder(BaseModel):
     def context_graph_name(self) -> str:
         return "decoder_model"
 
+    def get_hub_quantize_options(
+        self, precision: Precision, other_options: str = ""
+    ) -> str:
+        options = super().get_hub_quantize_options(precision, other_options)
+        if "--range_scheme" not in options:
+            options += " --range_scheme min_max"
+        return options
+
     def get_hub_compile_options(
         self,
         target_runtime: TargetRuntime,
@@ -310,8 +316,6 @@ class ZipformerDecoder(BaseModel):
         device: Device | None = None,
         context_graph_name: str | None = None,
     ) -> str:
-        if target_runtime.qairt_version_changes_compilation:
-            other_compile_options += " --quantize_io false "
         if target_runtime != TargetRuntime.ONNX:
             other_compile_options += " --truncate_64bit_tensors --truncate_64bit_io "
         return super().get_hub_compile_options(
@@ -373,23 +377,13 @@ class ZipformerJoiner(BaseModel):
     def context_graph_name(self) -> str:
         return "joiner_model"
 
-    def get_hub_compile_options(
-        self,
-        target_runtime: TargetRuntime,
-        precision: Precision,
-        other_compile_options: str = "",
-        device: Device | None = None,
-        context_graph_name: str | None = None,
+    def get_hub_quantize_options(
+        self, precision: Precision, other_options: str = ""
     ) -> str:
-        if target_runtime.qairt_version_changes_compilation:
-            other_compile_options += " --quantize_io false "
-        return super().get_hub_compile_options(
-            target_runtime,
-            precision,
-            other_compile_options,
-            device,
-            context_graph_name,
-        )
+        options = super().get_hub_quantize_options(precision, other_options)
+        if "--range_scheme" not in options:
+            options += " --range_scheme min_max"
+        return options
 
 
 class HfZipformer(WorkbenchModelCollection):
