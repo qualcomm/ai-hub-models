@@ -147,8 +147,21 @@ jobs:
         venv-path: ${{ env.VENV_PATH }}
         aws-role-arn: ${{ secrets.QAIHM_CI_AWS_ROLE_ARN }}
 
-    - name: Quantize, Evaluate and Upload
-      run: python3 scripts/build_and_test.py --venv="${{ env.VENV_PATH }}" quantize_and_upload --only
+    - name: Quantize and Evaluate
+      run: python3 scripts/build_and_test.py --venv="${{ env.VENV_PATH }}" quantize_checkpoint --only
+
+    # Quantizing can outlast the 12-hour AWS session CI Setup started (the most
+    # a role allows), so the upload takes fresh credentials.
+    - name: Refresh AWS Credentials
+      uses: ./.github/actions/configure-multiple-aws-roles
+      with:
+        role-to-assume: ${{ secrets.QAIHM_CI_AWS_ROLE_ARN }}
+        role-duration-seconds: 43200
+        profile: qaihm
+        aws-region: us-west-2
+
+    - name: Upload to S3
+      run: python3 scripts/build_and_test.py --venv="${{ env.VENV_PATH }}" upload_quantized_checkpoint --only
 
     - name: Upload evaluation logs
       if: ${{ !cancelled() && inputs.evaluate }}

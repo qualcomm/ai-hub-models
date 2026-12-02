@@ -168,9 +168,14 @@ class QuantizeAndUploadTask(CompositeTask):
     MODEL_ID, PRECISION, ARGS, EVALUATE and CHECKPOINT_DIR, plus
     QAIHM_UNQUANTIZED_CHECKPOINT. Evaluation never fails the task: the checkpoint is the
     deliverable, and quantizing it may have taken many hours.
+
+    ``stage`` runs only the steps before the upload ("quantize") or the upload and its
+    report ("upload"); the default ("all") runs both.
     """
 
-    def __init__(self, venv: str | None) -> None:
+    def __init__(self, venv: str | None, stage: str = "all") -> None:
+        if stage not in ("all", "quantize", "upload"):
+            raise ValueError(f"Unknown stage {stage!r}")
         model_id = os.environ["QAIHM_QUANTIZE_MODEL_ID"]
         precision = os.environ["QAIHM_QUANTIZE_PRECISION"]
         unquantized_checkpoint = os.environ["QAIHM_UNQUANTIZED_CHECKPOINT"]
@@ -287,15 +292,22 @@ class QuantizeAndUploadTask(CompositeTask):
                 )
             )
 
+        upload = RunCommandsTask(
+            "Upload to S3",
+            f"aws s3 cp {q(str(upload_path))} {q(f's3://{PRIVATE_BUCKET}/{s3_key}')} "
+            f"--profile {AWS_PROFILE}",
+        )
         tasks += [
             FunctionTask("Package checkpoint", package),
-            RunCommandsTask(
-                "Upload to S3",
-                f"aws s3 cp {q(str(upload_path))} {q(f's3://{PRIVATE_BUCKET}/{s3_key}')} "
-                f"--profile {AWS_PROFILE}",
-            ),
+            upload,
             FunctionTask("Write upload report", report),
         ]
+        # The workflow runs the upload as its own step so it can take fresh AWS
+        # credentials: quantizing can outlast CI Setup's 12-hour session.
+        if stage == "quantize":
+            tasks = tasks[: tasks.index(upload)]
+        elif stage == "upload":
+            tasks = tasks[tasks.index(upload) :]
         super().__init__("Quantize and upload", tasks)
 
     def run_task(self) -> bool:

@@ -484,6 +484,22 @@ class TaskLibrary:
     ) -> str:
         return plan.add_step(step_id, QuantizeAndUploadTask(self.venv_path))
 
+    @public_task("Quantize a model and evaluate it, stopping before the upload.")
+    def quantize_checkpoint(
+        self, plan: Plan, step_id: str = "quantize_checkpoint"
+    ) -> str:
+        return plan.add_step(
+            step_id, QuantizeAndUploadTask(self.venv_path, stage="quantize")
+        )
+
+    @public_task("Upload the checkpoint quantize_checkpoint packaged to S3.")
+    def upload_quantized_checkpoint(
+        self, plan: Plan, step_id: str = "upload_quantized_checkpoint"
+    ) -> str:
+        return plan.add_step(
+            step_id, QuantizeAndUploadTask(self.venv_path, stage="upload")
+        )
+
     @public_task("Run GPU weekly tests.")
     def test_gpu_models_weekly(
         self, plan: Plan, step_id: str = "test_gpu_models_weekly"
