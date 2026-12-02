@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import functools
+import tempfile
 import time
 import traceback
 from collections.abc import Callable, Iterable, Mapping
@@ -36,6 +37,12 @@ from typing import Any, ParamSpec
 import qai_hub as hub
 from filelock import FileLock
 
+from cli.qai_hub_models_cli.proto_helpers._common import write_proto, write_proto_json
+from cli.qai_hub_models_cli.proto_helpers.model_metadata import (
+    METADATA_JSON_SUFFIX,
+    METADATA_PROTO_SUFFIX,
+    metadata_url_for_asset,
+)
 from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
@@ -754,31 +761,57 @@ def upload_assets(
     ):
         inference_jobs = None
 
-    export_result = _export(
-        model_id,
-        update_intermediates(
-            empty_intermediates(pipeline_type(model_id)),
-            compile_jobs=compile_jobs,
-            link_jobs=link_jobs,
-            inference_jobs=inference_jobs,
-        ),
-        stub_llm_checkpoint=True,
-        device=device.execution_device,
-        precision=precision,
-        target_runtime=path.runtime,
-        skip_inferencing=True,
-        skip_summary=True,
-        zip_assets=True,
-    )
-    assert export_result.download_path is not None
-    assert export_result.tool_versions is not None
+    with tempfile.TemporaryDirectory() as tmpdir:
+        export_result = _export(
+            model_id,
+            update_intermediates(
+                empty_intermediates(pipeline_type(model_id)),
+                compile_jobs=compile_jobs,
+                link_jobs=link_jobs,
+                inference_jobs=inference_jobs,
+            ),
+            stub_llm_checkpoint=True,
+            device=device.execution_device,
+            precision=precision,
+            target_runtime=path.runtime,
+            skip_inferencing=True,
+            skip_summary=True,
+            zip_assets=True,
+            output_dir=tmpdir,
+        )
+        assert export_result.download_path is not None
+        assert export_result.tool_versions is not None
+        assert export_result.metadata is not None
+        download_path: Path = export_result.download_path
 
-    s3_key = str(S3ArtifactsDirEnvvar.get() / export_result.download_path.name)
-    s3_multipart_upload(
-        bucket=s3_bucket,
-        key=s3_key,
-        local_file_path=export_result.download_path,
-    )
+        # Write asset
+        s3_key = str(S3ArtifactsDirEnvvar.get() / export_result.download_path.name)
+        s3_multipart_upload(
+            bucket=s3_bucket,
+            key=s3_key,
+            local_file_path=download_path,
+        )
+
+        # Write asset metadata
+        metadata_proto = export_result.metadata.to_proto("")
+        json_file = Path(tmpdir) / metadata_url_for_asset(
+            download_path.name, METADATA_JSON_SUFFIX
+        )
+        proto_file = Path(tmpdir) / metadata_url_for_asset(
+            download_path.name, METADATA_PROTO_SUFFIX
+        )
+        write_proto_json(metadata_proto, json_file)
+        write_proto(proto_file, metadata_proto)
+        for local_file in (json_file, proto_file):
+            filename = local_file.name
+            s3_multipart_upload(
+                bucket=s3_bucket,
+                key=str(S3ArtifactsDirEnvvar.get() / filename),
+                local_file_path=local_file,
+                disable_progress=True,
+            )
+
+    # Update asset cache
     assets_cache.add_asset(
         AssetDetails(
             s3_key=s3_key, tool_versions=export_result.tool_versions.to_proto()
@@ -788,4 +821,5 @@ def upload_assets(
         chipset_key,
         path,
     )
+
     assets_cache.to_yaml(assets_path)

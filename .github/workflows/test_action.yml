@@ -1,12 +1,100 @@
-name: Test Action
+name: Backfill Asset Metadata
 
-# Placeholder for trying out new workflows. Does nothing.
+# One-off repair for assets uploaded without <asset>_metadata.{json,proto}
+# (see "critical bugfix: metadata is missing for all scorecard assets").
+# Models are split across shards; each shard downloads its assets, reads the
+# metadata.json bundled in each zip, uploads JSON + proto beside the zip in the
+# private bucket, and copies them beside the released asset in the public bucket.
+
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Release whose public assets receive the metadata.
+        type: string
+        default: 0.68.0
+      num_shards:
+        description: Number of parallel shards the models are split across.
+        type: number
+        default: 16
+      models:
+        description: Comma separated model ids. Defaults to all PyTorch recipes.
+        type: string
+        default: ''
+      force:
+        description: Regenerate private metadata even if it already exists.
+        type: boolean
+        default: false
+      dry_run:
+        description: Log what would be done without downloading or writing anything.
+        type: boolean
+        default: false
+
+env:
+  PYTHONUNBUFFERED: 1
+  QAIHM_CI: 1
+  VENV_PATH: build/ci-envs/qaihm-build
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  noop:
+  plan:
+    name: Plan Shards
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
     steps:
-      - name: Do nothing
-        run: echo "Placeholder action, nothing to do."
+      - id: shards
+        env:
+          NUM_SHARDS: ${{ inputs.num_shards }}
+        run: echo "shards=$(seq 0 $((NUM_SHARDS - 1)) | paste -sd, - | sed 's/^/[/; s/$/]/')" >> "$GITHUB_OUTPUT"
+
+  backfill:
+    name: Backfill Metadata (shard ${{ matrix.shard }}/${{ inputs.num_shards }})
+    needs: [plan]
+    runs-on: aihub-models-ubuntu-2404-ec2
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # release-assets.yaml at the release tag lists the s3_keys that were
+      # published, which may differ from what is on the current branch.
+      - name: Check Out Release Assets From Tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git fetch --depth=1 origin "refs/tags/v${VERSION}:refs/tags/v${VERSION}"
+          git checkout "v${VERSION}" -- ':(glob)src/qai_hub_models/models/*/release-assets.yaml'
+
+      - name: CI Setup
+        id: ci_setup
+        uses: ./.github/actions/ci-setup
+        with:
+          venv-path: ${{ env.VENV_PATH }}
+          aws-role-arn: ${{ secrets.QAIHM_CI_AWS_ROLE_ARN }}
+
+      - name: Backfill Metadata
+        env:
+          VERSION: ${{ inputs.version }}
+          NUM_SHARDS: ${{ inputs.num_shards }}
+          SHARD: ${{ matrix.shard }}
+          MODELS: ${{ inputs.models }}
+          FORCE: ${{ inputs.force }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          source "$VENV_PATH/bin/activate"
+          ARGS=(--version "$VERSION" --num-shards "$NUM_SHARDS" --shard-index "$SHARD")
+          if [[ -n "$MODELS" ]]; then ARGS+=(--models "$MODELS"); fi
+          if [[ "$FORCE" == "true" ]]; then ARGS+=(--force); fi
+          if [[ "$DRY_RUN" == "true" ]]; then ARGS+=(--dry-run); fi
+          python -m qai_hub_models.scripts.backfill_asset_metadata "${ARGS[@]}"
