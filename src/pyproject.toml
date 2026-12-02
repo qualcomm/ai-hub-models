@@ -68,16 +68,7 @@ markers = [
     "slow_cloud: marks test as slow and cloud-dependent",
     "demo: marks tests that run demo for models",
     "evaluate: marks tests that run model evaluation",
-    "compile: marks tests that run compile jobs",
-    "pre_quantize_compile: marks tests that run pre-quantize ONNX compile jobs",
-    "link: marks tests that run link jobs (DLC to context binary)",
-    "profile: marks tests that run profile jobs",
-    "inference: marks tests that run inference jobs",
-    "export: marks tests that run full export scripts (excluded for LLMs — see llm_export)",
-    "llm_export: marks LLM-style export tests; mutually exclusive with @export. Fires earlier in the scorecard pipeline.",
-    "unmarked: default marker added to any job with no markers",
     "nightly: marks tests to run as part of nightly GPU test suite",
-    "compute_device_accuracy: marks tests to run as on-device accuracy suite",
 ]
 
 [[tool.mypy.overrides]]

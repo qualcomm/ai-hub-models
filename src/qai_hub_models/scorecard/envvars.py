@@ -576,7 +576,7 @@ class S3ArtifactsDirEnvvar(QAIHMPathEnvvar):
 
     VARNAME = "QAIHM_TEST_S3_ARTIFACTS_DIR"
     CLI_ARGNAMES = ["--s3_artifacts_dir"]
-    CLI_HELP_MESSAGE = "If set, `test_generated.py::test_export` for each model will download the model zip and upload it to this directory on AWS S3."
+    CLI_HELP_MESSAGE = "If set, each model's export test will download the model zip and upload it to this directory on AWS S3."
 
     @classmethod
     def default(cls) -> Path:

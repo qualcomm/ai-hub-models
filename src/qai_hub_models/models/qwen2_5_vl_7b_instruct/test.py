@@ -6,14 +6,11 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from qai_hub_models.models.qwen2_5_vl_7b_instruct.model import HF_REPO_NAME
 from qai_hub_models.models.templates.llm.llm_helpers import create_genie_config
 from qai_hub_models.models.templates.qwen2_vl.model import get_vlm_config
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     """The VLM builds a Qwen2.5-VL MRoPE genie config under the
     ``text-generator`` key (not the plain ``dialog`` config the text-only

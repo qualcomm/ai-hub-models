@@ -889,7 +889,6 @@ class TestNoInstallFlag:
             "_check_manifest",
             "_check_init_exports",
             "_check_model_code",
-            "_check_app",
             "_check_evaluator",
             "_check_url_reachability",
         ):
@@ -930,7 +929,8 @@ class TestNoInstallFlag:
         assert not model_import_called
         # SKIP rows for downstream categories present.
         categories = {r.category for r in report.rows}
-        assert {"Model code", "App", "Datasets / evaluator"} <= categories
+        assert {"Model code", "Datasets / evaluator"} <= categories
+        assert "App" not in categories
 
 
 class TestReportExitCode:

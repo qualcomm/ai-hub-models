@@ -17,6 +17,18 @@ class IsOnCIEnvvar(QAIHMBoolEnvvar):
         return False
 
 
+class RunNightlyTestsEnvvar(QAIHMBoolEnvvar):
+    """If this is true, tests marked `nightly` run alongside the default tests."""
+
+    VARNAME = "QAIHM_TEST_RUN_NIGHTLY"
+    CLI_ARGNAMES = ["--run-nightly"]
+    CLI_HELP_MESSAGE = "If set, also run tests marked @pytest.mark.nightly."
+
+    @classmethod
+    def default(cls) -> bool:
+        return False
+
+
 class CacheFromPretrainedEnvvar(QAIHMBoolEnvvar):
     """
     If true, a model class's `from_pretrained` returns the instance it built on

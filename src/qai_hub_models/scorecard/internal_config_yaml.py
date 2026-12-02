@@ -90,7 +90,7 @@ class QAIHMModelInternalConfig(BaseQAIHMConfig):
     status_reason: str | None = None
 
     # If set, skips
-    #  - generating `test_generated.py`
+    #  - hub tests (compile + runtime validation)
     #  - weekly scorecard
     #  - generating perf.yaml
     skip_hub_tests_and_scorecard: bool = False

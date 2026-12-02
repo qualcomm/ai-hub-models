@@ -5,7 +5,10 @@
 from __future__ import annotations
 
 import functools
+import gc
+import os
 import time
+import warnings
 from collections.abc import Callable
 from typing import Any, TypeVar
 from unittest import mock
@@ -21,7 +24,11 @@ import qai_hub_models.scorecard.envvars  # noqa: F401
 # Re-export shared fixtures so tests can reference them by name without importing.
 from qai_hub_models.scorecard.utils.testing import hub_test_deployment  # noqa: F401
 from qai_hub_models.utils.envvar_bases import PYTEST_CLI_ENVVAR_REGISTRY
-from qai_hub_models.utils.envvars import IsOnCIEnvvar
+from qai_hub_models.utils.envvars import (
+    CacheFromPretrainedEnvvar,
+    IsOnCIEnvvar,
+    RunNightlyTestsEnvvar,
+)
 
 ReturnT = TypeVar("ReturnT")
 
@@ -183,13 +190,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         envvar.add_arg(group, setenv=True)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def ensure_gc() -> None:
+    gc.collect()
+
+
 def pytest_configure(config: pytest.Config) -> None:
-    """Configure pytest markers."""
-    config.addinivalue_line("markers", "compile: Run compile tests.")
-    config.addinivalue_line("markers", "quantize: Run quantize tests.")
-    config.addinivalue_line("markers", "profile: Run profile tests.")
-    config.addinivalue_line("markers", "inference: Run inference tests.")
-    config.addinivalue_line("markers", "trace: Run trace accuracy tests.")
+    """Configure pytest markers, warning filters and model caching."""
+    # Reuse each model across a module's tests instead of reloading it per test.
+    os.environ.setdefault(CacheFromPretrainedEnvvar.VARNAME, "1")
+    # pyproject.toml can't silence these torch warning types, so filter them here.
+    for category in (UserWarning, FutureWarning, DeprecationWarning):
+        warnings.filterwarnings(action="ignore", category=category, module="torch.*")
     config.addinivalue_line(
         "markers", "llm_perf: Run LLM performance collection tests."
     )
@@ -198,19 +210,28 @@ def pytest_configure(config: pytest.Config) -> None:
     )
 
 
-# Per-model, per-test skip escape hatch. Suppresses a single generated
-# scorecard test when its root cause is tracked separately and there is no
-# benefit to blocking nightly on it. Prefer a real fix; only add here with a
-# link to the tracking issue or follow-up PR.
-_SKIP_TEST_FOR_MODEL: dict[tuple[str, str], str] = {}
+# Tests with one of these markers only run when selected with an explicit -m,
+# except nightly, which QAIHM_TEST_RUN_NIGHTLY also enables.
+_OPT_IN_MARKERS = ("demo", "evaluate", "llm_perf", "nightly")
 
 
 def pytest_collection_modifyitems(
     items: list[pytest.Item], config: pytest.Config
 ) -> None:
+    if config.option.markexpr:
+        return
+    opt_in = [
+        m
+        for m in _OPT_IN_MARKERS
+        if not (m == "nightly" and RunNightlyTestsEnvvar.get())
+    ]
+    selected = []
+    deselected = []
     for item in items:
-        if not any(item.iter_markers()):
-            item.add_marker("unmarked")
-        for (model_id, test_name), reason in _SKIP_TEST_FOR_MODEL.items():
-            if item.name == test_name and f"/{model_id}/" in item.nodeid:
-                item.add_marker(pytest.mark.skip(reason=reason))
+        if any(item.get_closest_marker(m) for m in opt_in):
+            deselected.append(item)
+        else:
+            selected.append(item)
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+        items[:] = selected

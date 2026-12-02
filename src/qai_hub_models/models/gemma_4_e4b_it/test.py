@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from transformers import AutoConfig
 
 from qai_hub_models.models.gemma_4_e4b_it.model import (
@@ -80,7 +79,6 @@ def test_dual_rope_schema_matches_runtime() -> None:
     assert_dual_rope_schema_matches_runtime(Gemma4_E4B_PreSplit)
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     context_length = 4096
     # Gemma4Config is a multimodal wrapper; extract the text sub-config.

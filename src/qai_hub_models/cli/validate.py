@@ -8,7 +8,7 @@ Runs every check that can be performed locally against a recipe folder:
 folder shape, manifest schema, requirements.txt against the pins a recipe
 of its kind must respect (global_requirements.txt in-tree, the base
 package's own requirements.txt standalone), model imports and torch
-forward pass, App instantiation, and URL reachability against every URL
+forward pass, and URL reachability against every URL
 declared in the manifest.
 
 No AI Hub workbench calls, no device, no dataset. Exit 0 iff every check
@@ -23,11 +23,15 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from enum import Enum
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 import torch
 from packaging.requirements import InvalidRequirement, Requirement
@@ -40,6 +44,9 @@ from qai_hub_models.configs._info_yaml_llm_details import LLM_CALL_TO_ACTION
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG, QAIHM_WEB_ASSET
 from qai_hub_models.utils.base_collection_model import CollectionModel
+from qai_hub_models.utils.base_multi_graph_collection_model import (
+    MultiGraphCollectionModel,
+)
 from qai_hub_models.utils.base_multi_graph_model import MultiGraphWorkbenchModel
 from qai_hub_models.utils.device import CANARY_DEVICES
 from qai_hub_models.utils.export.context import (
@@ -78,6 +85,8 @@ class Result:
     category: str
     status: Status
     detail: str = ""
+    # Per-test JUnit cases behind this row, written in place of the row itself.
+    cases: list[ET.Element] = field(default_factory=list)
 
 
 @dataclass
@@ -104,7 +113,6 @@ CATEGORIES = (
     "Manifest",
     "Requirements",
     "Model code",
-    "App",
     "Tests",
     "Datasets / evaluator",
     "URL reachability",
@@ -194,9 +202,6 @@ def _skip_downstream_on_install_failure(report: Report) -> None:
             Status.SKIP,
             "install failed",
         )
-    )
-    report.add(
-        Result("App instantiates from Model", "App", Status.SKIP, "install failed")
     )
     report.add(
         Result(
@@ -492,6 +497,7 @@ def _iter_requirements(text: str) -> list[tuple[int, str]]:
             continue
         if line.startswith("-"):
             continue
+        line = re.split(r"\s+#", line, maxsplit=1)[0].strip()
         out.append((i, line))
     return out
 
@@ -535,7 +541,15 @@ def _check_requirements_txt(
         except InvalidRequirement as exc:
             parse_errors.append(f"line {lineno}: {exc}")
             continue
-        if not str(req.specifier):
+        if req.url is not None:
+            # A VCS URL only pins if it names a ref (`...git@<commit>`).
+            if req.url.startswith("git+") and "@" not in urlparse(req.url).path:
+                unpinned.append(
+                    f"line {lineno}: `{req.name}` is a git URL with no pinned ref. "
+                    "Add `@<commit>`."
+                )
+                continue
+        elif not str(req.specifier):
             unpinned.append(f"line {lineno}: `{req.name}` has no version specifier")
             continue
         pinned_reqs.append(req)
@@ -1000,6 +1014,17 @@ def _check_forward_pass(model_cls: Any, report: Report) -> Any:
         _check_multi_graph_sample_inputs(model, report)
         return model
 
+    if isinstance(model, MultiGraphCollectionModel):
+        report.add(
+            Result(
+                "from_pretrained + forward pass",
+                "Model code",
+                Status.SKIP,
+                "multi-graph collection has no single forward()",
+            )
+        )
+        return model
+
     if not hasattr(model, "get_input_spec"):
         report.add(
             Result(
@@ -1165,67 +1190,54 @@ def _check_deterministic_forward(
     report.add(Result("Deterministic forward pass", "Model code", Status.PASS))
 
 
-# =========================================================================
-# App
-# =========================================================================
+def _read_junit_cases(junit_path: Path) -> list[ET.Element]:
+    if not junit_path.exists() or junit_path.stat().st_size == 0:
+        return []
+    return list(ET.parse(junit_path).getroot().iter("testcase"))
 
 
-def _check_app(source_dir: Path, model: Any, report: Report) -> None:
-    app_cls = resolve_model_app_cls(source_dir)
-    if app_cls is None:
-        return
-    try:
-        try:
-            instance = app_cls(model)
-        except TypeError:
-            components = getattr(model, "components", None)
-            if components is None:
-                raise
-            instance = app_cls(**components)
-    except Exception as exc:
-        report.add(
-            Result(
-                "App instantiates from Model",
-                "App",
-                Status.FAIL,
-                f"{exc.__class__.__name__}: {exc}",
-            )
-        )
-        return
+def _check_pytest(
+    source_dir: Path, report: Report, collect_cases: bool = False
+) -> None:
+    """
+    Run pytest on test.py and report results.
 
-    report.add(Result("App instantiates from Model", "App", Status.PASS))
-
-    if any(callable(getattr(instance, name, None)) for name in ("predict", "__call__")):
-        report.add(Result("App has predict() or __call__()", "App", Status.PASS))
-    else:
-        report.add(
-            Result(
-                "App has predict() or __call__()",
-                "App",
-                Status.FAIL,
-                "App class declares neither predict nor __call__.",
-            )
-        )
-
-
-def _check_pytest(source_dir: Path, report: Report) -> None:
-    """Run pytest on test.py and report results."""
+    With `collect_cases`, per-test JUnit cases are attached to the result (for
+    `--junit-xml`); otherwise no JUnit file is produced.
+    """
     test_file = source_dir / "test.py"
     if not test_file.exists():
         return
 
     try:
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", str(test_file), "-v", "--tb=short"],
-            check=False,
-            cwd=source_dir.parent,
-            env={**os.environ, "PYTHONPATH": str(source_dir.parent)},
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
+        with tempfile.TemporaryDirectory() if collect_cases else nullcontext() as tmp:
+            junit_path = Path(tmp) / "pytest.xml" if tmp else None
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    str(test_file),
+                    "-v",
+                    "--tb=short",
+                    *([f"--junit-xml={junit_path}"] if junit_path else []),
+                ],
+                check=False,
+                cwd=source_dir.parent,
+                env={**os.environ, "PYTHONPATH": str(source_dir.parent)},
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            cases = _read_junit_cases(junit_path) if junit_path else []
         if result.returncode == 0:
-            report.add(Result("pytest", "Tests", Status.PASS, "all tests pass"))
+            report.add(
+                Result("pytest", "Tests", Status.PASS, "all tests pass", cases=cases)
+            )
+        elif result.returncode == 5 and is_in_tree_recipe(source_dir):
+            report.add(
+                Result("pytest", "Tests", Status.PASS, "no tests selected", cases=cases)
+            )
         else:
             # Extract failure summary from pytest output
             output = result.stdout + result.stderr
@@ -1238,7 +1250,7 @@ def _check_pytest(source_dir: Path, report: Report) -> None:
                 detail = "; ".join(failed_tests[:3])  # First 3 failures
             else:
                 detail = f"exit code {result.returncode}"
-            report.add(Result("pytest", "Tests", Status.FAIL, detail))
+            report.add(Result("pytest", "Tests", Status.FAIL, detail, cases=cases))
     except subprocess.TimeoutExpired:
         report.add(Result("pytest", "Tests", Status.FAIL, "timeout after 300s"))
     except Exception as exc:
@@ -1702,6 +1714,8 @@ def _run_all_checks(
     report: Report,
     skip_install: bool = False,
     skip_url_checks: bool = False,
+    skip_tests: bool = False,
+    collect_test_cases: bool = False,
 ) -> QAIHMModelManifest | None:
     if skip_install:
         report.add(
@@ -1736,12 +1750,75 @@ def _run_all_checks(
     if manifest is not None:
         model = _check_model_code(source_dir, report, manifest)
     if model is not None:
-        _check_app(source_dir, model, report)
         _check_evaluator(model, report)
-    _check_pytest(source_dir, report)
+    if skip_tests:
+        report.add(Result("pytest", "Tests", Status.SKIP, "skipped via --skip-tests"))
+    else:
+        _check_pytest(source_dir, report, collect_cases=collect_test_cases)
     if manifest is not None:
         _check_url_reachability(manifest, report, skip_url_checks=skip_url_checks)
     return manifest
+
+
+JUNIT_SUITE = "pytest"
+
+
+def _write_junit(report: Report, junit_path: Path, model_id: str) -> None:
+    """Append the report's rows as test cases to the JUnit file at `junit_path`."""
+    if junit_path.exists() and junit_path.stat().st_size > 0:
+        root = ET.parse(junit_path).getroot()
+        if root.tag == "testsuite":
+            wrapper = ET.Element("testsuites")
+            wrapper.append(root)
+            root = wrapper
+    else:
+        root = ET.Element("testsuites")
+    suite = next(
+        (s for s in root.findall("testsuite") if s.get("name") == JUNIT_SUITE), None
+    )
+    if suite is None:
+        suite = ET.SubElement(root, "testsuite", name=JUNIT_SUITE)
+
+    classname = f"qai_hub_models.models.{model_id}"
+    for row in report.rows:
+        if row.cases:
+            new_cases = row.cases
+        else:
+            case = ET.Element(
+                "testcase",
+                name=f"validate: {row.category}: {row.name}",
+                classname=classname,
+                time="0.000",
+            )
+            if row.status is Status.FAIL:
+                ET.SubElement(case, "failure", message=row.detail or "FAIL")
+            elif row.status is Status.SKIP:
+                ET.SubElement(case, "skipped", message=row.detail or "SKIP")
+            new_cases = [case]
+        for case in new_cases:
+            for old in suite.findall("testcase"):
+                if old.get("name") == case.get("name") and old.get(
+                    "classname"
+                ) == case.get("classname"):
+                    suite.remove(old)
+            suite.append(case)
+
+    for s in root.findall("testsuite"):
+        cases = s.findall("testcase")
+        s.set("tests", str(len(cases)))
+        for tag, attr in (
+            ("failure", "failures"),
+            ("error", "errors"),
+            ("skipped", "skipped"),
+        ):
+            s.set(attr, str(sum(c.find(tag) is not None for c in cases)))
+    for attr in ("tests", "failures", "errors", "skipped"):
+        root.set(attr, str(sum(int(s.get(attr, 0)) for s in root.findall("testsuite"))))
+
+    junit_path.parent.mkdir(parents=True, exist_ok=True)
+    tree = ET.ElementTree(root)
+    ET.indent(tree, space="  ")
+    tree.write(junit_path, encoding="unicode", xml_declaration=True)
 
 
 def _render_text(report: Report) -> str:
@@ -1791,7 +1868,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Run the local recipe report card: folder shape, manifest, "
             "requirements.txt vs. base/global pins, model imports, torch forward "
-            "pass, App instantiation, URL reachability. No workbench calls. "
+            "pass, URL reachability. No workbench calls. "
             "Exit 0 iff every check passes (WARNs do not fail)."
         ),
     )
@@ -1832,6 +1909,23 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--skip-tests",
+        action="store_true",
+        help=(
+            "Skip running the recipe's test.py. Use when the caller already runs "
+            "the tests, e.g. with its own marker selection."
+        ),
+    )
+    parser.add_argument(
+        "--junit-xml",
+        type=Path,
+        default=None,
+        help=(
+            "Append every check to this JUnit XML file as a test case (FAIL as "
+            "a failure, SKIP as skipped), creating the file if needed."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         dest="as_json",
@@ -1856,6 +1950,8 @@ def main(argv: list[str] | None = None) -> None:
         report,
         skip_install=args.no_install,
         skip_url_checks=args.skip_url_checks,
+        skip_tests=args.skip_tests,
+        collect_test_cases=args.junit_xml is not None,
     )
     if args.internal:
         _run_internal_checks(
@@ -1864,6 +1960,9 @@ def main(argv: list[str] | None = None) -> None:
             report,
             skip_url_checks=args.skip_url_checks,
         )
+
+    if args.junit_xml:
+        _write_junit(report, args.junit_xml, source_dir.name)
 
     output = _render_json(report) if args.as_json else _render_text(report)
     print(output)

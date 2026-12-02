@@ -55,6 +55,7 @@ STORE_ROOT_ENV_VAR = "QAIHM_STORE_ROOT"
 # Must match CompileSingleInstantiationEnvvar.VARNAME in
 # qai_hub_models.scorecard.envvars.
 COMPILE_SINGLE_INSTANTIATION_ENV_VAR = "QAIHM_TEST_COMPILE_SINGLE_INSTANTIATION"
+RUN_NIGHTLY_ENV_VAR = "QAIHM_TEST_RUN_NIGHTLY"
 
 # Repository
 REPO_ROOT = str(Path(__file__).parent.parent.parent)
@@ -79,9 +80,6 @@ PY_PACKAGE_LOCAL_CACHE = os.environ.get(
 PY_PACKAGE_MODELS_ROOT = os.path.join(REPO_ROOT, PY_PACKAGE_RELATIVE_MODELS_ROOT)
 STATIC_MODELS_ROOT = os.path.join(PY_PACKAGE_SRC_ROOT, "scorecard", "static", "models")
 SCORECARD_PACKAGE_MODELS_ROOT = os.path.join(PY_PACKAGE_SRC_ROOT, "scorecard", "models")
-SCORECARD_PACKAGE_MODELS_RELATIVE_ROOT = os.path.join(
-    PY_PACKAGE_RELATIVE_SRC_ROOT, "scorecard", "models"
-)
 
 PUBLIC_BENCH_MODELS = os.path.join(
     PY_PACKAGE_SRC_ROOT, "scorecard", "static", "pytorch_bench_models_float.txt"

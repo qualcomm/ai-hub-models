@@ -18,7 +18,6 @@ from .constants import (
     PY_PACKAGE_RELATIVE_MODELS_ROOT,
     PY_PACKAGE_RELATIVE_SRC_ROOT,
     REPO_ROOT,
-    SCORECARD_PACKAGE_MODELS_RELATIVE_ROOT,
     STATIC_MODELS_ROOT,
 )
 from .github import on_github
@@ -27,8 +26,6 @@ from .util import check_manifest_field, new_cd, run, run_and_get_output
 
 SINET_MODEL = "sinet"
 WHISPER_TINY_MODEL = "whisper_tiny"
-REPRESENTATIVE_MODELS = [SINET_MODEL, WHISPER_TINY_MODEL]
-CODEGEN_FALLBACK_LLM_MODEL = "llama_v3_2_1b_instruct"
 SINET_MODEL_FILE = f"src/qai_hub_models/models/{SINET_MODEL}/model.py"
 WHISPER_TINY_MODEL_FILE = f"src/qai_hub_models/models/{WHISPER_TINY_MODEL}/model.py"
 REPRESENTATIVE_MODEL_FILES = [SINET_MODEL_FILE, WHISPER_TINY_MODEL_FILE]
@@ -309,14 +306,7 @@ def get_affected_files(changed_files: Iterable[str]) -> set[str]:
     return seen
 
 
-def resolve_affected_models(
-    changed_files: Iterable[str],
-    include_model: bool = True,
-    include_demo: bool = True,
-    include_tests: bool = True,
-    include_generated_tests: bool = True,
-    include_cj_yaml: bool = True,
-) -> set[str]:
+def resolve_affected_models(changed_files: Iterable[str]) -> set[str]:
     """
     Given a list of changed python files, performs a Depth-First Search (DFS)
     over the qai_hub_models directory to figure out which directories were affected.
@@ -348,32 +338,10 @@ def resolve_affected_models(
                 "lm_recipe.yaml",
             ]:
                 continue
-            if not include_model and file_path.name == "model.py":
-                continue
-            if not include_tests and file_path.name == "test.py":
-                continue
-            if not include_demo and file_path.name == "demo.py":
-                continue
-            if not include_cj_yaml and file_path.name in (
-                "manifest.yaml",
-                "lm_recipe.yaml",
-            ):
-                continue
 
             model_name = file_path.parent.name
             if (file_path.parent / "model.py").exists() and (
                 file_path.parent / "manifest.yaml"
-            ).exists():
-                changed_models.add(model_name)
-        elif (
-            str(file_path.parent.parent) == SCORECARD_PACKAGE_MODELS_RELATIVE_ROOT
-            and file_path.name == "test_generated.py"
-            and include_generated_tests
-        ):
-            model_name = file_path.parent.name
-            source_model_dir = Path(PY_PACKAGE_RELATIVE_MODELS_ROOT) / model_name
-            if (source_model_dir / "model.py").exists() and (
-                source_model_dir / "info.yaml"
             ).exists():
                 changed_models.add(model_name)
     return changed_models
@@ -432,13 +400,7 @@ def get_changed_files_in_package(
         return []
 
 
-def get_ci_test_models(
-    include_model: bool = True,
-    include_demo: bool = True,
-    include_tests: bool = True,
-    include_generated_tests: bool = True,
-    include_cj_yaml: bool = True,
-) -> set[str]:
+def get_ci_test_models() -> set[str]:
     """
     Resolve which models within zoo have changed to figure which ones need to be tested.
 
@@ -453,14 +415,7 @@ def get_ci_test_models(
     files.extend(get_changed_files_in_package(suffix="manifest.yaml"))
     for diff in get_changed_files_in_package(suffix=".diff"):
         files.extend(_expand_diff_to_seed_py_files(diff))
-    return resolve_affected_models(
-        files,
-        include_model,
-        include_demo,
-        include_tests,
-        include_generated_tests,
-        include_cj_yaml,
-    )
+    return resolve_affected_models(files)
 
 
 def get_all_models() -> list[str]:
@@ -574,29 +529,6 @@ class PrintCITestModelsTask(Task):
         return False
 
     def run_task(self) -> bool:
-        # model / demo / test changed, or manifest.yaml changed
-        model_or_yaml_changed = get_ci_test_models(include_generated_tests=False)
-
-        # test_generated.py changed, but the rest of the model, including manifest.yaml was not affected
-        # models will hit this when global templates change
-        only_code_generation_changed = get_ci_test_models(
-            include_model=False,
-            include_demo=False,
-            include_tests=False,
-            include_cj_yaml=False,
-        )
-
-        out = model_or_yaml_changed
-        codegen_only_models = only_code_generation_changed - model_or_yaml_changed
-        if codegen_only_models:
-            # We don't run tests for every model whose codegen files was changed.
-            # However, if there are models with only codegen changes,
-            # we run a representative model set to make sure codegen didn't break for regular + component models.
-            out = out.union(REPRESENTATIVE_MODELS)
-            llm_models = {m for group in LLM_GROUPS for m in group}
-            if codegen_only_models & llm_models:
-                out.add(CODEGEN_FALLBACK_LLM_MODEL)
-
-        out = prune_llm_groups(out)
+        out = prune_llm_groups(get_ci_test_models())
         print(",".join(sorted(out)))
         return True

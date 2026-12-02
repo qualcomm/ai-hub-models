@@ -6,14 +6,12 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from transformers import AutoConfig
 
 from qai_hub_models.models.qwen3_4b.model import HF_REPO_NAME
 from qai_hub_models.models.templates.llm.llm_helpers import create_genie_config
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     context_length = 1024
     llm_config = AutoConfig.from_pretrained(HF_REPO_NAME)

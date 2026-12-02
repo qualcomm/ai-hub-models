@@ -6,14 +6,12 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from transformers import AutoConfig
 
 from qai_hub_models.models.llama_v3_1_sea_lion_3_5_8b_r.model import HF_REPO_NAME
 from qai_hub_models.models.templates.llm.llm_helpers import create_genie_config
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     context_length = 4096
     llm_config = AutoConfig.from_pretrained(HF_REPO_NAME)

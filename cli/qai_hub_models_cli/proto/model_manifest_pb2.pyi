@@ -560,7 +560,7 @@ class ModelManifest(google.protobuf.message.Message):
         CI / scorecard knobs
         ---------------------------------------------------------------------------
 
-        If set, skips generating `test_generated.py`, the weekly scorecard, and perf.yaml.
+        If set, skips the hub tests, the weekly scorecard, and perf.yaml.
         """
         skip_scorecard: builtins.bool
         """Second knob for skipping scorecard generation: skip scorecard but run hub tests."""

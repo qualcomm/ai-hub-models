@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from transformers import AutoConfig
 
 from qai_hub_models.models.llama_v3_2_3b_instruct_ssd.model import (
@@ -17,7 +16,6 @@ from qai_hub_models.models.templates.llm.llm_helpers import create_genie_config
 from qai_hub_models.models.templates.llm_ssd.model import apply_ssd_engine_overrides
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     context_length = 1024
     llm_config = AutoConfig.from_pretrained(HF_REPO_NAME)

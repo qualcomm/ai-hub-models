@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from transformers import AutoConfig, AutoTokenizer
 
 from qai_hub_models.models.phi_4_mini_instruct.model import (
@@ -24,7 +23,6 @@ from qai_hub_models.models.templates.phi.model import (
 )
 
 
-@pytest.mark.unmarked
 def test_create_genie_config() -> None:
     context_length = 1024
     llm_config = AutoConfig.from_pretrained(HF_REPO_NAME)
@@ -127,7 +125,6 @@ def test_create_genie_config() -> None:
     assert expected_config == actual_config
 
 
-@pytest.mark.unmarked
 def test_chat_template() -> None:
     """Verify the Phi chat template has the correct turn tokens and Jinja template.
 
@@ -179,7 +176,6 @@ def test_chat_template() -> None:
     )
 
 
-@pytest.mark.unmarked
 def test_tokenizer_special_tokens() -> None:
     """Verify the special-token IDs and unk_token used in tokenizer patching.
 

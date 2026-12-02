@@ -18,9 +18,9 @@ from .constants import (
     COMPILE_SINGLE_INSTANTIATION_ENV_VAR,
     GENIE_BUNDLES_ROOT,
     PY_PACKAGE_INSTALL_ROOT,
-    PY_PACKAGE_MODELS_ROOT,
     PY_PACKAGE_SRC_ROOT,
     REPO_ROOT,
+    RUN_NIGHTLY_ENV_VAR,
     SCORECARD_PACKAGE_MODELS_ROOT,
     STORE_ROOT_ENV_VAR,
 )
@@ -86,9 +86,6 @@ class PyTestQAIHMTask(PyTestTask):
         ]
 
         # Static scorecard tests are expensive (calls to Hub), so only run them if the static scorecard changes.
-        # scorecard/models/ is excluded here — its per-model test_generated.py
-        # files are collected by the per-model PyTestTask instead, so including
-        # them would double-collect.
         scorecard_files = [
             os.path.join(PY_PACKAGE_SRC_ROOT, "scorecard", x)
             for x in os.listdir(os.path.join(PY_PACKAGE_SRC_ROOT, "scorecard"))
@@ -340,81 +337,58 @@ class PyTestModelTask(CompositeTask):
                     )
                 )
             else:
-                # Extras arguments
-                extras_args = ["-s"]
+                # Create temporary directory for storing cloned & downloaded test artifacts.
+                with TemporaryDirectory() as tmpdir:
+                    env = os.environ.copy()
+                    if not use_shared_cache:
+                        env[STORE_ROOT_ENV_VAR] = tmpdir
+                    # Cut down compile time for LLMs for PR runs
+                    if run_general and (run_compile or run_link):
+                        env[COMPILE_SINGLE_INSTANTIATION_ENV_VAR] = "1"
+                    if run_nightly:
+                        env[RUN_NIGHTLY_ENV_VAR] = "1"
 
-                # Generate flags
-                test_flags = []
-                if run_general:
-                    test_flags.append("unmarked")
-                if run_pre_quantize_compile:
-                    test_flags.append("pre_quantize_compile")
-                if run_link:
-                    test_flags.append("link")
-                if run_compile:
-                    test_flags.append("compile")
-                if run_profile:
-                    test_flags.append("profile")
-                if run_inference:
-                    test_flags.append("inference")
-                if run_quantize:
-                    test_flags.append("quantize")
-                if run_trace:
-                    test_flags.append("trace")
-                if run_compute_device_accuracy:
-                    test_flags.append("compute_device_accuracy")
-                if run_export:
-                    test_flags.append("export")
-                if run_llm_export:
-                    test_flags.append("llm_export")
-                if run_nightly:
-                    test_flags.append("nightly")
-                if test_flags:
-                    extras_args += ["-m", f'"{" or ".join(test_flags)}"']
-
-                    # Create temporary directory for storing cloned & downloaded test artifacts.
-                    with TemporaryDirectory() as tmpdir:
-                        env = os.environ.copy()
-                        if not use_shared_cache:
-                            env[STORE_ROOT_ENV_VAR] = tmpdir
-                        # Cut down compile time for LLMs for PR runs
-                        if run_general and (run_compile or run_link):
-                            env[COMPILE_SINGLE_INSTANTIATION_ENV_VAR] = "1"
-
-                        # Standard Test Suite. Hand-written test.py lives at
-                        # models/<id>/; generated test_generated.py lives at
-                        # scorecard/models/<id>/. Collect both in a single
-                        # pytest invocation to avoid duplicated import cost
-                        # and JUnit report collisions.
-                        model_dir = os.path.join(PY_PACKAGE_MODELS_ROOT, model_name)
-                        scorecard_model_dir = os.path.join(
-                            SCORECARD_PACKAGE_MODELS_ROOT, model_name
-                        )
-                        test_dirs = []
-                        if os.path.exists(os.path.join(model_dir, "test.py")):
-                            test_dirs.append(model_dir)
-                        if os.path.exists(
-                            os.path.join(scorecard_model_dir, "test_generated.py")
-                        ):
-                            test_dirs.append(scorecard_model_dir)
-
-                        if test_dirs:
-                            tasks.append(
-                                PyTestTask(
-                                    group_name=f"Model Tests: {model_name}",
-                                    venv=model_venv,
-                                    files_or_dirs=" ".join(test_dirs),
-                                    parallel=False,
-                                    extra_args=" ".join([*extras_args, "--no-header"]),
-                                    env=env,
-                                    raise_on_failure=not needs_model_venv,  # Do not raise on failure if a model venv was created, to make sure the venv is removed when the test finishes
-                                    ignore_no_tests_return_code=True,
-                                    include_pytest_cmd_in_status_message=False,
-                                    junit_xml_path=junit_xml_path,
-                                    junit_classname=f"qai_hub_models.models.{model_name}",
-                                    prereqs=[setup_task] if setup_task else None,
-                                )
+                    # validate runs the recipe checks and the model's test.py
+                    # (default markers come from the root conftest), and appends
+                    # every result to the JUnit file.
+                    if run_general or run_compile:
+                        validate_command = f"qai-hub-models validate {model_name} --internal --no-install"
+                        if not run_general:
+                            validate_command += " --skip-tests"
+                        if junit_xml_path:
+                            validate_command += f' --junit-xml "{junit_xml_path}"'
+                        tasks.append(
+                            RunCommandsWithVenvTask(
+                                group_name=f"Validate: {model_name}",
+                                venv=model_venv,
+                                commands=[validate_command],
+                                env=env,
+                                raise_on_failure=not needs_model_venv,  # Do not raise on failure if a model venv was created, to make sure the venv is removed when the test finishes
+                                junit_xml_path=junit_xml_path,
+                                junit_testsuite="pytest",
+                                junit_name="validate",
+                                junit_classname=f"qai_hub_models.models.{model_name}",
+                                prereqs=[setup_task] if setup_task else None,
                             )
+                        )
+
+                    if run_compile:
+                        tasks.append(
+                            RunCommandsWithVenvTask(
+                                group_name=f"Compile: {model_name}",
+                                venv=model_venv,
+                                commands=[
+                                    f"qai-hub-models run_scorecard --models {model_name} --end-before inference --use-current-env"
+                                ],
+                                env=env,
+                                raise_on_failure=not needs_model_venv,
+                                junit_xml_path=junit_xml_path,
+                                junit_testsuite="pytest",
+                                junit_name="test_compile",
+                                junit_classname=f"qai_hub_models.models.{model_name}",
+                                prereqs=[setup_task] if setup_task else None,
+                            )
+                        )
 
                 if run_mypy:
                     tasks.append(
