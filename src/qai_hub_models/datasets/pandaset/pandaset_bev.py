@@ -60,15 +60,17 @@ def _pose_to_matrix(
     )
 
 
-class PandaSetBevDataset(PandaSetDatasetBase):
-    """PandaSet six-camera inputs for BEV model calibration."""
+class PandaSetMultiCameraDatasetBase(PandaSetDatasetBase):
+    """Frame indexing and six-camera loading shared by the PandaSet BEV datasets."""
+
+    default_image_spec: TensorSpec = DEFAULT_IMAGE_SPEC
 
     def __init__(
         self,
         split: DatasetSplit = DatasetSplit.TRAIN,
         input_spec: InputSpec | None = None,
     ) -> None:
-        image_spec = (input_spec or {}).get("image", DEFAULT_IMAGE_SPEC)
+        image_spec = (input_spec or {}).get("image", self.default_image_spec)
         self.input_height = image_spec[0][-2]
         self.input_width = image_spec[0][-1]
         self._frames: list[tuple[Path, int, str]] = []
@@ -228,6 +230,10 @@ class PandaSetBevDataset(PandaSetDatasetBase):
             link="https://huggingface.co/datasets/georghess/pandaset",
             split_description="PandaSet six-camera frames used for model calibration (CC-BY-4.0)",
         )
+
+
+class PandaSetBevDataset(PandaSetMultiCameraDatasetBase):
+    """PandaSet six-camera inputs for BEV model calibration."""
 
     def __getitem__(
         self, index: int

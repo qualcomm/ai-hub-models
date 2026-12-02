@@ -1,4 +1,5 @@
 # Bypasses Hydra instantiate for direct model construction and replaces einsum with matmul.
+# Masks attention logits with torch.where; in-place boolean indexing masks every entry on QNN HTP.
 #
 diff --git a/segmentation/cross_view_transformer/common.py b/segmentation/cross_view_transformer/common.py
 index 008f778..58bccfd 100644
@@ -69,7 +70,7 @@ diff --git a/segmentation/cross_view_transformer/model/geometry_kernel_transform
 index 4b614ef..9a057d1 100644
 --- a/segmentation/cross_view_transformer/model/geometry_kernel_transformer_encoder.py
 +++ b/segmentation/cross_view_transformer/model/geometry_kernel_transformer_encoder.py
-@@ -591,3 +591,193 @@ class GeometryKernelEncoder(nn.Module):
+@@ -591,3 +591,194 @@ class GeometryKernelEncoder(nn.Module):
              x = layer(x)
  
          return x
@@ -144,7 +145,8 @@ index 4b614ef..9a057d1 100644
 +    if mask is not None:
 +        mask = mask.repeat(b * self.heads, 1, 1, num_points)
 +        mask = mask.permute(0, 2, 3, 1).reshape(b * self.heads, HW, num_points * n)
-+        dot[(1 - mask).bool()] = -500
++        # In-place bool-index assignment masks every entry on QNN HTP; use where().
++        dot = torch.where(mask > 0.5, dot, torch.full_like(dot, -500.0))
 +
 +    att = (
 +        dot.to(q)

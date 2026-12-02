@@ -9,6 +9,9 @@ from qai_hub_models.models.cvt.app import CVTApp
 from qai_hub_models.models.cvt.demo import CAM_METADATA, CAMERAS
 from qai_hub_models.models.cvt.demo import main as demo_main
 from qai_hub_models.models.cvt.model import CVT, MODEL_ASSET_VERSION, MODEL_ID
+from qai_hub_models.models.templates.cvt_gkt.pandaset_bev_dataset import (
+    PandaSetBevCVTDataset,
+)
 from qai_hub_models.utils.asset_loaders import (
     CachedWebModelAsset,
     load_image,
@@ -37,3 +40,17 @@ def test_task() -> None:
 
 def test_demo() -> None:
     demo_main(is_test=True)
+
+
+def test_calibration_dataset() -> None:
+    model = CVT.__new__(CVT)
+    assert model.get_calibration_dataset_cls() is PandaSetBevCVTDataset
+
+    spec = model.get_input_spec()
+    inputs, _ = PandaSetBevCVTDataset()[0]
+    for name, tensor in zip(spec, inputs, strict=True):
+        assert tensor.shape == spec[name][0][1:]
+    # inv_extrinsics is camera -> ego; the front camera must look along ego +x
+    # and sit ahead of the nuScenes-style rear-axle origin.
+    assert inputs[2][1, 0, 2] > 0.9
+    assert inputs[2][1, 0, 3] > 1.0

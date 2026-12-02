@@ -26,6 +26,9 @@ from qai_hub_models.models.cvt.external_repos.cross_view_transformers.cross_view
 from qai_hub_models.models.templates.cvt_gkt.nuscenes_bev_evaluator import (
     NuscenesBevSegmentationEvaluator,
 )
+from qai_hub_models.models.templates.cvt_gkt.pandaset_bev_dataset import (
+    PandaSetBevCVTDataset,
+)
 from qai_hub_models.utils.asset_loaders import (
     CachedWebModelAsset,
     load_torch,
@@ -129,7 +132,7 @@ class CVT(BaseModel):
         return [NuscenesBevCVTDataset]
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
-        return NuscenesBevCVTDataset
+        return PandaSetBevCVTDataset
 
     def get_input_spec(
         self,

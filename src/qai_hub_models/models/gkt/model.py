@@ -21,6 +21,9 @@ from qai_hub_models.models.gkt.external_repos.gkt.segmentation.cross_view_transf
 from qai_hub_models.models.templates.cvt_gkt.nuscenes_bev_evaluator import (
     NuscenesBevSegmentationEvaluator,
 )
+from qai_hub_models.models.templates.cvt_gkt.pandaset_bev_dataset import (
+    PandaSetBevGKTDataset,
+)
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset, load_torch
 from qai_hub_models.utils.base_dataset import BaseDataset
 from qai_hub_models.utils.base_evaluator import BaseEvaluator
@@ -170,7 +173,7 @@ class GKT(BaseModel):
         return [NuscenesBevGKTDataset]
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
-        return NuscenesBevGKTDataset
+        return PandaSetBevGKTDataset
 
     def get_hub_litemp_percentage(self, _: Precision) -> float:
         """Returns the Lite-MP percentage value for the specified mixed precision quantization."""
