@@ -703,7 +703,17 @@ def add_function_parser_args(
             type_ = str
 
         help_str = help_fn(name, param.default)
-        if bool_action:
+        if type_ is list:
+            elem_type = type(param.default[0]) if param.default else str
+            parser.add_argument(
+                arg_name,
+                dest=name,
+                type=elem_type,
+                nargs="+",
+                default=param.default,
+                help=help_str,
+            )
+        elif bool_action:
             parser.add_argument(arg_name, dest=name, action=bool_action, help=help_str)
         elif isinstance(type_, type) and issubclass(type_, Enum):
             parser.add_argument(
