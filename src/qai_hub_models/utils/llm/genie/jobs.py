@@ -40,6 +40,7 @@ from qai_hub_models.models.templates.llm.perf_collection import (
 )
 from qai_hub_models.scorecard import ScorecardDevice, ScorecardInferencePath
 from qai_hub_models.scorecard.envvars import QAIRTVersionEnvvar
+from qai_hub_models.utils._release_asset_helpers import get_asset, iter_assets
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import (
     QAIHM_PRIVATE_S3_BUCKET,
@@ -1002,12 +1003,15 @@ def fetch_genie_bundle_for_perf(
     Raises a clear error if no matching asset exists.
     """
     assets = load_release_assets_for_model(model_id)
-    asset = assets.get_asset(precision, chipset, ScorecardInferencePath.GENIE)
+    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIE)
     if asset is None:
-        available_chipsets: list[str] = []
-        prec_details = assets.precisions.get(precision)
-        if prec_details is not None:
-            available_chipsets = sorted(prec_details.chipset_assets.keys())
+        available_chipsets = sorted(
+            {
+                c
+                for (p, c, _), _a in iter_assets(assets)
+                if p == precision and c is not None
+            }
+        )
         raise RuntimeError(
             f"No genie release asset found in release-assets.yaml for "
             f"model_id={model_id!r}, precision={precision!s}, chipset={chipset!r}. "
@@ -1022,7 +1026,7 @@ def fetch_genie_bundle_for_perf(
         # Already fetched on a previous test in this session.
         return bundle_dir
 
-    assert asset.s3_key is not None, "s3_key must be present for pre-release assets"
+    assert asset.HasField("s3_key"), "s3_key must be present for pre-release assets"
     download(
         get_s3_url(QAIHM_PRIVATE_S3_BUCKET, asset.s3_key),
         output_dir
@@ -1053,8 +1057,8 @@ def get_genie_bundle_url(model_id: str, precision: Precision, chipset: str) -> s
     ``load_release_assets_for_model`` currently selects.
     """
     assets = load_release_assets_for_model(model_id)
-    asset = assets.get_asset(precision, chipset, ScorecardInferencePath.GENIE)
-    if asset is None or asset.s3_key is None:
+    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIE)
+    if asset is None or not asset.HasField("s3_key"):
         raise RuntimeError(
             f"No genie release asset for {model_id!r} precision={precision} "
             f"chipset={chipset!r}; cannot mint a presigned download URL."

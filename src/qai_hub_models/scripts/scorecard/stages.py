@@ -45,7 +45,6 @@ from qai_hub_models.scorecard.execution_helpers import wait_for_prerequisite_job
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
 from qai_hub_models.scorecard.params import ScExportTestParams
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     InferenceScorecardJobYaml,
@@ -80,6 +79,7 @@ from qai_hub_models.scripts.scorecard.types import (
     update_from_result,
     update_intermediates,
 )
+from qai_hub_models.utils._release_asset_helpers import AssetDetails
 from qai_hub_models.utils.asset_loaders import load_yaml
 from qai_hub_models.utils.aws import (
     QAIHM_PRIVATE_S3_BUCKET,
@@ -780,8 +780,8 @@ def upload_assets(
         local_file_path=export_result.download_path,
     )
     assets_cache.add_asset(
-        QAIHMModelReleaseAssets.AssetDetails(
-            s3_key=s3_key, tool_versions=export_result.tool_versions
+        AssetDetails(
+            s3_key=s3_key, tool_versions=export_result.tool_versions.to_proto()
         ),
         model_id,
         precision,

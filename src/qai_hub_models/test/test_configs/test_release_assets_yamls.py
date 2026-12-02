@@ -17,15 +17,18 @@ import pytest
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.perf_yaml import (
     QAIHMModelPerf,
 )
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.test.test_configs.manifest_path_check import (
     get_release_manifest_support_violations,
 )
 from qai_hub_models.utils._platform_helpers import platform_chipsets
+from qai_hub_models.utils._release_asset_helpers import (
+    iter_assets,
+)
 from qai_hub_models.utils.aws import (
     QAIHM_PRIVATE_S3_BUCKET,
     can_access_private_s3,
@@ -53,26 +56,17 @@ def get_all_s3_keys_from_release_assets(
 
     Returns a list of (description, s3_key) tuples for error reporting.
     """
-    assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    if assets.empty:
-        return []
-
-    s3_keys: list[tuple[str, str]] = []
-    for precision, precision_details in assets.precisions.items():
-        # Universal assets
-        for path, asset_details in precision_details.universal_assets.items():
-            if asset_details.s3_key:
-                desc = f"{model_id}/{precision}/{path}"
-                s3_keys.append((desc, asset_details.s3_key))
-
-        # Chipset-specific assets
-        for chipset, chipset_paths in precision_details.chipset_assets.items():
-            for path, asset_details in chipset_paths.items():
-                if asset_details.s3_key:
-                    desc = f"{model_id}/{precision}/{chipset}/{path}"
-                    s3_keys.append((desc, asset_details.s3_key))
-
-    return s3_keys
+    assets = get_model_release_assets(model_id)
+    return [
+        (
+            "/".join(
+                [model_id, str(precision), *([chipset] if chipset else []), str(path)]
+            ),
+            asset_details.s3_key,
+        )
+        for (precision, chipset, path), asset_details in iter_assets(assets)
+        if asset_details.s3_key
+    ]
 
 
 def get_models_with_release_assets() -> list[str]:
@@ -90,18 +84,17 @@ def test_release_assets_yaml_schema() -> None:
     path_errors: list[str] = []
     for model_id in get_models_with_release_assets():
         try:
-            yaml = QAIHMModelReleaseAssets.from_model(model_id)
+            yaml = get_model_release_assets(model_id)
             manifest = QAIHMModelManifest.from_model(model_id)
-            for precision, a in yaml.precisions.items():
-                for c in a.chipset_assets:
-                    if c not in chipsets:
-                        raise ValueError(  # noqa: TRY301
-                            f"Chipset {c} is not available in platform.yaml; thus it can't be referenced here."
-                        )
+            paths_by_precision: dict[Precision, set[ScorecardInferencePath]] = {}
+            for (precision, chipset, path), _asset in iter_assets(yaml):
+                if chipset is not None and chipset not in chipsets:
+                    raise ValueError(  # noqa: TRY301
+                        f"Chipset {chipset} is not available in platform.yaml; thus it can't be referenced here."
+                    )
+                paths_by_precision.setdefault(precision, set()).add(path)
 
-                paths = set(a.universal_assets)
-                for chipset_paths in a.chipset_assets.values():
-                    paths.update(chipset_paths)
+            for precision, paths in paths_by_precision.items():
                 path_errors.extend(
                     get_release_manifest_support_violations(
                         manifest, "release-assets.yaml", precision, paths
@@ -143,14 +136,8 @@ def test_llm_perf_rows_have_a_release_asset() -> None:
         if not measured:
             continue
 
-        assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-        available: set[tuple[Precision, ScorecardInferencePath]] = set()
-        for precision, asset_details in assets.precisions.items():
-            for path in asset_details.universal_assets:
-                available.add((precision, path))
-            for chipset_paths in asset_details.chipset_assets.values():
-                for path in chipset_paths:
-                    available.add((precision, path))
+        assets = get_model_release_assets(model_id)
+        available = {(p, path) for (p, _, path), _a in iter_assets(assets)}
 
         for precision, path in sorted(measured, key=lambda k: (str(k[0]), k[1].name)):
             if (precision, path) in available:

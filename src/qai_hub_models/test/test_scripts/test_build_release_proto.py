@@ -11,21 +11,30 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from google.protobuf.json_format import Parse
+from packaging.version import Version
 from qai_hub_models_cli.proto import model_manifest_pb2, release_manifest_pb2
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto_helpers._common import read_proto_yaml, safe_load_yaml
 
 from qai_hub_models import Precision
 from qai_hub_models._version import __version__
 from qai_hub_models.configs._info_yaml_enums import MODEL_USE_CASE
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard import ScorecardInferencePath
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scripts.build_release_proto import (
-    _build_release_assets_proto,
     _manifest_filter_fields,
     cmd_aws,
     cmd_website,
 )
 from qai_hub_models.utils._platform_helpers import platform_chipsets
+from qai_hub_models.utils._release_asset_helpers import (
+    AssetDetails,
+    add_asset,
+    published_release_assets,
+    resolve_download_url,
+    write_model_release_assets,
+    write_release_assets_yaml,
+)
 from qai_hub_models.utils.path_helpers import MODEL_IDS
 
 SAMPLE_MODELS = {"mobilenet_v2", "aotgan"}
@@ -46,11 +55,7 @@ def test_manifest_drops_similar_chipsets(mock_similar: MagicMock) -> None:
         "qualcomm-sa8650p",  # similar: dropped
     ]
 
-    prec_details = MagicMock()
-    prec_details.universal_assets = {}
-    prec_details.chipset_assets = {}
-    release_assets = MagicMock()
-    release_assets.precisions = {MagicMock(): prec_details}
+    release_assets = ModelReleaseAssets()
 
     info = MagicMock()
     info.tags = []
@@ -71,12 +76,12 @@ def test_release_asset_chipsets_match_published_proto() -> None:
     # Only ``chipset_assets`` contribute; universal assets are chipset-agnostic.
     used: dict[str, list[str]] = {}
     for model_id in MODEL_IDS:
-        release_assets = QAIHMModelReleaseAssets.from_model(
-            model_id, not_exists_ok=True
-        )
-        for prec_details in release_assets.precisions.values():
-            for chipset in prec_details.chipset_assets:
-                used.setdefault(chipset, []).append(model_id)
+        release_assets = get_model_release_assets(model_id)
+        for asset in release_assets.assets:
+            if asset.HasField("chipset") and model_id not in used.get(
+                asset.chipset, []
+            ):
+                used.setdefault(asset.chipset, []).append(model_id)
 
     published_chipsets = set(platform_chipsets())
     missing = {c: models for c, models in used.items() if c not in published_chipsets}
@@ -254,22 +259,78 @@ def test_restricted_model_excludes_release_assets(output_dir: Path) -> None:
     assert not (model_dir / "release-assets.pb").exists()
 
 
+@pytest.mark.parametrize(
+    ("private", "prefix"),
+    [(True, "s3://"), (False, "https://")],
+)
+def test_resolved_url_form(tmp_path: Path, private: bool, prefix: str) -> None:
+    """Private builds point at s3://; public builds at the release URL. s3_key is cleared."""
+    assets = ModelReleaseAssets()
+    add_asset(
+        assets,
+        AssetDetails(s3_key="k/resnet50-tflite"),
+        precision=Precision.float,
+        chipset=None,
+        path=ScorecardInferencePath.TFLITE,
+    )
+    model_id = "resnet50"
+    (tmp_path / model_id).mkdir()
+    with (
+        patch(
+            "qai_hub_models.utils._release_asset_helpers.QAIHM_MODELS_ROOT", tmp_path
+        ),
+        patch("qai_hub_models.core.configs.QAIHM_MODELS_ROOT", tmp_path),
+    ):
+        write_model_release_assets(assets, model_id)
+        proto = published_release_assets(
+            get_model_release_assets(model_id),
+            model_id,
+            "private" if private else Version("0.0.0"),
+        )
+
+    assert [a.download_url.startswith(prefix) for a in proto.assets] == [True]
+    assert not proto.assets[0].HasField("s3_key")
+
+
+def test_resolve_download_url_prefers_existing_url() -> None:
+    asset = AssetDetails(s3_key="k/x", download_url="https://hf/m.gguf")
+    assert resolve_download_url(asset, "m", "private") == "https://hf/m.gguf"
+    assert resolve_download_url(asset, "m", Version("0.0.0")) == "https://hf/m.gguf"
+
+
+def test_resolve_download_url_private_without_s3_key_is_empty() -> None:
+    assert resolve_download_url(AssetDetails(), "m", "private") == ""
+
+
+def test_write_release_assets_yaml_rejects_published_proto(tmp_path: Path) -> None:
+    published = published_release_assets(
+        ModelReleaseAssets(), "resnet50", Version("0.0.0")
+    )
+    with pytest.raises(ValueError, match="published"):
+        write_release_assets_yaml(published, tmp_path / "release-assets.yaml")
+
+
 def test_chipset_assets_not_mirrored_onto_compute_peer_on_load(tmp_path: Path) -> None:
     """Peer assets are added by the scorecard, not when the yaml is built into a proto."""
-    assets = QAIHMModelReleaseAssets()
-    assets.add_asset(
-        QAIHMModelReleaseAssets.AssetDetails(s3_key="k/x-elite-genie"),
+    assets = ModelReleaseAssets()
+    add_asset(
+        assets,
+        AssetDetails(s3_key="k/x-elite-genie"),
         precision=Precision.w4a16,
         chipset="qualcomm-snapdragon-x-elite",
         path=ScorecardInferencePath.GENIE,
     )
     model_id = "llama_v3_2_3b_instruct"
     (tmp_path / model_id).mkdir()
-    with patch(
-        "qai_hub_models.scorecard.release_assets_yaml.QAIHM_MODELS_ROOT", tmp_path
+    with (
+        patch(
+            "qai_hub_models.utils._release_asset_helpers.QAIHM_MODELS_ROOT", tmp_path
+        ),
+        patch("qai_hub_models.core.configs.QAIHM_MODELS_ROOT", tmp_path),
     ):
-        assets.to_model_yaml(model_id)
-        proto = _build_release_assets_proto(model_id, "0.0.0")
+        write_model_release_assets(assets, model_id)
+        proto = published_release_assets(
+            get_model_release_assets(model_id), model_id, Version("0.0.0")
+        )
 
-    assert proto is not None
     assert [a.chipset for a in proto.assets] == ["qualcomm-snapdragon-x-elite"]

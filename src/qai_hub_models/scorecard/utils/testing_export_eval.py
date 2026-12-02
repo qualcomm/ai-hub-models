@@ -48,7 +48,6 @@ from qai_hub_models.scorecard.envvars import (
 )
 from qai_hub_models.scorecard.errors import CachedScorecardJobError
 from qai_hub_models.scorecard.params import ScExportTestParams
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.scorecard_job import (
     JobTypeVar,
     ScorecardJobTypeVar,
@@ -79,6 +78,7 @@ from qai_hub_models.scorecard.utils.testing_async_utils import (
     get_cached_dataset_entries,
     write_accuracy,
 )
+from qai_hub_models.utils._release_asset_helpers import AssetDetails
 from qai_hub_models.utils.asset_loaders import load_yaml
 from qai_hub_models.utils.aws import (
     QAIHM_PRIVATE_S3_BUCKET,
@@ -1377,8 +1377,8 @@ def export_test_e2e(
                         assets_path, create_empty_if_no_file=True
                     )
                     assets_cache.add_asset(
-                        QAIHMModelReleaseAssets.AssetDetails(
-                            s3_key=s3_key, tool_versions=tool_versions
+                        AssetDetails(
+                            s3_key=s3_key, tool_versions=tool_versions.to_proto()
                         ),
                         model_id,
                         precision,

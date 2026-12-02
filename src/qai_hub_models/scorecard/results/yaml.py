@@ -13,6 +13,7 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import Field, field_validator
 from qai_hub import JobType
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto_helpers._common import dump_yaml
 
 from qai_hub_models import Precision
@@ -25,9 +26,6 @@ from qai_hub_models.scorecard.params import (
     ScJobParams,
 )
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.release_assets_yaml import (
-    QAIHMModelReleaseAssets,
-)
 from qai_hub_models.scorecard.results.scorecard_job import (
     CompileScorecardJob,
     InferenceScorecardJob,
@@ -35,6 +33,12 @@ from qai_hub_models.scorecard.results.scorecard_job import (
     LinkScorecardJob,
     QuantizeScorecardJob,
     ScorecardJobTypeVar,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    AssetDetails,
+    ModelReleaseAssetsField,
+    add_asset,
+    get_asset,
 )
 from qai_hub_models.utils.base_config import BaseQAIHMConfig, sorted_mappings
 from qai_hub_models.utils.export.result import (
@@ -543,19 +547,20 @@ def get_model_component_and_graph_names(
 
 
 class ScorecardAssetYaml(BaseQAIHMConfig):
-    models: dict[str, QAIHMModelReleaseAssets] = Field(default_factory=dict)
+    models: dict[str, ModelReleaseAssetsField] = Field(default_factory=dict)
 
     def add_asset(
         self,
-        details: QAIHMModelReleaseAssets.AssetDetails,
+        details: AssetDetails,
         model_id: str,
         precision: Precision,
         device: ScorecardDevice,
         path: ScorecardInferencePath,
     ) -> None:
         if model_id not in self.models:
-            self.models[model_id] = QAIHMModelReleaseAssets()
-        self.models[model_id].add_asset(
+            self.models[model_id] = ModelReleaseAssets()
+        add_asset(
+            self.models[model_id],
             details,
             precision,
             device.chipset if path.runtime.is_aot_compiled else None,
@@ -568,10 +573,11 @@ class ScorecardAssetYaml(BaseQAIHMConfig):
         precision: Precision,
         device: ScorecardDevice,
         path: ScorecardInferencePath,
-    ) -> QAIHMModelReleaseAssets.AssetDetails | None:
+    ) -> AssetDetails | None:
         if model_id not in self.models:
             return None
-        return self.models[model_id].get_asset(
+        return get_asset(
+            self.models[model_id],
             precision,
             device.chipset if path.runtime.is_aot_compiled else None,
             path,

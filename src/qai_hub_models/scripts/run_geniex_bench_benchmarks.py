@@ -19,6 +19,7 @@ from qai_hub_models import Precision, QAIRTVersion, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.configs.tool_versions import ToolVersions
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.datasets.device_eval import (
     DEFAULT_DEVICE_EVAL_DATASET,
     DeviceEvalItem,
@@ -40,7 +41,10 @@ from qai_hub_models.scorecard.envvars import (
     QAIRTVersionEnvvar,
     SpecialLLMPerfPrecisionSetting,
 )
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
+from qai_hub_models.utils._release_asset_helpers import (
+    get_asset,
+    iter_assets,
+)
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import QAIHM_PRIVATE_S3_BUCKET, get_s3_url
 from qai_hub_models.utils.devicefarm.devicefarm import (
@@ -117,15 +121,14 @@ def _llamacpp_assets(model_id: str) -> dict[Precision, str]:
     asset in release-assets.yaml. Quants vary across models (q4_0 for most,
     mxfp4 for gpt_oss_20b, etc.).
     """
-    assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    out: dict[Precision, str] = {}
-    for precision, prec_details in assets.precisions.items():
-        asset = prec_details.universal_assets.get(
-            ScorecardInferencePath.GENIEX_LLAMACPP
-        )
-        if asset and asset.download_url:
-            out[precision] = asset.download_url
-    return out
+    assets = get_model_release_assets(model_id)
+    return {
+        precision: asset.download_url
+        for (precision, chipset, path), asset in iter_assets(assets)
+        if chipset is None
+        and path == ScorecardInferencePath.GENIEX_LLAMACPP
+        and asset.download_url
+    }
 
 
 def _candidate_model_ids(filter_models: str | None) -> list[str]:
@@ -167,12 +170,15 @@ def fetch_geniex_qairt_bundle(
 ) -> tuple[Path, list[int]]:
     """Download/extract the CI-built geniex_qairt bundle. Returns (bundle_dir, context_lengths)."""
     assets = load_release_assets_for_model(model_id)
-    asset = assets.get_asset(precision, chipset, ScorecardInferencePath.GENIEX_QAIRT)
+    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIEX_QAIRT)
     if asset is None:
-        available: list[str] = []
-        prec_details = assets.precisions.get(precision)
-        if prec_details is not None:
-            available = sorted(prec_details.chipset_assets.keys())
+        available = sorted(
+            {
+                c
+                for (p, c, _), _a in iter_assets(assets)
+                if p == precision and c is not None
+            }
+        )
         raise RuntimeError(
             f"No geniex_qairt release asset for {model_id!r} precision={precision} "
             f"chipset={chipset!r}. Available: {available or '<none>'}. "
@@ -183,7 +189,7 @@ def fetch_geniex_qairt_bundle(
         model_id, TargetRuntime.GENIEX_QAIRT, precision, chipset
     )
     if not bundle_dir.exists():
-        assert asset.s3_key is not None, "s3_key must be present for pre-release assets"
+        assert asset.HasField("s3_key"), "s3_key must be present for pre-release assets"
         download(
             get_s3_url(QAIHM_PRIVATE_S3_BUCKET, asset.s3_key),
             output_dir

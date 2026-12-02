@@ -9,6 +9,8 @@ import copy
 from collections import defaultdict
 from pathlib import Path
 
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
+
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs._info_yaml_enums import MODEL_STATUS
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
@@ -27,7 +29,6 @@ from qai_hub_models.scorecard.internal_config_yaml import write_publish_status
 from qai_hub_models.scorecard.model_info import WebsiteModelInfo
 from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.chipset_helpers import (
     get_supported_devices,
     sorted_chipsets,
@@ -39,6 +40,7 @@ from qai_hub_models.scorecard.results.scorecard_summary import (
     ScorecardExportTestSummary,
 )
 from qai_hub_models.utils._platform_helpers import platform_devices
+from qai_hub_models.utils._release_asset_helpers import iter_assets
 
 # Maximum acceptable inference time (milliseconds).
 # Above this inference time, a model will not be published.
@@ -410,8 +412,8 @@ def remove_perf_failures(
 
 
 def remove_asset_failures(
-    assets: QAIHMModelReleaseAssets, failure_reasons: ModelDisableReasonsMapping
-) -> QAIHMModelReleaseAssets:
+    assets: ModelReleaseAssets, failure_reasons: ModelDisableReasonsMapping
+) -> ModelReleaseAssets:
     """
     Drop all device + runtime + precision pairs from the assets YAML for which a failure reason exists.
 
@@ -425,40 +427,13 @@ def remove_asset_failures(
 
     Returns
     -------
-    QAIHMModelReleaseAssets
+    ModelReleaseAssets
         New pre_release_assets.yaml with failing device + runtime + precisions pairs removed.
     """
-    precisions: dict[Precision, QAIHMModelReleaseAssets.PrecisionDetails] = {}
-
-    for precision, precision_details in assets.precisions.items():
-        chipset_assets: dict[
-            str,
-            dict[ScorecardInferencePath, QAIHMModelReleaseAssets.AssetDetails],
-        ] = {}
-        for chipset, asset_by_path in precision_details.chipset_assets.items():
-            runtimes_to_strip = _runtimes_to_strip_for_chipset(
-                failure_reasons, precision, chipset
-            )
-            path_assets = {
-                path: copy.deepcopy(asset_by_path[path])
-                for path in asset_by_path
-                if path.runtime not in runtimes_to_strip
-            }
-            if path_assets:
-                chipset_assets[chipset] = path_assets
-
-        runtimes_to_strip = _runtimes_to_strip_for_chipset(
-            failure_reasons, precision, None
-        )
-        universal_assets = {
-            path: copy.deepcopy(precision_details.universal_assets[path])
-            for path in precision_details.universal_assets
-            if path.runtime not in runtimes_to_strip
-        }
-        if chipset_assets or universal_assets:
-            precisions[precision] = QAIHMModelReleaseAssets.PrecisionDetails(
-                universal_assets=universal_assets,
-                chipset_assets=chipset_assets,
-            )
-
-    return QAIHMModelReleaseAssets(precisions=precisions)
+    result = ModelReleaseAssets()
+    for (precision, chipset, path), asset in iter_assets(assets):
+        if path.runtime not in _runtimes_to_strip_for_chipset(
+            failure_reasons, precision, chipset
+        ):
+            result.assets.add().CopyFrom(asset)
+    return result

@@ -20,11 +20,15 @@ from qai_hub_models_cli.proto_helpers.model_metadata import (
 from qai_hub_models import Precision
 from qai_hub_models._version import __version__
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.envvars import EnabledModelsEnvvar, SpecialModelSetting
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    AssetDetails,
+    iter_assets,
 )
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import (
@@ -167,20 +171,19 @@ def release_asset(
     precision: Precision,
     chipset: str | None,
     sc_path: ScorecardInferencePath,
-    asset_details: QAIHMModelReleaseAssets.AssetDetails,
+    asset_details: AssetDetails,
     replace_existing: bool = False,
 ) -> None:
     """Release a single asset to the public S3 bucket."""
     if not sc_path.is_published:
         return
 
-    if asset_details.s3_key is None and asset_details.download_url is not None:
+    if not asset_details.HasField("s3_key") and asset_details.download_url:
         # No publish step is required.
         return
 
-    assert (
-        asset_details.s3_key is not None
-    )  # s3_key always present in release-assets.yaml
+    # s3_key always present in release-assets.yaml
+    assert asset_details.HasField("s3_key")
 
     s3_key = ASSET_CONFIG.get_release_asset_s3_key(
         version=qaihm_version,
@@ -253,51 +256,31 @@ def release_assets_for_model(
         print(f"{model_id} SKIPPED; restrict_model_sharing is set in info.yaml\n")
         return
 
-    assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    if not assets.precisions:
+    assets = get_model_release_assets(model_id)
+    if not assets.assets:
         print(f"{model_id} SKIPPED; no release assets found\n")
         return
 
     print(f"{model_id}")
     copy_threads = []
     try:
-        for precision, precision_details in assets.precisions.items():
-            for chipset, chipset_details in precision_details.chipset_assets.items():
-                for sc_path, asset_details in chipset_details.items():
-                    thread = threading.Thread(
-                        target=release_asset,
-                        args=(
-                            s3_private_bucket,
-                            s3_public_bucket,
-                            qaihm_version,
-                            model_id,
-                            precision,
-                            chipset,
-                            sc_path,
-                            asset_details,
-                            replace_existing,
-                        ),
-                    )
-                    copy_threads.append(thread)
-                    thread.start()
-
-            for sc_path, asset_details in precision_details.universal_assets.items():
-                thread = threading.Thread(
-                    target=release_asset,
-                    args=(
-                        s3_private_bucket,
-                        s3_public_bucket,
-                        qaihm_version,
-                        model_id,
-                        precision,
-                        None,
-                        sc_path,
-                        asset_details,
-                        replace_existing,
-                    ),
-                )
-                copy_threads.append(thread)
-                thread.start()
+        for (precision, chipset, sc_path), asset_details in iter_assets(assets):
+            thread = threading.Thread(
+                target=release_asset,
+                args=(
+                    s3_private_bucket,
+                    s3_public_bucket,
+                    qaihm_version,
+                    model_id,
+                    precision,
+                    chipset,
+                    sc_path,
+                    asset_details,
+                    replace_existing,
+                ),
+            )
+            copy_threads.append(thread)
+            thread.start()
     finally:
         for thread in copy_threads:
             thread.join()

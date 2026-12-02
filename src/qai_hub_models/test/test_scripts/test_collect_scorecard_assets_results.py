@@ -9,33 +9,38 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.device import ScorecardDevice
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.scorecard_summary import ModelTestConfig
 from qai_hub_models.scorecard.results.yaml import ScorecardAssetYaml
 from qai_hub_models.scripts import collect_scorecard_assets_results as mod
+from qai_hub_models.utils._release_asset_helpers import (
+    AssetDetails,
+    add_asset,
+    add_peer_chipset_assets,
+    drop_entries_in_scope,
+    get_asset,
+    iter_assets,
+    merge_assets,
+)
 
 
-def _asset(
-    s3_key: str | None = None, download_url: str | None = None
-) -> QAIHMModelReleaseAssets.AssetDetails:
-    return QAIHMModelReleaseAssets.AssetDetails(
-        s3_key=s3_key, download_url=download_url
-    )
+def _asset(s3_key: str | None = None, download_url: str | None = None) -> AssetDetails:
+    return AssetDetails(s3_key=s3_key, download_url=download_url)
 
 
-def _make_assets(entries: dict) -> QAIHMModelReleaseAssets:
-    out = QAIHMModelReleaseAssets()
+def _make_assets(entries: dict) -> ModelReleaseAssets:
+    out = ModelReleaseAssets()
     for precision, kinds in entries.items():
         for path, asset in kinds.get("universal", {}).items():
-            out.add_asset(asset, precision=precision, chipset=None, path=path)
+            add_asset(out, asset, precision=precision, chipset=None, path=path)
         for chipset, path_map in kinds.get("chipset", {}).items():
             for path, asset in path_map.items():
-                out.add_asset(asset, precision=precision, chipset=chipset, path=path)
+                add_asset(out, asset, precision=precision, chipset=chipset, path=path)
     return out
 
 
@@ -73,17 +78,21 @@ def test_scoped_merge_preserves_out_of_scope_committed_entry() -> None:
         )
     }
 
-    committed.drop_entries_in_scope(scope)
-    committed.merge_from(scorecard)
+    drop_entries_in_scope(committed, scope)
+    merge_assets(committed, scorecard)
 
-    kept = committed.get_asset(
-        Precision.q4_0, chipset=None, path=ScorecardInferencePath.GENIEX_LLAMACPP
+    kept = get_asset(
+        committed,
+        Precision.q4_0,
+        chipset=None,
+        path=ScorecardInferencePath.GENIEX_LLAMACPP,
     )
     assert kept is not None
     assert kept.download_url == "https://hf/model.gguf"
-    assert kept.s3_key is None
+    assert not kept.HasField("s3_key")
 
-    fresh = committed.get_asset(
+    fresh = get_asset(
+        committed,
         Precision.w4a16,
         chipset="qualcomm-snapdragon-8-elite",
         path=ScorecardInferencePath.GENIE,
@@ -121,11 +130,14 @@ def test_scoped_merge_scorecard_wins_in_scope() -> None:
         (Precision.q4_0, None, ScorecardInferencePath.GENIEX_LLAMACPP)
     }
 
-    committed.drop_entries_in_scope(scope)
-    committed.merge_from(scorecard)
+    drop_entries_in_scope(committed, scope)
+    merge_assets(committed, scorecard)
 
-    kept = committed.get_asset(
-        Precision.q4_0, chipset=None, path=ScorecardInferencePath.GENIEX_LLAMACPP
+    kept = get_asset(
+        committed,
+        Precision.q4_0,
+        chipset=None,
+        path=ScorecardInferencePath.GENIEX_LLAMACPP,
     )
     assert kept is not None
     assert kept.download_url == "https://hf/new.gguf"
@@ -150,10 +162,10 @@ def test_scoped_merge_drops_in_scope_when_run_produced_nothing() -> None:
         (Precision.w4a16, "cs", ScorecardInferencePath.GENIE)
     }
 
-    committed.drop_entries_in_scope(scope)
-    committed.merge_from(QAIHMModelReleaseAssets())
+    drop_entries_in_scope(committed, scope)
+    merge_assets(committed, ModelReleaseAssets())
 
-    assert committed.empty
+    assert not committed.assets
 
 
 @pytest.mark.parametrize("contents", ["", "models: {}\n"])
@@ -181,8 +193,8 @@ def test_empty_release_assets_yaml_updates_nothing(
     )
 
     with (
-        mock.patch.object(QAIHMModelReleaseAssets, "drop_entries_in_scope") as drop,
-        mock.patch.object(QAIHMModelReleaseAssets, "to_model_yaml") as write,
+        mock.patch.object(mod, "drop_entries_in_scope") as drop,
+        mock.patch.object(mod, "write_model_release_assets") as write,
     ):
         mod.main()
 
@@ -220,7 +232,7 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
     ).scorecard_accuracy_failure = "too low"
 
     assets_yaml = tmp_path / "release-assets.yaml"
-    ScorecardAssetYaml(models={"gemma_4_e4b_it": QAIHMModelReleaseAssets()}).to_yaml(
+    ScorecardAssetYaml(models={"gemma_4_e4b_it": ModelReleaseAssets()}).to_yaml(
         assets_yaml
     )
     monkeypatch.setattr(
@@ -234,24 +246,22 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
             str(assets_yaml),
         ],
     )
-    written: list[QAIHMModelReleaseAssets] = []
+    written: list[ModelReleaseAssets] = []
 
-    def _capture(self: QAIHMModelReleaseAssets, _model_id: str) -> Path:
-        written.append(self)
+    def _capture(assets: ModelReleaseAssets, _model_id: str) -> Path:
+        written.append(assets)
         return tmp_path / "out.yaml"
 
     monkeypatch.setattr(QAIHMModelManifest, "from_model", lambda _id: manifest)
-    monkeypatch.setattr(
-        QAIHMModelReleaseAssets, "from_model", lambda *_a, **_k: committed
-    )
-    monkeypatch.setattr(QAIHMModelReleaseAssets, "to_model_yaml", _capture)
+    monkeypatch.setattr(mod, "get_model_release_assets", lambda *_a, **_k: committed)
+    monkeypatch.setattr(mod, "write_model_release_assets", _capture)
     monkeypatch.setattr(mod, "_release_assets_scope", lambda *_a: set())
     monkeypatch.setattr(mod, "update_model_publish_status", lambda _m: False)
 
     mod.main()
 
     assert len(written) == 1
-    assert set(written[0].precisions) == {Precision.q4_0}
+    assert {p for (p, _, _), _a in iter_assets(written[0])} == {Precision.q4_0}
 
 
 X_ELITE = "qualcomm-snapdragon-x-elite"
@@ -275,11 +285,11 @@ def test_add_peer_chipset_assets_copies_source_and_keeps_existing_peers() -> Non
         }
     )
 
-    assets.add_peer_chipset_assets()
+    add_peer_chipset_assets(assets)
 
-    copied = assets.get_asset(Precision.w4a16, X_PLUS, ScorecardInferencePath.GENIE)
+    copied = get_asset(assets, Precision.w4a16, X_PLUS, ScorecardInferencePath.GENIE)
     assert copied is not None and copied.s3_key == "s3/e.zip"
-    own = assets.get_asset(Precision.w8a16, X_PLUS, ScorecardInferencePath.GENIE)
+    own = get_asset(assets, Precision.w8a16, X_PLUS, ScorecardInferencePath.GENIE)
     assert own is not None and own.s3_key == "s3/p8.zip"
 
 

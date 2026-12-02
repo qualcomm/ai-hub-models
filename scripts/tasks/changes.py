@@ -195,7 +195,7 @@ MANUAL_EDGES = {
     "src/qai_hub_models/scorecard/numerics_yaml.py": REPRESENTATIVE_MODEL_FILES,
     "src/qai_hub_models/scorecard/perf_yaml.py": REPRESENTATIVE_MODEL_FILES,
     "src/qai_hub_models/configs/proto_helpers.py": REPRESENTATIVE_MODEL_FILES,
-    "src/qai_hub_models/scorecard/release_assets_yaml.py": REPRESENTATIVE_MODEL_FILES,
+    "src/qai_hub_models/utils/_release_asset_helpers.py": REPRESENTATIVE_MODEL_FILES,
     "src/qai_hub_models/configs/tensor_spec.py": REPRESENTATIVE_MODEL_FILES,
     "src/qai_hub_models/configs/tool_versions.py": REPRESENTATIVE_MODEL_FILES,
     "src/qai_hub_models/protocols.py": REPRESENTATIVE_MODEL_FILES,

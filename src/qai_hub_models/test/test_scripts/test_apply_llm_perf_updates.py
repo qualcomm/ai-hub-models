@@ -11,15 +11,22 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 
 from qai_hub_models import Precision
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.device import ScorecardDevice
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.perf_yaml import (
     QAIHMModelPerf,
 )
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scripts import apply_llm_perf_updates as mod
+from qai_hub_models.utils._release_asset_helpers import (
+    AssetDetails,
+    add_asset,
+    iter_assets,
+    write_model_release_assets,
+)
 
 # A real recipe: the writers read its manifest for the component name, and
 # drop/update key perf rows by resolved ScorecardDevice.
@@ -64,8 +71,9 @@ def perf_dir(tmp_path: Path) -> Iterator[Path]:
             tmp_path,
         ),
         mock.patch(
-            "qai_hub_models.scorecard.release_assets_yaml.QAIHM_MODELS_ROOT", tmp_path
+            "qai_hub_models.utils._release_asset_helpers.QAIHM_MODELS_ROOT", tmp_path
         ),
+        mock.patch("qai_hub_models.core.configs.QAIHM_MODELS_ROOT", tmp_path),
         mock.patch.object(mod, "load_similar_devices", return_value={}),
     ):
         yield tmp_path
@@ -146,15 +154,12 @@ def test_other_runtime_is_untouched(perf_dir: Path) -> None:
 
 
 def _assets_with(model_id: str, path: ScorecardInferencePath) -> set[str]:
-    assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    out: set[str] = set()
-    for prec_details in assets.precisions.values():
-        if path in prec_details.universal_assets:
-            out.add("<universal>")
-        for chipset, paths in prec_details.chipset_assets.items():
-            if path in paths:
-                out.add(chipset)
-    return out
+    assets = get_model_release_assets(model_id)
+    return {
+        chipset or "<universal>"
+        for (_, chipset, asset_path), _a in iter_assets(assets)
+        if asset_path == path
+    }
 
 
 CHIPSETS = {"qualcomm-snapdragon-x-elite", "qualcomm-qcs8275"}
@@ -162,26 +167,28 @@ CHIPSETS = {"qualcomm-snapdragon-x-elite", "qualcomm-qcs8275"}
 
 def _write_assets(root: Path, model_id: str) -> None:
     """Seed genie + geniex_qairt + llamacpp assets at w4a16 / q4_0."""
-    assets = QAIHMModelReleaseAssets()
+    assets = ModelReleaseAssets()
     for chipset in sorted(CHIPSETS):
         for path in (
             ScorecardInferencePath.GENIE,
             ScorecardInferencePath.GENIEX_QAIRT,
         ):
-            assets.add_asset(
-                QAIHMModelReleaseAssets.AssetDetails(s3_key=f"k/{chipset}-{path.name}"),
+            add_asset(
+                assets,
+                AssetDetails(s3_key=f"k/{chipset}-{path.name}"),
                 precision=Precision.w4a16,
                 chipset=chipset,
                 path=path,
             )
-    assets.add_asset(
-        QAIHMModelReleaseAssets.AssetDetails(download_url="https://hf/m.gguf"),
+    add_asset(
+        assets,
+        AssetDetails(download_url="https://hf/m.gguf"),
         precision=Precision.q4_0,
         chipset=None,
         path=ScorecardInferencePath.GENIEX_LLAMACPP,
     )
     (root / model_id).mkdir(exist_ok=True)
-    assets.to_model_yaml(model_id)
+    write_model_release_assets(assets, model_id)
 
 
 def test_genie_failure_on_default_device_removes_every_asset(perf_dir: Path) -> None:

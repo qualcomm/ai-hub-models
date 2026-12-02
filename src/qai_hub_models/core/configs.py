@@ -9,7 +9,6 @@ from functools import cache, partial
 from typing import TypeVar
 
 from google.protobuf.message import Message
-from packaging.version import Version
 from qai_hub_models_cli.proto.model_manifest_pb2 import ModelManifest
 from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
 from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
@@ -21,16 +20,9 @@ from qai_hub_models_cli.proto.release_manifest_pb2 import (
 )
 from qai_hub_models_cli.proto.shared.precision_pb2 import PRECISION_FLOAT
 from qai_hub_models_cli.proto_helpers._common import read_proto_yaml
-from qai_hub_models_cli.versions import CURRENT_VERSION
 from tqdm import tqdm
 
 from qai_hub_models._version import __version__
-from qai_hub_models.configs.proto_helpers import (
-    precision_from_proto,
-    runtime_from_proto,
-)
-from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
-from qai_hub_models.utils.aws import QAIHM_PRIVATE_S3_BUCKET, get_s3_url
 from qai_hub_models.utils.path_helpers import (
     MODEL_IDS,
     PLATFORM_YAML_PATH,
@@ -196,56 +188,11 @@ def get_platform(*, _include_similar_devices: bool = False) -> PlatformInfo:
     return platform
 
 
-def _resolve_download_url(
-    asset: ModelReleaseAssets.AssetDetails, model_id: str, version: str, internal: bool
-) -> str:
-    if asset.download_url and internal:
-        return asset.download_url
-    if not internal:
-        return asset.download_url or ASSET_CONFIG.get_release_asset_url(
-            model_id,
-            version,
-            runtime_from_proto(asset.runtime),
-            precision_from_proto(asset.precision),
-            asset.chipset if asset.HasField("chipset") else None,
-        )
-    if asset.HasField("s3_key"):
-        return get_s3_url(QAIHM_PRIVATE_S3_BUCKET, asset.s3_key)
-    return ""
-
-
-def get_model_release_assets(
-    model_id: str, _set_url_version: Version | str | None = None
-) -> ModelReleaseAssets | None:
+def get_model_release_assets(model_id: str) -> ModelReleaseAssets:
     """
     Read a ModelReleaseAssets proto from the model's release-assets.yaml.
 
-    Parameters
-    ----------
-    model_id
-        Model ID.
-    _set_url_version
-        If set, replace s3 bucket URLs with URLs that point to this version.
-
-    Returns
-    -------
-    assets : ModelReleaseAssets | None
-        The assets, or None if the model has none.
+    Returns the committed file as-is (``s3_key`` included, URLs unresolved);
+    empty if the model has no assets.
     """
-    source = _read_model_proto(model_id, "release-assets.yaml", ModelReleaseAssets)
-    if not source.assets:
-        return None
-
-    version = str(_set_url_version or CURRENT_VERSION)
-    internal = is_internal_repo() and _set_url_version is not None
-
-    out = ModelReleaseAssets(aihm_version=version, model_id=model_id)
-    for asset in source.assets:
-        asset.download_url = _resolve_download_url(asset, model_id, version, internal)
-        if not asset.download_url:
-            continue
-        entry = out.assets.add()
-        entry.CopyFrom(asset)
-        entry.ClearField("s3_key")
-        entry.tool_versions.SetInParent()
-    return out
+    return _read_model_proto(model_id, "release-assets.yaml", ModelReleaseAssets)

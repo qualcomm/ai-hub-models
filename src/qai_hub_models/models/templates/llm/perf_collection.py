@@ -22,10 +22,12 @@ from dataclasses import dataclass, field
 
 from filelock import FileLock
 from qai_hub_models_cli.proto import model_perf_pb2
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.tool_versions import ToolVersions
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard import ScorecardDevice
 from qai_hub_models.scorecard.device import (
     DEFAULT_QDC_DEVICE,
@@ -43,7 +45,6 @@ from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.perf_yaml import (
     QAIHMModelPerf,
 )
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.yaml import ScorecardAssetYaml
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
@@ -87,7 +88,7 @@ def get_supported_precisions(model_id: str) -> list[Precision]:
     return manifest.supported_precisions
 
 
-def load_release_assets_for_model(model_id: str) -> QAIHMModelReleaseAssets:
+def load_release_assets_for_model(model_id: str) -> ModelReleaseAssets:
     """Load release assets for ``model_id``, preferring an in-flight workflow artifact.
 
     When ``LLMPerfReleaseAssetsEnvvar`` is set to a combined release-assets.yaml
@@ -102,7 +103,7 @@ def load_release_assets_for_model(model_id: str) -> QAIHMModelReleaseAssets:
             entry = ScorecardAssetYaml.from_yaml(path).models.get(model_id)
             if entry is not None:
                 return entry
-    return QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
+    return get_model_release_assets(model_id)
 
 
 def _get_devices_for_precision(

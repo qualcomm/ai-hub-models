@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import jinja2
-from qai_hub_models_cli.proto_helpers._common import dump_yaml
+from packaging.version import Version
+from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
+from qai_hub_models_cli.proto_helpers._common import dump_yaml, write_proto_json
 from qai_hub_models_cli.versions import CURRENT_VERSION
 
 from qai_hub_models._version import __version__ as qaihm_version
@@ -24,13 +26,16 @@ from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
 from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.chipset_helpers import WEBSITE_CHIPSET_ORDER
 from qai_hub_models.utils._platform_helpers import (
     platform_chipsets,
     platform_devices,
 )
 from qai_hub_models.utils._readme_template_args import get_shared_template_args
+from qai_hub_models.utils._release_asset_helpers import (
+    published_release_assets,
+    resolve_download_url,
+)
 from qai_hub_models.utils.asset_loaders import (
     ASSET_CONFIG,
     QAIHM_WEB_ASSET,
@@ -71,15 +76,12 @@ def get_download_links_rows(model_id: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]]
         List of dicts with keys: precision, runtime, chipset, tool_versions, download_url.
     """
-    release_assets = get_model_release_assets(
-        model_id, _set_url_version=CURRENT_VERSION
-    )
-    if release_assets is None:
-        return []
-
     chipsets = platform_chipsets()
     rows: list[dict[str, Any]] = []
-    for asset in release_assets.assets:
+    for asset in get_model_release_assets(model_id).assets:
+        download_url = resolve_download_url(asset, model_id, CURRENT_VERSION)
+        if not download_url:
+            continue
         if asset.HasField("chipset"):
             chipset_info = chipsets.get(asset.chipset)
             chipset_display = (
@@ -96,7 +98,7 @@ def get_download_links_rows(model_id: str) -> list[dict[str, Any]]:
                 "chipset": chipset_display,
                 "_chipset_sort": chipset_sort,
                 "tool_versions": ToolVersions.from_proto(asset.tool_versions),
-                "download_url": asset.download_url,
+                "download_url": download_url,
             }
         )
 
@@ -183,7 +185,7 @@ def generate_hf_model_LICENSE(manifest: QAIHMModelManifest) -> str:
 def generate_hf_manifest(
     model_id: str,
     version: str,
-) -> QAIHMModelReleaseAssets | None:
+) -> ModelReleaseAssets | None:
     """
     Generate a manifest with download URLs for a model's release assets.
 
@@ -196,16 +198,17 @@ def generate_hf_manifest(
 
     Returns
     -------
-    manifest: QAIHMModelReleaseAssets | None
+    manifest: ModelReleaseAssets | None
         Manifest with download URLs populated, or None if model has no release assets.
     """
-    release_assets = get_model_release_assets(model_id, _set_url_version=version)
-    if release_assets is None:
+    release_assets = published_release_assets(
+        get_model_release_assets(model_id), model_id, Version(version)
+    )
+    if not release_assets.assets:
         return None
 
-    manifest = QAIHMModelReleaseAssets.from_proto(release_assets)
-    manifest.version = version
-    return manifest
+    release_assets.aihm_version = version
+    return release_assets
 
 
 def generate_hf_model_card(
@@ -296,8 +299,7 @@ def write_hf_model_card_and_license(
     if not manifest.restrict_model_sharing:
         release_assets = generate_hf_manifest(manifest.id, qaihm_version)
         if release_assets is not None:
-            release_assets_path = output_dir / "release_assets.json"
-            release_assets.to_json(release_assets_path)
+            write_proto_json(release_assets, output_dir / "release_assets.json")
 
 
 def write_deprecated_hf_model_card(output_dir: str | os.PathLike) -> None:

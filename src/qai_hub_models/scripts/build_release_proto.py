@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from google.protobuf.message import Message
 from mypy_boto3_s3.service_resource import Bucket
+from packaging.version import Version
 from qai_hub_models_cli.proto import release_manifest_pb2
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto.platform_pb2 import PlatformInfo
@@ -32,19 +33,22 @@ from qai_hub_models.configs.proto_helpers import (
     tag_to_proto,
     use_case_to_proto,
 )
-from qai_hub_models.core.configs import get_platform
+from qai_hub_models.core.configs import get_model_release_assets, get_platform
 from qai_hub_models.scorecard.envvars import EnabledModelsEnvvar, SpecialModelSetting
 from qai_hub_models.scorecard.model_info import WebsiteModelInfo
 from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.scorecard.perf_yaml import (
     QAIHMModelPerf,
 )
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
 )
 from qai_hub_models.utils._platform_helpers import (
     load_similar_devices_raw,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    iter_assets,
+    published_release_assets,
 )
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import (
@@ -88,43 +92,6 @@ def _write_proto_multi(msg: Message, path: Path, fmts: list[Format]) -> list[Pat
     return [_write_proto(msg, path, fmt) for fmt in fmts]
 
 
-def _build_release_assets_proto(
-    model_id: str,
-    aihm_version: str,
-    internal: bool = False,
-) -> ModelReleaseAssets | None:
-    release_assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    if release_assets.empty:
-        return None
-
-    for precision, prec_details in release_assets.precisions.items():
-        for path, asset in prec_details.universal_assets.items():
-            if not internal or asset.download_url:
-                asset.download_url = (
-                    asset.download_url
-                    or ASSET_CONFIG.get_release_asset_url(
-                        model_id, aihm_version, path.runtime, precision, None
-                    )
-                )
-            elif internal and asset.s3_key:
-                asset.download_url = f"s3://{QAIHM_PRIVATE_S3_BUCKET}/{asset.s3_key}"
-        for chipset, path_dict in prec_details.chipset_assets.items():
-            for path, asset in path_dict.items():
-                if not internal or asset.download_url:
-                    asset.download_url = (
-                        asset.download_url
-                        or ASSET_CONFIG.get_release_asset_url(
-                            model_id, aihm_version, path.runtime, precision, chipset
-                        )
-                    )
-                elif internal and asset.s3_key:
-                    asset.download_url = (
-                        f"s3://{QAIHM_PRIVATE_S3_BUCKET}/{asset.s3_key}"
-                    )
-
-    return release_assets.to_proto(aihm_version, model_id)
-
-
 def _write_release_assets_proto(
     model_id: str,
     aihm_version: str,
@@ -132,9 +99,14 @@ def _write_release_assets_proto(
     fmts: list[Format],
     internal: bool = False,
 ) -> list[Path]:
-    proto_msg = _build_release_assets_proto(model_id, aihm_version, internal)
-    if not proto_msg:
+    proto_msg = published_release_assets(
+        get_model_release_assets(model_id),
+        model_id,
+        "private" if internal else Version(aihm_version),
+    )
+    if not proto_msg.assets:
         return []
+    proto_msg.aihm_version = aihm_version
     return _write_proto_multi(proto_msg, output_dir / "release-assets", fmts)
 
 
@@ -301,7 +273,7 @@ def _similar_chipsets() -> frozenset[str]:
 
 
 def _manifest_filter_fields(
-    release_assets: QAIHMModelReleaseAssets,
+    release_assets: ModelReleaseAssets,
     perf: QAIHMModelPerf,
     manifest: QAIHMModelManifest,
 ) -> dict[str, Any]:
@@ -327,12 +299,11 @@ def _manifest_filter_fields(
         Keyword arguments for ``ReleaseManifestModelEntry``.
     """
     assert manifest.use_case is not None
-    precisions: set[Precision] = set(release_assets.precisions)
+    precisions: set[Precision] = set()
     runtimes: set[TargetRuntime] = set()
-    for prec_details in release_assets.precisions.values():
-        runtimes.update(path.runtime for path in prec_details.universal_assets)
-        for path_dict in prec_details.chipset_assets.values():
-            runtimes.update(path.runtime for path in path_dict)
+    for (precision, _, path), _asset in iter_assets(release_assets):
+        precisions.add(precision)
+        runtimes.add(path.runtime)
 
     for params in perf.entries:
         assert params.precision is not None
@@ -374,9 +345,7 @@ def _build_manifest(
     ] = []
     for model_id, written in model_written_paths.items():
         manifest_obj = QAIHMModelManifest.from_model(model_id)
-        release_assets = QAIHMModelReleaseAssets.from_model(
-            model_id, not_exists_ok=True
-        )
+        release_assets = get_model_release_assets(model_id)
         perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
         written_stems = {p.stem for p in written}
         s3_folder = ASSET_CONFIG.get_release_s3_folder(model_id, version)

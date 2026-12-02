@@ -22,6 +22,7 @@ from filelock import FileLock
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.tool_versions import ToolVersions
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.models.templates.llm.perf_collection import update_perf_yaml
 from qai_hub_models.scorecard.device import DEFAULT_QDC_DEVICE, ScorecardDevice
 from qai_hub_models.scorecard.internal_config_yaml import model_perf_component_key
@@ -29,11 +30,14 @@ from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.perf_yaml import (
     QAIHMModelPerf,
 )
-from qai_hub_models.scorecard.release_assets_yaml import (
-    NEVER_DROPPED,
-    QAIHMModelReleaseAssets,
-)
 from qai_hub_models.utils._platform_helpers import load_similar_devices
+from qai_hub_models.utils._release_asset_helpers import (
+    NEVER_DROPPED,
+    AssetKey,
+    drop_entries_in_scope,
+    iter_assets,
+    write_model_release_assets,
+)
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
 # Genie runs on DEFAULT_QDC_DEVICE and nowhere else, so that one job decides
@@ -68,20 +72,15 @@ def collect_updates(paths: list[Path]) -> list[dict]:
 
 def _drop_release_assets(model_id: str, precision: Precision) -> set[str]:
     """Remove every droppable asset for one precision. Returns runtimes removed."""
-    assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-    prec_details = assets.precisions.get(precision)
-    if prec_details is None:
-        return set()
-    scope: set[tuple[Precision, str | None, ScorecardInferencePath]] = {
-        (precision, None, path) for path in prec_details.universal_assets
+    assets = get_model_release_assets(model_id)
+    scope: set[AssetKey] = {
+        key for key, _ in iter_assets(assets) if key[0] == precision
     }
-    for chipset, paths in prec_details.chipset_assets.items():
-        scope.update((precision, chipset, path) for path in paths)
     removed = {path.name for (_, _, path) in scope if path not in NEVER_DROPPED}
     if not removed:
         return set()
-    assets.drop_entries_in_scope(scope)
-    assets.to_model_yaml(model_id)
+    drop_entries_in_scope(assets, scope)
+    write_model_release_assets(assets, model_id)
     return removed
 
 

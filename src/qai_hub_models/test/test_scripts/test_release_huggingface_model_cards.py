@@ -11,14 +11,17 @@ from unittest import mock
 
 from qai_hub_models._version import __version__ as qaihm_version
 from qai_hub_models.configs.manifest_yaml import MODEL_STATUS, QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scripts.release_huggingface_model_cards import (
     HF_REPO_NAMES_TO_NEVER_DEPRECATE,
     release_hf_model_cards,
 )
 from qai_hub_models.scripts.utils.huggingface_model_card_helpers import (
     generate_hf_manifest,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    iter_assets,
 )
 from qai_hub_models.utils.asset_loaders import load_json
 from qai_hub_models.utils.path_helpers import MODEL_IDS, QAIHM_MODELS_ROOT
@@ -122,15 +125,13 @@ def test_generate_and_dry_run_release_hf_model_cards() -> None:
             if sc.status != MODEL_STATUS.PUBLISHED:
                 continue
             manifest = sc.manifest
-            release_assets = QAIHMModelReleaseAssets.from_model(
-                model_id, not_exists_ok=True
-            )
+            release_assets = get_model_release_assets(model_id)
 
             model_output_dir = output_dir / model_id
             release_manifest_path = model_output_dir / "release_assets.json"
 
             # Models with release assets and no sharing restriction should have manifest
-            if not release_assets.empty and not manifest.restrict_model_sharing:
+            if release_assets.assets and not manifest.restrict_model_sharing:
                 assert release_manifest_path.is_file(), (
                     f"Expected {release_manifest_path} to exist for model {model_id}"
                 )
@@ -138,24 +139,19 @@ def test_generate_and_dry_run_release_hf_model_cards() -> None:
 
                 # Verify manifest structure
                 release_manifest = load_json(release_manifest_path)
-                assert "version" in release_manifest, (
-                    "release_assets.json should have 'version' key"
+                assert "aihm_version" in release_manifest, (
+                    "release_assets.json should have 'aihm_version' key"
                 )
-                assert "precisions" in release_manifest, (
-                    "release_assets.json should have 'precisions' key"
+                assert release_manifest["assets"], (
+                    "release_assets.json should list assets"
                 )
-
-                # Verify at least one precision has download_url
-                for precision_data in release_manifest["precisions"].values():
-                    if "universal_assets" in precision_data:
-                        for runtime, asset_data in precision_data[
-                            "universal_assets"
-                        ].items():
-                            assert "download_url" in asset_data, (
-                                f"Asset {runtime} should have 'download_url'"
-                            )
+                for asset_data in release_manifest["assets"]:
+                    assert "download_url" in asset_data, (
+                        f"Asset {asset_data['runtime']} should have 'download_url'"
+                    )
+                    assert "s3_key" not in asset_data
             # Models without release assets should not have manifest
-            elif release_assets.empty:
+            elif not release_assets.assets:
                 assert not release_manifest_path.exists(), (
                     f"Model {model_id} has no release assets, should not have release_assets.json"
                 )
@@ -175,39 +171,15 @@ def test_generate_hf_manifest() -> None:
 
     # Should return a valid manifest
     assert manifest is not None, f"Expected manifest for {model_id}"
-    assert not manifest.empty, "Manifest should not be empty"
+    assert manifest.assets, "Manifest should not be empty"
+    assert manifest.aihm_version == qaihm_version
 
-    # Verify structure
-    assert len(manifest.precisions) > 0, "Manifest should have at least one precision"
-
-    # Verify download URLs are populated (not s3_keys)
-    for precision_details in manifest.precisions.values():
-        # Check universal assets
-        for path, asset_details in precision_details.universal_assets.items():
-            assert asset_details.download_url is not None, (
-                f"Universal asset {path} should have download_url"
-            )
-            assert asset_details.s3_key is None, (
-                "Manifest should not include s3_key (only download_url)"
-            )
-
-        # Check chipset assets
-        for chipset, chipset_paths in precision_details.chipset_assets.items():
-            for path, asset_details in chipset_paths.items():
-                assert asset_details.download_url is not None, (
-                    f"Chipset asset {chipset}/{path} should have download_url"
-                )
-                assert asset_details.s3_key is None, (
-                    "Manifest should not include s3_key (only download_url)"
-                )
-
-    # Verify to_json / from_json round-trip
-    with TemporaryDirectory() as tmpdir:
-        json_path = Path(tmpdir) / "release_assets.json"
-        manifest.to_json(json_path)
-        assert json_path.exists()
-        loaded = QAIHMModelReleaseAssets.from_json(json_path)
-        assert loaded == manifest
+    # Download URLs only, never s3_keys
+    for (_, chipset, path), asset_details in iter_assets(manifest):
+        assert asset_details.download_url, (
+            f"Asset {chipset}/{path} should have download_url"
+        )
+        assert not asset_details.HasField("s3_key")
 
     # Test edge case: model with no release assets
     # Find a model without release-assets.yaml

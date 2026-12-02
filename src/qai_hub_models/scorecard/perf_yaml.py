@@ -37,9 +37,9 @@ from qai_hub_models.configs.proto_helpers import (
     runtime_from_proto,
     runtime_to_proto,
 )
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.device import ScorecardDevice, compute_peer_chipsets
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.chipset_helpers import (
     get_supported_devices,
     sorted_chipsets,
@@ -410,13 +410,12 @@ class QAIHMModelPerf:
         model_id
             Model whose ``release-assets.yaml`` lists the published assets.
         """
-        assets = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
+        assets = get_model_release_assets(model_id)
         asset_chipsets: set[str] = set()
-        for precision_details in assets.precisions.values():
-            if precision_details.universal_assets:
+        for asset in assets.assets:
+            if not asset.HasField("chipset"):
                 return
-            for chipset in precision_details.chipset_assets:
-                asset_chipsets |= compute_peer_chipsets(chipset)
+            asset_chipsets |= compute_peer_chipsets(asset.chipset)
         if not asset_chipsets:
             return
 

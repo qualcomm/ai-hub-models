@@ -20,7 +20,6 @@ from qai_hub_models_cli.proto import (
     model_manifest_pb2,
     model_metadata_pb2,
     model_numerics_pb2,
-    model_release_assets_pb2,
     platform_pb2,
 )
 from qai_hub_models_cli.proto.shared import tensor_spec_pb2, tool_versions_pb2
@@ -47,7 +46,6 @@ from qai_hub_models.configs.tensor_spec import (
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
 from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
 
 
@@ -230,18 +228,4 @@ class TestNumericsFieldCoverage:
             QAIHMModelNumerics.DeviceDetails,
             model_numerics_pb2.ModelNumerics.NumericsMetric.DeviceNumericsMetrics.DESCRIPTOR,
             proto_only={"device", "precision", "runtime", "tool_versions"},
-        )
-
-
-# ---------------------------------------------------------------------------
-# model_release_assets.proto
-# ---------------------------------------------------------------------------
-
-
-class TestReleaseAssetsFieldCoverage:
-    def test_asset_details(self) -> None:
-        _check_coverage(
-            QAIHMModelReleaseAssets.AssetDetails,
-            model_release_assets_pb2.ModelReleaseAssets.AssetDetails.DESCRIPTOR,
-            proto_only={"precision", "runtime", "chipset"},
         )

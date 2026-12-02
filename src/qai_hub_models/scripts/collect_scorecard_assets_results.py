@@ -9,6 +9,7 @@ from pathlib import Path
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
 from qai_hub_models.scorecard.device import compute_peer_chipsets
@@ -22,7 +23,6 @@ from qai_hub_models.scorecard.envvars import (
     SpecialModelSetting,
 )
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.release_assets_yaml import QAIHMModelReleaseAssets
 from qai_hub_models.scorecard.results.code_gen import (
     remove_asset_failures,
     update_model_publish_status,
@@ -36,6 +36,13 @@ from qai_hub_models.scorecard.results.yaml import (
 )
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    add_peer_chipset_assets,
+    drop_entries_in_scope,
+    has_ephemeral_s3_keys,
+    merge_assets,
+    write_model_release_assets,
 )
 from qai_hub_models.utils.hub_clients import get_default_hub_deployment
 
@@ -128,27 +135,27 @@ def main() -> None:
             scope = _release_assets_scope(
                 manifest, component_names_yaml, graph_names_yaml
             )
-            merged = QAIHMModelReleaseAssets.from_model(model_id, not_exists_ok=True)
-            merged.drop_entries_in_scope(scope)
+            merged = get_model_release_assets(model_id)
+            drop_entries_in_scope(merged, scope)
 
             scorecard_model_assets = scorecard_assets.models.get(model_id)
             if scorecard_model_assets is not None:
                 scorecard_model_assets = remove_asset_failures(
                     scorecard_model_assets, manifest.disabled_paths
                 )
-                if scorecard_model_assets.has_ephemeral_s3_keys:
+                if has_ephemeral_s3_keys(scorecard_model_assets):
                     print(
                         f"Skipping {model_id} release-assets.yaml: assets were "
                         "uploaded to ephemeral_test_assets/ (auto-purged)."
                     )
                     continue
-                merged.merge_from(scorecard_model_assets)
+                merge_assets(merged, scorecard_model_assets)
 
             # Committed entries outside this run's scope (e.g. Genie, which the default
             # sweep skips) can still be disabled, so strip failures from the merged result.
             merged = remove_asset_failures(merged, manifest.disabled_paths)
-            merged.add_peer_chipset_assets()
-            modified_files.append(str(merged.to_model_yaml(model_id)))
+            add_peer_chipset_assets(merged)
+            modified_files.append(str(write_model_release_assets(merged, model_id)))
 
             # Update model status & reason, if applicable
             if config_path := update_model_publish_status(manifest):
