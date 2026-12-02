@@ -24,6 +24,7 @@ from qai_hub_models_cli.errors import (
 )
 from qai_hub_models_cli.proto.shared.precision_pb2 import Precision
 from qai_hub_models_cli.proto.shared.runtime_pb2 import Runtime
+from qai_hub_models_cli.proto_helpers._common import use_aihm_source
 from qai_hub_models_cli.proto_helpers.model_release_assets import (
     filter_release_assets,
     format_fetch_commands,
@@ -199,6 +200,13 @@ def get_asset_url(
 
         # A download must resolve to exactly one asset.
         if len(matches.assets) == 1:
+            if use_aihm_source(version):
+                # Resolves private S3 paths to a fetchable bucket URL.
+                from qai_hub_models.utils._release_asset_helpers import (
+                    resolve_download_url,
+                )
+
+                return resolve_download_url(matches.assets[0], "", "private")
             return matches.assets[0].download_url
 
         # Nothing matched: the user's filters don't correspond to any asset.

@@ -2,6 +2,7 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
+import json
 from collections.abc import Generator
 from unittest.mock import patch
 
@@ -151,6 +152,20 @@ def test_models_quiet(manifest: None, capsys: pytest.CaptureFixture[str]) -> Non
     assert sorted(lines) == sorted(
         ["mobilenet_v2", "whisper_small", "qwen3_5_2b", "qwen3_vl_4b_instruct", "pi05"]
     )
+
+
+def test_models_json(manifest: None, capsys: pytest.CaptureFixture[str]) -> None:
+    # Scripts json.loads() stdout, so filters must apply, an empty result must
+    # still be JSON, and no footer/notice text may leak into the output.
+    main(["models", "-v", "0.57.0", "--domain", "audio", "--json"])
+    entries = json.loads(capsys.readouterr().out)
+    assert [e["id"] for e in entries] == ["whisper_small"]
+
+    main(["models", "-v", "0.57.0", "-r", "qnn_dlc", "-r", "onnx", "--json"])
+    assert json.loads(capsys.readouterr().out) == []
+
+    with pytest.raises(SystemExit):
+        main(["models", "-q", "--json"])
 
 
 def test_models_domain_filter(

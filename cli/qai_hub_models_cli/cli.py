@@ -4,6 +4,7 @@
 # ---------------------------------------------------------------------
 import argparse
 import functools
+import json
 import sys
 import traceback
 from collections.abc import Callable, Iterable
@@ -19,6 +20,7 @@ from qai_hub_models_cli.args import (
     RUNTIME_VALUES,
     add_asset_filter_args,
     add_chipset_attribute_filter_args,
+    add_json_arg,
     add_model_metric_filter_args,
     add_quiet_arg,
     add_version_arg,
@@ -54,6 +56,7 @@ from qai_hub_models_cli.proto.model_manifest_pb2 import (
 )
 from qai_hub_models_cli.proto.platform_pb2 import FormFactor, WebsiteWorld
 from qai_hub_models_cli.proto.release_manifest_pb2 import ReleaseManifestModelEntry
+from qai_hub_models_cli.proto_helpers._common import proto_to_dict
 from qai_hub_models_cli.proto_helpers.model_manifest import get_model_manifest
 from qai_hub_models_cli.proto_helpers.model_metadata import (
     LAST_VERSION_WITHOUT_METADATA,
@@ -469,6 +472,9 @@ def _run_perf(args: argparse.Namespace) -> None:
         sdk_versions=sdk_versions,
         components=flatten_multi_arg(args.component),
     )
+    if args.as_json:
+        print(json.dumps(proto_to_dict(perf), indent=2))
+        return
     print(format_perf_table(perf, platform=platform))
     if perf.performance_metrics:
         _print_model_metric_footer("perf", args)
@@ -495,6 +501,7 @@ def add_perf_parser(subparsers: argparse._SubParsersAction) -> argparse.Argument
         "May be repeated or given multiple values.",
     )
     add_version_arg(parser)
+    add_json_arg(parser)
     parser.set_defaults(func=_run_perf)
     return parser
 
@@ -511,6 +518,9 @@ def _run_numerics(args: argparse.Namespace) -> None:
         device=flatten_multi_arg(args.device),
         sdk_versions=parse_sdk_version_filters(args.sdk_version or []),
     )
+    if args.as_json:
+        print(json.dumps(proto_to_dict(numerics), indent=2))
+        return
     print(format_numerics_table(numerics, runtimes=platform.runtimes))
     if numerics.metrics:
         _print_model_metric_footer("numerics", args)
@@ -531,6 +541,7 @@ def add_numerics_parser(
     )
     add_model_metric_filter_args(parser)
     add_version_arg(parser)
+    add_json_arg(parser)
     parser.set_defaults(func=_run_numerics)
     return parser
 
@@ -1035,6 +1046,10 @@ def _run_list_models(args: argparse.Namespace) -> None:
         key=lambda e: e.id,
     )
 
+    if args.as_json:
+        print(json.dumps([proto_to_dict(e) for e in entries], indent=2))
+        return
+
     if not entries:
         print("No models found.")
         return
@@ -1211,7 +1226,9 @@ def add_list_models_parser(
         "May be repeated or given multiple values. "
         f"Known values: {tag_values}.",
     )
-    add_quiet_arg(parser, "Print model IDs only, one per line.")
+    output_group = parser.add_mutually_exclusive_group()
+    add_quiet_arg(output_group, "Print model IDs only, one per line.")
+    add_json_arg(output_group)
     parser.set_defaults(func=_run_list_models)
     return parser
 
@@ -1233,6 +1250,10 @@ def _run_list_devices(args: argparse.Namespace) -> None:
         htp_version=flatten_multi_arg(args.htp_version),
         soc_model=flatten_multi_arg(args.soc_model),
     )
+
+    if args.as_json:
+        print(json.dumps([proto_to_dict(d) for d in devices], indent=2))
+        return
 
     if not devices:
         print("No devices found.")
@@ -1288,7 +1309,9 @@ def add_list_devices_parser(
         help="Filter by operating system(s) (e.g. Android, Windows).",
     )
     add_chipset_attribute_filter_args(parser)
-    add_quiet_arg(parser, "Print device names only, one per line.")
+    output_group = parser.add_mutually_exclusive_group()
+    add_quiet_arg(output_group, "Print device names only, one per line.")
+    add_json_arg(output_group)
     parser.set_defaults(func=_run_list_devices)
     return parser
 
@@ -1307,6 +1330,10 @@ def _run_list_chipsets(args: argparse.Namespace) -> None:
         htp_version=flatten_multi_arg(args.htp_version),
         soc_model=flatten_multi_arg(args.soc_model),
     )
+
+    if args.as_json:
+        print(json.dumps([proto_to_dict(c) for c in chipsets], indent=2))
+        return
 
     if not chipsets:
         print("No chipsets found.")
@@ -1354,7 +1381,9 @@ def add_list_chipsets_parser(
         help=f"Filter by chipset type(s). Known values: {type_values}.",
     )
     add_chipset_attribute_filter_args(parser)
-    add_quiet_arg(parser, "Print chipset names only, one per line.")
+    output_group = parser.add_mutually_exclusive_group()
+    add_quiet_arg(output_group, "Print chipset names only, one per line.")
+    add_json_arg(output_group)
     parser.set_defaults(func=_run_list_chipsets)
     return parser
 
@@ -1393,10 +1422,13 @@ def add_list_runtimes_parser(
 
 def _run_info_io(args: argparse.Namespace, manifest: ModelManifest) -> None:
     if manifest.model_type_llm:
-        print(
+        message = (
             f"I/O tables are not available for LLMs. See the model README for "
             f"Genie setup instructions: {model_repo_url(manifest.id, args.qaihm_version)}"
         )
+        if args.as_json:
+            raise CLIUserError(message)
+        print(message)
         return
     try:
         metadata = get_model_metadata(
@@ -1412,6 +1444,9 @@ def _run_info_io(args: argparse.Namespace, manifest: ModelManifest) -> None:
         raise AssetNotFoundError(
             f"Couldn't pick a single {manifest.name} asset to show I/O for.\n{e}"
         ) from e
+    if args.as_json:
+        print(json.dumps(proto_to_dict(metadata), indent=2))
+        return
     print(format_model_io(metadata))
 
 
@@ -1419,6 +1454,10 @@ def _run_info(args: argparse.Namespace) -> None:
     info = get_model_manifest(args.model, args.qaihm_version)
     if any((args.runtime, args.precision, args.chipset, args.device, args.sdk_version)):
         _run_info_io(args, info)
+        return
+
+    if args.as_json:
+        print(json.dumps(proto_to_dict(info), indent=2))
         return
 
     url = f"{AIHUB_MODELS_URL}/{info.id}"
@@ -1593,6 +1632,7 @@ def add_info_parser(
     )
     add_version_arg(parser)
     add_asset_filter_args(parser)
+    add_json_arg(parser)
     parser.set_defaults(func=_run_info)
     return parser
 

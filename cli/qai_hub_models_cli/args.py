@@ -63,7 +63,7 @@ def add_version_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_quiet_arg(parser: argparse.ArgumentParser, help_text: str) -> None:
+def add_quiet_arg(parser: argparse._ActionsContainer, help_text: str) -> None:
     """Add the shared ``-q/--quiet`` flag with a command-specific help string."""
     parser.add_argument("-q", "--quiet", action="store_true", help=help_text)
 
@@ -169,6 +169,16 @@ def add_model_metric_filter_args(parser: argparse.ArgumentParser) -> None:
         "Cannot be combined with --chipset.",
     )
     add_sdk_version_arg(parser, "a record")
+
+
+def add_json_arg(parser: argparse._ActionsContainer) -> None:
+    """Add the shared ``--json`` flag for machine-readable output."""
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Output results as JSON for programmatic consumption.",
+    )
 
 
 def add_chipset_attribute_filter_args(parser: argparse.ArgumentParser) -> None:

@@ -2,6 +2,7 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
+import json
 import os
 from collections.abc import Generator
 from unittest.mock import patch
@@ -161,6 +162,12 @@ def test_info_full_output(info_mocks: None, capsys: pytest.CaptureFixture[str]) 
     # Runtime-specific technical details get their own titled section.
     assert "Technical Details (tflite)" in output
     assert "5.1" in output
+
+
+def test_info_json(info_mocks: None, capsys: pytest.CaptureFixture[str]) -> None:
+    main(["info", "mobilenet_v2", "-v", str(MIN_MODEL_FILTER_VERSION), "--json"])
+    output = json.loads(capsys.readouterr().out)
+    assert output["id"] == "mobilenet_v2"
 
 
 def test_info_download_options(
