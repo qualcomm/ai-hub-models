@@ -79,6 +79,11 @@ class PrecompiledQnnOnnxModel:
         if missing:
             raise ValueError(f"{onnx_path} has inputs not in input_names: {missing}")
 
+    @property
+    def graph_input_names(self) -> list[str]:
+        """Inputs the compiled graph actually has (``input_names`` may list more)."""
+        return list(self._input_types)
+
     def __call__(
         self, *args: torch.Tensor, **kwargs: torch.Tensor
     ) -> torch.Tensor | tuple[torch.Tensor, ...]:

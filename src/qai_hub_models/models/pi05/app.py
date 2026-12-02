@@ -4,33 +4,43 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
 import torch
 from lerobot.configs.types import FeatureType
-from lerobot.policies.pi05 import PI05Policy
+from lerobot.policies.pi05 import PI05Config, PI05Policy
 from qai_hub.public_rest_api import DatasetEntries
 from torch.utils.data import DataLoader
 
 from qai_hub_models.datasets import DatasetSplit, instantiate_dataset
 from qai_hub_models.models.pi05.dataset import LiberoDataset
 from qai_hub_models.models.pi05.model import (
+    DEFAULT_CHECKPOINT,
     NUM_ACTION_STEPS,
     NUM_CAMERAS,
     Pi05ActionExpert,
     Pi05PaliGemmaBackbone,
     Pi05PaliGemmaTokenEmbed,
     Pi05PaliGemmaVision,
+    load_policy_config,
 )
 from qai_hub_models.models.templates.corevision.image_processing import (
     resize_and_normalize,
 )
 from qai_hub_models.protocols import ExecutableModelProtocol
+from qai_hub_models.utils.base_app import CollectionModelEvalGenerator
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
-from qai_hub_models.utils.inference import InferenceJobModel
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    BatchedInferenceJobModel,
+    InferenceJobModel,
+    compiled_graph_input_names,
+    unbatch,
+)
 from qai_hub_models.utils.input_spec import InputSpec
 from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
 
@@ -66,13 +76,17 @@ class Pi05AppConfig:
         Build Pi05AppConfig from an existing policy. This inspects the
         policy to extract only the fields required by Pi05App.
         """
-        cfg_model = policy.model.config
+        return Pi05AppConfig.from_config(policy.config, use_rtc=use_rtc)
+
+    @staticmethod
+    def from_config(cfg_model: PI05Config, use_rtc: bool = False) -> Pi05AppConfig:
+        """Build Pi05AppConfig from a policy config alone (no weights)."""
         image_keys = [
             k
             for k, v in cfg_model.input_features.items()
             if v.type == FeatureType.VISUAL and "empty" not in k
         ]
-        action_dof = policy.config.output_features["action"].shape[0]
+        action_dof = cfg_model.output_features["action"].shape[0]
         return Pi05AppConfig(
             n_action_steps=cfg_model.n_action_steps,
             max_action_dim=cfg_model.max_action_dim,
@@ -82,28 +96,18 @@ class Pi05AppConfig:
         )
 
 
-def _unbatch(tensor: torch.Tensor) -> list[torch.Tensor | np.ndarray]:
-    """Split [B, ...] into list of B tensors each [1, ...]."""
-    return list(torch.unbind(tensor.unsqueeze(1)))
+def _camera_mask(img_embeds: list[torch.Tensor]) -> torch.Tensor:
+    """Return [B, NUM_CAMERAS] float32 mask with 1.0 for each provided camera."""
+    base = img_embeds[0]
+    return (
+        (torch.arange(NUM_CAMERAS, device=base.device) < len(img_embeds))
+        .to(torch.float32)
+        .unsqueeze(0)
+        .expand(base.shape[0], -1)
+    )
 
 
-class BatchedInferenceJobModel:
-    """
-    Wraps InferenceJobModel to present a torch-module-like interface.
-
-    Accepts batched tensors as positional args (like a torch module),
-    internally unbatches them into per-sample lists for InferenceJobModel,
-    and returns the result as a tensor or tuple of tensors.
-    """
-
-    def __init__(self, model: InferenceJobModel) -> None:
-        self.model = model
-
-    def __call__(self, *args: torch.Tensor) -> torch.Tensor | tuple[torch.Tensor, ...]:
-        return self.model(*[_unbatch(t) for t in args])
-
-
-class Pi05App(torch.nn.Module):
+class Pi05App:
     """
     Assemble Pi05Collection parts to reproduce the core computation of
     PI05Policy.forward (i.e., FlowMatching forward). This class expects a
@@ -150,13 +154,20 @@ class Pi05App(torch.nn.Module):
         backbone
             Full backbone (layers 0-18).
         """
-        super().__init__()
-
         # When components are InferenceJobModel instances, wrap them so that
         # call sites can pass batched tensors directly (like a torch module).
         self._on_device = isinstance(vision_encoder, InferenceJobModel)
+        # A compiled token_emb has a fixed NUM_CAMERAS-wide input.
+        self._fixed_cameras = not isinstance(token_emb, torch.nn.Module)
+        # A compiled model exported before camera_mask existed has no such graph input, and the
+        # executor feeds only the inputs the graph has: a camera_mask passed to it
+        # would be dropped without an error. Check the graph, not the requested names.
+        token_emb_inputs = compiled_graph_input_names(token_emb)
+        self._token_emb_has_camera_mask = (
+            token_emb_inputs is None or "camera_mask" in token_emb_inputs
+        )
         self.vision_encoder = vision_encoder
-        self.token_emb = (
+        self.token_emb: ExecutableModelProtocol = (
             BatchedInferenceJobModel(token_emb)
             if isinstance(token_emb, InferenceJobModel)
             else token_emb
@@ -247,7 +258,7 @@ class Pi05App(torch.nn.Module):
             num_cams = len(proc_imgs)
             all_imgs: list[torch.Tensor | np.ndarray] = []
             for x in proc_imgs:
-                all_imgs.extend(_unbatch(x))
+                all_imgs.extend(unbatch(x))
             combined = self.vision_encoder(all_imgs)
             assert isinstance(combined, torch.Tensor)
             img_embeds = [
@@ -258,8 +269,9 @@ class Pi05App(torch.nn.Module):
 
         # Token embedding packs images + language and produces prefix
         # embeddings/masks and RoPE tensors.
-        # On-device path needs padding to NUM_CAMERAS (fixed input spec).
-        if self._on_device:
+        # Compiled path needs padding to NUM_CAMERAS (fixed input spec).
+        camera_mask = _camera_mask(img_embeds)
+        if self._fixed_cameras:
             padded_embeds: list[torch.Tensor] = list(img_embeds)
             if len(padded_embeds) < NUM_CAMERAS:
                 base = img_embeds[0]
@@ -267,16 +279,26 @@ class Pi05App(torch.nn.Module):
                     torch.zeros_like(base)
                     for _ in range(NUM_CAMERAS - len(padded_embeds))
                 )
-            te_out = self.token_emb(
+            token_inputs = [
                 lang_tokens,
                 lang_mask.to(dtype=torch.float32),
                 *padded_embeds,
-            )
+            ]
+            if self._token_emb_has_camera_mask:
+                token_inputs.append(camera_mask)
+            elif len(img_embeds) < NUM_CAMERAS:
+                warnings.warn(
+                    "token_emb has no camera_mask input, so padded cameras won't be "
+                    "masked. Re-export token_emb to fix this.",
+                    stacklevel=2,
+                )
+            te_out = self.token_emb(*token_inputs)
         else:
             te_out = self.token_emb(
                 lang_tokens,
                 lang_mask.to(dtype=torch.float32),
                 *img_embeds,
+                camera_mask=camera_mask,
             )
         assert isinstance(te_out, tuple)
         (
@@ -513,6 +535,79 @@ class Pi05App(torch.nn.Module):
 
         return x_t
 
+    @property
+    def uses_inference_job_model(self) -> bool:
+        """
+        True if any component runs as an AI Hub Workbench inference job.
+
+        False for local executors (torch, a local compiled model, a phone over adb),
+        which run synchronously and need no job to wait on.
+
+        Overrides the base default, which only looks for ``AsyncInferenceJobModel``
+        attributes: this app wraps an ``InferenceJobModel`` in ``BatchedInferenceJobModel``
+        (not an ``AsyncInferenceJobModel``), so the default would report False for an app
+        whose components are all inference jobs.
+        """
+        return any(
+            isinstance(m, (AsyncInferenceJobModel, BatchedInferenceJobModel))
+            for m in (
+                self.vision_encoder,
+                self.token_emb,
+                self.action_expert,
+                self.backbone,
+            )
+        )
+
+    @classmethod
+    def from_components(
+        cls, models: list[ExecutableModelProtocol] | list[AsyncInferenceJobModel]
+    ) -> Pi05App:
+        """Build from [vision_encoder, token_emb, action_expert, backbone]."""
+        vision_encoder, token_emb, action_expert, backbone = models
+        return cls(
+            config=Pi05AppConfig.from_config(load_policy_config(DEFAULT_CHECKPOINT)),
+            vision_encoder=vision_encoder,
+            token_emb=token_emb,
+            action_expert=action_expert,
+            backbone=backbone,
+        )
+
+    def run_model_for_eval(
+        self,
+        model_input: tuple[torch.Tensor, ...],
+        model_batch_size: int,
+    ) -> CollectionModelEvalGenerator:
+        """
+        Predict the action chunk for one eval batch.
+
+        ``model_input`` is ``(*camera_images, lang_tokens, lang_mask, noise)`` as
+        yielded by ``LiberoEvalDataset``. Yields the chunk, truncated to the
+        action dof, then returns it.
+
+        This is a synchronous wrapper, not a lazy pipeline: the denoising loop feeds
+        each step's output into the next, so there is no point to yield early, and
+        the whole prediction runs before the single yield. It exists so the
+        evaluator can drive the app through the collection protocol. On-device
+        components are also run synchronously here. ``model_batch_size`` is part of
+        the protocol but unused here; the evaluator passes it by keyword, so it keeps
+        its name.
+        """
+        token_emb = self.token_emb
+        device = (
+            next(token_emb.parameters()).device
+            if isinstance(token_emb, torch.nn.Module)
+            else torch.device("cpu")
+        )
+        *images, lang_tokens, lang_mask, noise = (t.to(device) for t in model_input)
+        actions = self.sample_action(
+            img_ls=list(images),
+            lang_tokens=lang_tokens,
+            lang_mask=lang_mask,
+            noise=noise,
+        )[:, :, : self.action_dof].cpu()
+        yield actions  # type: ignore[misc]
+        return actions  # type: ignore[return-value]
+
     @classmethod
     def get_calibration_data(
         cls,
@@ -602,7 +697,12 @@ class Pi05App(torch.nn.Module):
                         _suffix_sin,
                         _suffix_cos,
                         _full_att_4d,
-                    ) = token_emb(lang_tokens, lang_mask, *img_embeds)
+                    ) = token_emb(
+                        lang_tokens,
+                        lang_mask,
+                        *img_embeds,
+                        camera_mask=_camera_mask(img_embeds),
+                    )
                 tensors_per_input[0].append(prefix_emb)
                 tensors_per_input[1].append(prefix_att_2d)
                 tensors_per_input[2].append(prefix_sin)
@@ -650,7 +750,12 @@ class Pi05App(torch.nn.Module):
                     suffix_sin,
                     suffix_cos,
                     full_att_4d,
-                ) = token_emb(lang_tokens, lang_mask, *img_embeds)
+                ) = token_emb(
+                    lang_tokens,
+                    lang_mask,
+                    *img_embeds,
+                    camera_mask=_camera_mask(img_embeds),
+                )
 
                 rest_full = backbone_full(
                     prefix_emb, prefix_att_2d, prefix_sin, prefix_cos

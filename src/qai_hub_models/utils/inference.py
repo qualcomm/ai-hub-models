@@ -511,6 +511,54 @@ class InferenceJobModel(ExecutableModelProtocol):
         return self.async_model.get_input_spec()
 
 
+def unbatch(tensor: torch.Tensor) -> list[torch.Tensor | np.ndarray]:
+    """Split [B, ...] into a list of B tensors, each [1, ...]."""
+    return list(torch.unbind(tensor.unsqueeze(1)))
+
+
+class BatchedInferenceJobModel:
+    """
+    Wraps InferenceJobModel to present a torch-module-like interface.
+
+    Accepts batched tensors as positional args (like a torch module),
+    internally unbatches them into per-sample lists for InferenceJobModel,
+    and returns the result as a tensor or tuple of tensors.
+    """
+
+    def __init__(self, model: InferenceJobModel) -> None:
+        self.model = model
+
+    def __call__(self, *args: torch.Tensor) -> torch.Tensor | tuple[torch.Tensor, ...]:
+        return self.model(*[unbatch(t) for t in args])
+
+
+def compiled_graph_input_names(model: ExecutableModelProtocol) -> list[str] | None:
+    """
+    Names of the inputs a compiled model's graph really has.
+
+    A local compiled model's ``input_names`` come from the current model spec, so they can list
+    inputs an older export lacks; executors that know the graph's own inputs expose
+    them as ``graph_input_names``, which is preferred.
+
+    Parameters
+    ----------
+    model
+        An executor passed to an app in place of an eager model.
+
+    Returns
+    -------
+    names : list[str] | None
+        The graph's input names, or None for an eager model or one that does not
+        report them.
+    """
+    if isinstance(model, torch.nn.Module):
+        return None
+    names = getattr(model, "graph_input_names", None)
+    if names is None:
+        names = getattr(model, "input_names", None)
+    return None if names is None else list(names)
+
+
 def get_uploaded_precompiled_model(
     model_path: str,
     model_name: str,

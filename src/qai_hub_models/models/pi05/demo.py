@@ -199,7 +199,9 @@ def run_pi05_on_sample(
         [B, Tcfg, Dcfg] denormalized predicted actions.
     """
     app_cfg = Pi05AppConfig.from_policy(policy)
-    app = Pi05App(config=app_cfg, **model.components).eval()
+    for component in model.components.values():
+        component.eval()
+    app = Pi05App(config=app_cfg, **model.components)
 
     pred_actions = app.predict_action_chunk(batch=batch, noise=noise)
     return post_processor(pred_actions)

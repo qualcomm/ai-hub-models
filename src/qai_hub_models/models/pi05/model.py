@@ -5,34 +5,46 @@
 
 from __future__ import annotations
 
+import json
 import math
 import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
+import draccus
 import numpy as np
+import onnx
 import onnxruntime
 import torch
-from aimet_onnx.common.defs import QuantScheme
-from aimet_onnx.quantsim import QuantizationSimModel as QuantSimOnnx
+from huggingface_hub import hf_hub_download
 from lerobot.policies.pi05.configuration_pi05 import PI05Config
 from lerobot.policies.pi05.modeling_pi05 import (
     PaliGemmaWithExpertModel,
     PI05Policy,
     PI05Pytorch,
 )
-from onnxsim import simplify
 from qai_hub.client import Device
 from transformers.models.gemma.modeling_gemma import GemmaDecoderLayer, GemmaMLP
 from typing_extensions import Self
+
+# Quantization-only deps; absent on platforms without wheels (e.g. Windows ARM64).
+try:
+    from aimet_onnx.common.defs import QuantScheme
+    from aimet_onnx.quantsim import QuantizationSimModel as QuantSimOnnx
+    from onnxsim import simplify
+except ImportError:
+    QuantScheme = None
+    QuantSimOnnx = None
+    simplify = None
 
 from qai_hub_models import (
     Precision,
     SampleInputsType,
     TargetRuntime,
 )
-from qai_hub_models.models.pi05.dataset import LiberoDataset
+from qai_hub_models.models.pi05.dataset import LiberoDataset, LiberoEvalDataset
+from qai_hub_models.models.pi05.evaluator import Pi05ActionChunkEvaluator
 from qai_hub_models.models.pi05.model_adaptation import (
     GemmaMLPSplitLinear,
     SHAGemmaExpertAttention,
@@ -47,6 +59,7 @@ from qai_hub_models.utils.aimet.config_loader import get_aimet_config_path
 from qai_hub_models.utils.aimet.encodings import apply_propagate_memory_encodings
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_dataset import BaseDataset
+from qai_hub_models.utils.base_evaluator import BaseEvaluator
 from qai_hub_models.utils.base_model import BaseModel
 from qai_hub_models.utils.checkpoint import (
     CheckpointSpec,
@@ -105,6 +118,19 @@ def load_checkpoint(checkpoint: CheckpointSpec) -> PI05Policy:
     return policy
 
 
+@lru_cache(maxsize=1)
+def load_policy_config(checkpoint: str = DEFAULT_CHECKPOINT) -> PI05Config:
+    """Load only the policy config (no weights) from a HF repo id or a local directory."""
+    if Path(checkpoint).is_dir():
+        config_path = Path(checkpoint) / "config.json"
+    else:
+        config_path = Path(hf_hub_download(checkpoint, "config.json"))
+    raw = json.loads(config_path.read_text())
+    # draccus rejects the "type" discriminator when decoding PI05Config directly.
+    raw.pop("type", None)
+    return draccus.decode(PI05Config, raw)
+
+
 def count_num_cameras(cfg: PI05Config) -> int:
     input_features = cfg.input_features
     return sum(
@@ -151,6 +177,15 @@ def kv_args_to_lists(
     k_list = _sorted_by_idx("key_cache_l")
     v_list = _sorted_by_idx("value_cache_l")
     return k_list, v_list
+
+
+def _require_quantization_deps() -> None:
+    """Raise a clear ImportError when the quantization-only dependencies are missing."""
+    if QuantSimOnnx is None or simplify is None:
+        raise ImportError(
+            "Quantizing pi05 needs aimet_onnx and onnxsim, which are not installed "
+            "(they have no wheels on Windows ARM64)."
+        )
 
 
 class LoadPolicyMixin(FromPretrainedMixin):
@@ -341,6 +376,7 @@ class Pi05PaliGemmaVisionQuantizable(
     def make_quant_sim(self) -> QuantSimOnnx | None:
         if self._onnx_bundle is None:
             return None
+        _require_quantization_deps()
         param_type, act_type = aimet_quant_types(self._precision)
 
         onnx_model = self._onnx_bundle.load_onnx_model()
@@ -396,6 +432,10 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
     """
     Token embeding step. Separate it out because it has large embedding /
     model size.
+
+    camera_mask ([B, NUM_CAMERAS] float in {0, 1}) marks active camera slots
+    so zero-padded streams stay masked in exported graphs. Optional in eager
+    mode when only real cameras are passed.
 
     Float mask convention used here and throughout:
       - Additive masks use 0.0 for allowed and -1e4 for blocked entries.
@@ -477,6 +517,7 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         # 1.0 means active/visible; 0.0 means masked out.
         lang_mask: torch.Tensor,  # [B, T] float in {0,1}
         *img_embeds: torch.Tensor,  # each [B, Si, D], up to 3 streams
+        camera_mask: torch.Tensor | None = None,  # [B, NUM_CAMERAS] float in {0,1}
     ) -> tuple[
         torch.Tensor,  # prefix_embs
         torch.Tensor,  # prefix_att_2d (additive: 0 allowed, -1e4 blocked)
@@ -486,6 +527,14 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         torch.Tensor,  # suffix_cos
         torch.Tensor,  # full_att_4d (additive: 0 allowed, -1e4 blocked)
     ]:
+        # ONNX export passes (img_embed1..N, camera_mask) positionally via *img_embeds.
+        # camera_mask is 2-D and image embeddings are 3-D, so an extra embedding
+        # still reaches the "at most NUM_CAMERAS" error below.
+        if len(img_embeds) == NUM_CAMERAS + 1 and img_embeds[-1].ndim == 2:
+            if camera_mask is not None:
+                raise ValueError("camera_mask was provided twice.")
+            img_embeds, camera_mask = img_embeds[:-1], img_embeds[-1]
+
         # Language embedding + normalization.
         paligemma = self.model.paligemma_with_expert
         assert isinstance(paligemma, PaliGemmaWithExpertModel)
@@ -521,6 +570,17 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         base_device = img_embeds[0].device
         base_dtype = img_embeds[0].dtype
 
+        if camera_mask is None:
+            camera_mask = torch.ones(bsize, NUM_CAMERAS, device=base_device)
+        if not torch.is_floating_point(camera_mask):
+            raise TypeError("camera_mask must be a float tensor in {0,1}.")
+        if not torch.jit.is_tracing():
+            if camera_mask.shape != (bsize, NUM_CAMERAS):
+                raise ValueError("camera_mask must be shaped [B, NUM_CAMERAS].")
+            if not torch.all((camera_mask == 0) | (camera_mask == 1)).item():
+                raise ValueError("camera_mask values must be 0 or 1.")
+        camera_mask = camera_mask.to(device=base_device, dtype=torch.float32)
+
         img_list: list[torch.Tensor] = list(img_embeds)
         pad_list_f: list[torch.Tensor] = []
 
@@ -533,13 +593,11 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
             )
             img_list.append(zero_img)
 
-        # Build per-stream float masks: 1.0 for provided, 0.0 for padded.
+        # Per-stream token masks from camera_mask (0.0 for streams padded above).
         for i, emb in enumerate(img_list):
             n_i = emb.shape[1]
             if i < len(img_embeds):
-                pad_mask_i = torch.ones(
-                    bsize, n_i, dtype=torch.float32, device=emb.device
-                )
+                pad_mask_i = camera_mask[:, i : i + 1].expand(bsize, n_i)
             else:
                 pad_mask_i = torch.zeros(
                     bsize, n_i, dtype=torch.float32, device=emb.device
@@ -628,6 +686,12 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
                 io_type=IoType.TENSOR,
             )
 
+        spec["camera_mask"] = TensorSpec(
+            shape=(batch_size, NUM_CAMERAS),
+            dtype="float32",
+            io_type=IoType.TENSOR,
+        )
+
         return spec
 
     def get_input_spec(
@@ -645,7 +709,7 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         result: dict[str, list[Any]] = {}
         for i, name in enumerate(input_spec.keys()):
             arr = inputs[i].numpy()
-            if name == "lang_mask":
+            if name in ("lang_mask", "camera_mask"):
                 arr = np.ones_like(arr)
             result[name] = [arr]
         return result
@@ -674,9 +738,17 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
         path = Path(output_dir) / f"{class_name}.onnx"
         assert input_spec is not None
         sample_inputs = make_torch_inputs(input_spec)
-        # Override lang_mask to 0/1 tensors
-        sample_inputs[1] = torch.ones(input_spec["lang_mask"][0])
+        # Override mask inputs to 0/1 tensors for tracing.
+        for i, name in enumerate(input_spec):
+            if name in ("lang_mask", "camera_mask"):
+                sample_inputs[i] = torch.ones(input_spec[name][0])
         if path.exists():
+            cached = onnx.load(path, load_external_data=False)
+            if [tensor.name for tensor in cached.graph.input] != list(input_spec):
+                raise ValueError(
+                    f"Existing {path.name} inputs do not match input_spec. "
+                    "Re-export into a fresh output directory."
+                )
             return path
         return Path(
             export_torch_to_onnx_zip(
@@ -1508,6 +1580,7 @@ class Pi05PaliGemmaBackboneQuantizable(
     def make_quant_sim(self) -> QuantSimOnnx | None:
         if self._onnx_bundle is None:
             return None
+        _require_quantization_deps()
         param_type, act_type = aimet_quant_types(self._precision)
 
         onnx_model = self._onnx_bundle.load_onnx_model()
@@ -1597,6 +1670,7 @@ class Pi05ActionExpertQuantizable(
     def make_quant_sim(self) -> QuantSimOnnx | None:
         if self._onnx_bundle is None:
             return None
+        _require_quantization_deps()
         param_type, act_type = aimet_quant_types(self._precision)
 
         onnx_model = self._onnx_bundle.load_onnx_model()
@@ -1824,10 +1898,17 @@ class Pi05ActionExpertQuantizable(
 
 
 class _Pi05LiberoCalibrationMixin:
-    """Shared calibration-dataset hook for the Pi05 collections."""
+    """Shared calibration and evaluation hooks for the Pi05 collections."""
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return LiberoDataset
+
+    def get_evaluator(self) -> BaseEvaluator:
+        return Pi05ActionChunkEvaluator()
+
+    @classmethod
+    def get_eval_dataset_classes(cls) -> list[type[BaseDataset]]:
+        return [LiberoEvalDataset]
 
 
 class Pi05Collection(_Pi05LiberoCalibrationMixin, WorkbenchModelCollection):

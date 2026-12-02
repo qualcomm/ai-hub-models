@@ -382,5 +382,20 @@ EPE = _register_metric(
     )
 )
 
+ACTION_CHUNK_RMSE = _register_metric(
+    MetricMetadata(
+        name="Action Chunk RMSE",
+        unit="RMSE",
+        description=(
+            "Root mean squared error between the predicted action chunk and the "
+            "ground-truth action chunk, both in the policy preprocessor's "
+            "normalized action space (not raw action units), pooled over every "
+            "element of the evaluated samples. Lower is better."
+        ),
+        range=(0.0, None),
+        higher_is_better=False,
+    )
+)
+
 # Freeze the valid pairs set now that all metrics are registered.
 VALID_METRIC_PAIRS: frozenset[tuple[str, str]] = frozenset(_VALID_METRIC_PAIRS)
