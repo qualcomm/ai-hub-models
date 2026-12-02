@@ -29,7 +29,8 @@ You are given the PR number, the workflow run id, and the result of the lens job
 4. Re-verify before keeping anything of `high` severity: read the cited lines on the PR head and confirm the claim, using Phase 3 of `SKILL.md`. Demote or drop what does not hold.
 5. Compare every finding with the comments already on the PR, one finding at a time. Read the inline comments (`gh api --paginate repos/<owner>/<repo>/pulls/<n>/comments`), the conversation comments, and `/tmp/pr-threads-state.json`. A finding is covered if an existing comment, from this pipeline or a person, already raises the same problem in the same place, whether the thread is open or resolved. Drop covered findings. Keep and post every finding that no comment covers. A prior review at the same head commit doesn't stop you from posting the findings it missed.
 6. Reopen incomplete threads. If the author resolved a thread, whether the bot or a person started it, but its finding or comment still holds at the PR head, reopen the thread with the GraphQL `unresolveReviewThread` mutation (`gh api graphql`, using the thread id in `/tmp/pr-threads-state.json`). Then reply in it with `gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment id>/replies`, saying in one or two sentences what is still missing, with `file:line`. Don't reopen a thread whose problem is gone. Do this before you post the review.
-7. Keep each lens's "not verified / not read" notes and merge them into one list.
+7. Resolve fixed threads. If a thread is still open and the bot started it, but its finding no longer holds at the PR head, resolve it with the GraphQL `resolveReviewThread` mutation (`gh api graphql`, using the thread id in `/tmp/pr-threads-state.json`). Only resolve threads the bot started, and only when the problem is gone. Never resolve a thread a person started. Do this before you post the review.
+8. Keep each lens's "not verified / not read" notes and merge them into one list.
 
 ## 3. Decide the verdict
 

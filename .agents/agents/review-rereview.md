@@ -28,6 +28,8 @@ If an author asked a question, answer it in the summary.
 
 **Reopen incomplete threads.** If the author resolved a thread, whether the bot or a person started it, but its finding or comment is **Still open** or **Unclear**, reopen the thread and reply in it. Reopen it with the GraphQL `unresolveReviewThread` mutation (`gh api graphql`, using the thread id in `/tmp/pr-threads-state.json`). Reply with `gh api repos/<owner>/<repo>/pulls/<n>/comments/<comment id>/replies`. In the reply, say in one or two sentences what is still missing, and cite `file:line`. Don't reopen a thread that is **Fixed** or **Withdrawn**. Do this before you post the review.
 
+**Resolve fixed threads.** If a thread is still open, the bot started it, and its finding is **Fixed**, resolve it with the GraphQL `resolveReviewThread` mutation (`gh api graphql`, using the thread id in `/tmp/pr-threads-state.json`). Only resolve threads the bot started. Never resolve a thread a person started. Do this before you post the review.
+
 ## 3. Review
 
 Run every lens and verify each finding, as the skill describes. Put the most effort into code that changed since the last review. If time runs short, finish the earlier lenses first and list what you skipped. Drop findings that an existing comment already covers, open or resolved.
