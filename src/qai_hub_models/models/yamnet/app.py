@@ -76,11 +76,12 @@ def chunk_and_resample_audio(
     if audio_sample_rate != model_sample_rate:
         audio = resampy.resample(audio, audio_sample_rate, model_sample_rate)
         audio_sample_rate = model_sample_rate
-    number_of_full_length_audio_chunks = int(
-        audio.shape[1] // audio_sample_rate // model_chunk_seconds
-    )
-    last_sample_in_full_length_audio_chunks = int(
-        audio_sample_rate * number_of_full_length_audio_chunks * model_chunk_seconds
+    # Count chunks in samples, not whole seconds: model_chunk_seconds < 1, so
+    # truncating to whole seconds first drops full chunks from the tail.
+    samples_per_chunk = round(audio_sample_rate * model_chunk_seconds)
+    number_of_full_length_audio_chunks = audio.shape[1] // samples_per_chunk
+    last_sample_in_full_length_audio_chunks = (
+        number_of_full_length_audio_chunks * samples_per_chunk
     )
     if number_of_full_length_audio_chunks == 0:
         return [audio]
