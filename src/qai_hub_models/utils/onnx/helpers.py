@@ -332,26 +332,26 @@ def get_onnx_model_bundle_metadata(
     -------
     relative_onnx_path : str
         Path to the onnx file relative to model_bundle_path.
-    supplementary_files : dict[str, str]
-        map<path to supplementary file relative to model_bundle_path, description of supplementary file>
+    dependency_files : dict[str, str]
+        map<path to dependency file relative to model_bundle_path, description of dependency file>
     """
     model_file_name = str(bundle.onnx_graph_path.relative_to(model_bundle_path))
 
-    supplementary_files: dict[str, str] = {}
+    dependency_files: dict[str, str] = {}
     if bundle.onnx_weights_path:
-        supplementary_files[
+        dependency_files[
             str(bundle.onnx_weights_path.relative_to(model_bundle_path))
         ] = f"Model weights loaded by {model_name}.onnx"
     if bundle.qairt_context_binary_path:
-        supplementary_files[
+        dependency_files[
             str(bundle.qairt_context_binary_path.relative_to(model_bundle_path))
         ] = f"QAIRT context loaded by {model_name}.onnx"
     if bundle.aimet_encodings_path:
-        supplementary_files[
+        dependency_files[
             str(bundle.aimet_encodings_path.relative_to(model_bundle_path))
         ] = f"AIMET encodings file to combine with {model_name}.onnx"
 
-    return model_file_name, supplementary_files
+    return model_file_name, dependency_files
 
 
 # Maps type strings returned by onnxruntime.InferenceSession.get_inputs() to numpy types.

@@ -57,10 +57,24 @@ class ModelFileMetadata(BaseQAIHMConfig):
 
     This represents the I/O specifications for one exported model component,
     including input/output tensor shapes, dtypes, and quantization parameters.
+
+    Attributes
+    ----------
+    inputs
+        Input tensor specs by name.
+    outputs
+        Output tensor specs by name.
+    dependency_files
+        Files required to load this model file, mapping path (relative to the export directory) to
+        description. Each file must keep its location relative to the model file or loading fails.
+    component_name
+        Name of the model component this file belongs to.
     """
 
     inputs: dict[str, TensorSpec]
     outputs: dict[str, TensorSpec]
+    dependency_files: dict[str, str] = {}
+    component_name: str = ""
 
     @classmethod
     def from_hub_model(cls, hub_model: hub.Model) -> ModelFileMetadata:
@@ -143,6 +157,13 @@ class ModelFileMetadata(BaseQAIHMConfig):
             filename=filename,
             inputs=[spec.to_proto(name) for name, spec in self.inputs.items()],
             outputs=[spec.to_proto(name) for name, spec in self.outputs.items()],
+            dependency_files=[
+                model_metadata_pb2.SupplementaryFileMetadata(
+                    filename=filename, description=description
+                )
+                for filename, description in self.dependency_files.items()
+            ],
+            component_name=self.component_name,
         )
 
     @classmethod
@@ -153,6 +174,10 @@ class ModelFileMetadata(BaseQAIHMConfig):
         return cls(
             inputs={s.name: TensorSpec.from_proto(s) for s in proto.inputs},
             outputs={s.name: TensorSpec.from_proto(s) for s in proto.outputs},
+            dependency_files={
+                f.filename: f.description for f in proto.dependency_files
+            },
+            component_name=proto.component_name,
         )
 
 
@@ -488,7 +513,8 @@ class ModelMetadata(BaseQAIHMConfig):
         ToolVersions object containing version information for tools used to compile/export the model.
         Includes fields like tflite, onnx, onnx_runtime, qairt, and ai_hub_models versions.
     model_files
-        Dictionary mapping model file names to their metadata (I/O specs, quantization params).
+        Dictionary mapping model file names to their metadata (I/O specs, quantization params,
+        dependency files such as ONNX weights, and component name).
     supplementary_files
         Optional dictionary mapping supplementary file names to their descriptions.
             key: file name (relative to root of export directory)

@@ -45,19 +45,36 @@ class ModelFileMetadata(google.protobuf.message.Message):
     FILENAME_FIELD_NUMBER: builtins.int
     INPUTS_FIELD_NUMBER: builtins.int
     OUTPUTS_FIELD_NUMBER: builtins.int
+    COMPONENT_NAME_FIELD_NUMBER: builtins.int
+    DEPENDENCY_FILES_FIELD_NUMBER: builtins.int
     filename: builtins.str
+    component_name: builtins.str
+    """Name of the model component this file belongs to (e.g., "text_encoder").
+    For single-component models this is the model name.
+    """
     @property
     def inputs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[shared.tensor_spec_pb2.TensorSpec]: ...
     @property
     def outputs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[shared.tensor_spec_pb2.TensorSpec]: ...
+    @property
+    def dependency_files(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___SupplementaryFileMetadata]:
+        """Files required to load this model file (e.g., ONNX external weights .data,
+        QAIRT context .bin, AIMET encodings).
+
+        Paths are relative to the export directory. WARNING: each file must keep
+        its location relative to the model file, or the model will fail to load.
+        """
+
     def __init__(
         self,
         *,
         filename: builtins.str = ...,
         inputs: collections.abc.Iterable[shared.tensor_spec_pb2.TensorSpec] | None = ...,
         outputs: collections.abc.Iterable[shared.tensor_spec_pb2.TensorSpec] | None = ...,
+        component_name: builtins.str = ...,
+        dependency_files: collections.abc.Iterable[global___SupplementaryFileMetadata] | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["filename", b"filename", "inputs", b"inputs", "outputs", b"outputs"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["component_name", b"component_name", "dependency_files", b"dependency_files", "filename", b"filename", "inputs", b"inputs", "outputs", b"outputs"]) -> None: ...
 
 global___ModelFileMetadata = ModelFileMetadata
 

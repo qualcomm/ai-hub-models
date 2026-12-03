@@ -29,6 +29,17 @@ message ModelFileMetadata {
   repeated TensorSpec inputs = 2;
 
   repeated TensorSpec outputs = 3;
+
+  // Name of the model component this file belongs to (e.g., "text_encoder").
+  // For single-component models this is the model name.
+  string component_name = 4;
+
+  // Files required to load this model file (e.g., ONNX external weights .data,
+  // QAIRT context .bin, AIMET encodings).
+  //
+  // Paths are relative to the export directory. WARNING: each file must keep
+  // its location relative to the model file, or the model will fail to load.
+  repeated SupplementaryFileMetadata dependency_files = 5;
 }
 
 message SupplementaryFileMetadata {

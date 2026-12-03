@@ -56,7 +56,7 @@ def download_model_bundle(
     """Download the compiled hub model and write semantic + file metadata alongside it."""
     output_folder_name = os.path.basename(output_dir)
     output_path = get_next_free_path(output_dir)
-    supplementary_files: dict[str, str]
+    dependency_files: dict[str, str]
 
     with tempfile.TemporaryDirectory() as tmpdir:
         dst_path = Path(tmpdir) / output_folder_name
@@ -66,15 +66,17 @@ def download_model_bundle(
             onnx_result = download_and_unzip_workbench_onnx_model(
                 target_model, dst_path, model_id
             )
-            model_file_name, supplementary_files = get_onnx_model_bundle_metadata(
+            model_file_name, dependency_files = get_onnx_model_bundle_metadata(
                 onnx_result, dst_path, model_id
             )
         else:
             downloaded_path = target_model.download(os.path.join(dst_path, model_id))
             model_file_name = os.path.basename(downloaded_path)
-            supplementary_files = {}
+            dependency_files = {}
 
         file_metadata = ModelFileMetadata.from_hub_model(target_model)
+        file_metadata.dependency_files = dependency_files
+        file_metadata.component_name = model_display_name
         merge_input_metadata(file_metadata, model.get_input_spec(), runtime)
         merge_output_metadata(file_metadata, model.get_output_spec(), runtime)
         model_metadata = ModelMetadata(
@@ -90,7 +92,6 @@ def download_model_bundle(
                 else None
             ),
             use_case=use_case,
-            supplementary_files=supplementary_files,
         )
 
         model.write_supplementary_files(dst_path, model_metadata)
@@ -155,7 +156,6 @@ def download_collection_model_bundle(
     """Download each component's hub model and write combined semantic metadata."""
     output_folder_name = os.path.basename(output_dir)
     output_path = get_next_free_path(output_dir)
-    supplementary_files: dict[str, str] = {}
 
     with tempfile.TemporaryDirectory() as tmpdir:
         dst_path = Path(tmpdir) / output_folder_name
@@ -167,19 +167,19 @@ def download_collection_model_bundle(
                 onnx_result = download_and_unzip_workbench_onnx_model(
                     target_model, dst_path, component_name
                 )
-                model_file_name, supplementary_files_component = (
-                    get_onnx_model_bundle_metadata(
-                        onnx_result, dst_path, component_name
-                    )
+                model_file_name, dependency_files = get_onnx_model_bundle_metadata(
+                    onnx_result, dst_path, component_name
                 )
-                supplementary_files.update(supplementary_files_component)
             else:
                 downloaded_path = target_model.download(
                     os.path.join(dst_path, component_name)
                 )
                 model_file_name = os.path.basename(downloaded_path)
+                dependency_files = {}
 
             file_metadata = ModelFileMetadata.from_hub_model(target_model)
+            file_metadata.dependency_files = dependency_files
+            file_metadata.component_name = component_name
             merge_input_metadata(
                 file_metadata,
                 model.get_component_input_spec(component_name),
@@ -205,7 +205,6 @@ def download_collection_model_bundle(
                 else None
             ),
             use_case=use_case,
-            supplementary_files=supplementary_files,
         )
         model.write_supplementary_files(dst_path, model_metadata)
         model_metadata.to_json(dst_path / "metadata.json")
@@ -262,6 +261,7 @@ def download_multi_graph_collection_model_bundle(
             model_file_name = os.path.basename(downloaded_path)
 
             file_metadata = ModelFileMetadata.from_hub_model(target_model)
+            file_metadata.component_name = component_name
             for graph_spec in all_input_specs.by_component(component_name).values():
                 if hasattr(model, "remap_metadata_input_spec"):
                     remapped_spec = model.remap_metadata_input_spec(
@@ -337,6 +337,7 @@ def download_multi_graph_model_bundle(
         model_file_name = os.path.basename(downloaded_path)
 
         file_metadata = ModelFileMetadata.from_hub_model(target_model)
+        file_metadata.component_name = model_display_name
         for graph_spec in all_input_specs.values():
             merge_input_metadata(file_metadata, graph_spec, runtime)
 

@@ -335,12 +335,12 @@ def test_get_onnx_model_bundle_metadata() -> None:
             aimet_encodings_name="test_model.encodings",
         )
 
-        model_file_name, supplementary_files = get_onnx_model_bundle_metadata(
+        model_file_name, dependency_files = get_onnx_model_bundle_metadata(
             bundle, root, "test_model"
         )
 
         assert model_file_name == "test_model_onnx/test_model.onnx"
-        assert supplementary_files == {
+        assert dependency_files == {
             "test_model_onnx/test_model.data": "Model weights loaded by test_model.onnx",
             "test_model_onnx/test_model.bin": "QAIRT context loaded by test_model.onnx",
             "test_model_onnx/test_model.encodings": "AIMET encodings file to combine with test_model.onnx",
@@ -353,12 +353,12 @@ def test_get_onnx_model_bundle_metadata_graph_only() -> None:
         (root / "test_model.onnx").touch()
         bundle = ONNXBundle(bundle_path=root, onnx_graph_name="test_model.onnx")
 
-        model_file_name, supplementary_files = get_onnx_model_bundle_metadata(
+        model_file_name, dependency_files = get_onnx_model_bundle_metadata(
             bundle, root, "test_model"
         )
 
         assert model_file_name == "test_model.onnx"
-        assert supplementary_files == {}
+        assert dependency_files == {}
 
 
 def test_verify_onnx_export_is_compatible_with_ai_hub() -> None:
