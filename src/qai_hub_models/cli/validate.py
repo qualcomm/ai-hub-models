@@ -49,6 +49,10 @@ from qai_hub_models.utils.base_multi_graph_collection_model import (
 )
 from qai_hub_models.utils.base_multi_graph_model import MultiGraphWorkbenchModel
 from qai_hub_models.utils.device import CANARY_DEVICES
+from qai_hub_models.utils.envvars import (
+    DEFAULT_VALIDATE_TEST_TIMEOUT_S,
+    ValidateTestTimeoutEnvvar,
+)
 from qai_hub_models.utils.export.context import (
     import_recipe_module,
     is_in_tree_recipe,
@@ -524,6 +528,28 @@ def _recipe_opts_out_of_global_requirements(
     ).global_requirements_incompatible
 
 
+def _scorecard_skip_reason(manifest: QAIHMModelManifest | None) -> str | None:
+    """
+    Why the checks that instantiate the model do not apply to this recipe.
+
+    In-tree recipes that skip export or the hub tests never had their model
+    loaded by CI. Standalone recipes are never skipped.
+    """
+    if manifest is None or manifest.id is None or manifest.id not in MODEL_IDS:
+        return None
+
+    from qai_hub_models.scorecard.internal_config_yaml import (
+        QAIHMModelInternalConfig,
+    )
+
+    config = QAIHMModelInternalConfig.from_model(manifest.id)
+    if config.skip_export:
+        return "skip_export is set in internal-config.yaml"
+    if config.skip_hub_tests_and_scorecard:
+        return "skip_hub_tests_and_scorecard is set in internal-config.yaml"
+    return None
+
+
 def _check_requirements_txt(
     source_dir: Path,
     report: Report,
@@ -794,8 +820,17 @@ def _check_no_sys_modules_hacks(source_dir: Path, report: Report) -> None:
 
 
 def _check_model_code(
-    source_dir: Path, report: Report, manifest: QAIHMModelManifest
+    source_dir: Path,
+    report: Report,
+    manifest: QAIHMModelManifest,
+    skip_model_load_reason: str | None = None,
 ) -> Any:
+    """
+    Run the model-code checks.
+
+    The checks that instantiate the model (runtime validation, forward pass)
+    are skipped, with the given reason, when `skip_model_load_reason` is set.
+    """
     try:
         model_cls = resolve_model_cls(source_dir)
         app_cls = resolve_model_app_cls(source_dir)
@@ -810,37 +845,64 @@ def _check_model_code(
         )
         return None
 
-    try:
-        model_id = manifest.id if manifest.id else source_dir.name
-        perform_runtime_model_validation(model_cls, model_id, app_cls, manifest)
+    if skip_model_load_reason is not None:
         report.add(
             Result(
                 "perform_runtime_model_validation",
                 "Model code",
-                Status.PASS,
-                "I/O names, eval-dataset wiring, mixed-precision litemp",
+                Status.SKIP,
+                skip_model_load_reason,
             )
         )
-    except AssertionError as exc:
-        report.add(
-            Result(
-                "perform_runtime_model_validation", "Model code", Status.FAIL, str(exc)
+    else:
+        try:
+            model_id = manifest.id if manifest.id else source_dir.name
+            perform_runtime_model_validation(model_cls, model_id, app_cls, manifest)
+            report.add(
+                Result(
+                    "perform_runtime_model_validation",
+                    "Model code",
+                    Status.PASS,
+                    "I/O names, eval-dataset wiring, mixed-precision litemp",
+                )
             )
-        )
-        return None
-    except Exception as exc:
-        report.add(
-            Result(
-                "perform_runtime_model_validation",
-                "Model code",
-                Status.FAIL,
-                f"{exc.__class__.__name__}: {exc}",
+        except AssertionError as exc:
+            report.add(
+                Result(
+                    "perform_runtime_model_validation",
+                    "Model code",
+                    Status.FAIL,
+                    str(exc),
+                )
             )
-        )
-        return None
+            return None
+        except Exception as exc:
+            report.add(
+                Result(
+                    "perform_runtime_model_validation",
+                    "Model code",
+                    Status.FAIL,
+                    f"{exc.__class__.__name__}: {exc}",
+                )
+            )
+            return None
 
     _check_cuda_free(source_dir, report)
     _check_no_sys_modules_hacks(source_dir, report)
+
+    forward_skip_reason = skip_model_load_reason
+    if forward_skip_reason is None and (source_dir / "test.py").exists():
+        forward_skip_reason = "covered by test.py"
+    if forward_skip_reason is not None:
+        report.add(
+            Result(
+                "from_pretrained + forward pass",
+                "Model code",
+                Status.SKIP,
+                forward_skip_reason,
+            )
+        )
+        return model_cls
     return _check_forward_pass(model_cls, report)
 
 
@@ -1197,13 +1259,17 @@ def _read_junit_cases(junit_path: Path) -> list[ET.Element]:
 
 
 def _check_pytest(
-    source_dir: Path, report: Report, collect_cases: bool = False
+    source_dir: Path,
+    report: Report,
+    collect_cases: bool = False,
+    timeout_s: int = DEFAULT_VALIDATE_TEST_TIMEOUT_S,
 ) -> None:
     """
     Run pytest on test.py and report results.
 
     With `collect_cases`, per-test JUnit cases are attached to the result (for
-    `--junit-xml`); otherwise no JUnit file is produced.
+    `--junit-xml`); otherwise no JUnit file is produced. `timeout_s` of 0
+    means no limit.
     """
     test_file = source_dir / "test.py"
     if not test_file.exists():
@@ -1227,7 +1293,7 @@ def _check_pytest(
                 env={**os.environ, "PYTHONPATH": str(source_dir.parent)},
                 capture_output=True,
                 text=True,
-                timeout=300,
+                timeout=timeout_s or None,
             )
             cases = _read_junit_cases(junit_path) if junit_path else []
         if result.returncode == 0:
@@ -1252,7 +1318,9 @@ def _check_pytest(
                 detail = f"exit code {result.returncode}"
             report.add(Result("pytest", "Tests", Status.FAIL, detail, cases=cases))
     except subprocess.TimeoutExpired:
-        report.add(Result("pytest", "Tests", Status.FAIL, "timeout after 300s"))
+        report.add(
+            Result("pytest", "Tests", Status.FAIL, f"timeout after {timeout_s}s")
+        )
     except Exception as exc:
         report.add(
             Result("pytest", "Tests", Status.FAIL, f"{exc.__class__.__name__}: {exc}")
@@ -1716,7 +1784,18 @@ def _run_all_checks(
     skip_url_checks: bool = False,
     skip_tests: bool = False,
     collect_test_cases: bool = False,
+    unit_test_only: bool = False,
+    test_timeout_s: int = DEFAULT_VALIDATE_TEST_TIMEOUT_S,
 ) -> QAIHMModelManifest | None:
+    if unit_test_only:
+        _check_pytest(
+            source_dir,
+            report,
+            collect_cases=collect_test_cases,
+            timeout_s=test_timeout_s,
+        )
+        return None
+
     if skip_install:
         report.add(
             Result(
@@ -1748,13 +1827,20 @@ def _run_all_checks(
     _check_init_exports(source_dir, report)
     model = None
     if manifest is not None:
-        model = _check_model_code(source_dir, report, manifest)
+        model = _check_model_code(
+            source_dir, report, manifest, _scorecard_skip_reason(manifest)
+        )
     if model is not None:
         _check_evaluator(model, report)
     if skip_tests:
         report.add(Result("pytest", "Tests", Status.SKIP, "skipped via --skip-tests"))
     else:
-        _check_pytest(source_dir, report, collect_cases=collect_test_cases)
+        _check_pytest(
+            source_dir,
+            report,
+            collect_cases=collect_test_cases,
+            timeout_s=test_timeout_s,
+        )
     if manifest is not None:
         _check_url_reachability(manifest, report, skip_url_checks=skip_url_checks)
     return manifest
@@ -1917,6 +2003,25 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--unit-test-only",
+        action="store_true",
+        help=(
+            "Skip every validation check and only run the recipe's test.py. "
+            "Cannot be combined with --internal or --skip-tests."
+        ),
+    )
+    parser.add_argument(
+        "--test-timeout",
+        type=int,
+        default=ValidateTestTimeoutEnvvar.get(),
+        metavar="SECONDS",
+        help=(
+            "Time limit for running the recipe's test.py. 0 disables the limit. "
+            f"Default is {DEFAULT_VALIDATE_TEST_TIMEOUT_S}, overridable via "
+            f"{ValidateTestTimeoutEnvvar.VARNAME}."
+        ),
+    )
+    parser.add_argument(
         "--junit-xml",
         type=Path,
         default=None,
@@ -1937,6 +2042,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.unit_test_only and (args.internal or args.skip_tests):
+        parser.error(
+            "--unit-test-only cannot be combined with --internal or --skip-tests"
+        )
 
     try:
         source_dir = resolve_recipe_dir(args.target)
@@ -1952,6 +2061,8 @@ def main(argv: list[str] | None = None) -> None:
         skip_url_checks=args.skip_url_checks,
         skip_tests=args.skip_tests,
         collect_test_cases=args.junit_xml is not None,
+        unit_test_only=args.unit_test_only,
+        test_timeout_s=args.test_timeout,
     )
     if args.internal:
         _run_internal_checks(

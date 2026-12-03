@@ -36,13 +36,13 @@ from typing import Any, ParamSpec
 
 import qai_hub as hub
 from filelock import FileLock
-
-from cli.qai_hub_models_cli.proto_helpers._common import write_proto, write_proto_json
-from cli.qai_hub_models_cli.proto_helpers.model_metadata import (
+from qai_hub_models_cli.proto_helpers._common import write_proto, write_proto_json
+from qai_hub_models_cli.proto_helpers.model_metadata import (
     METADATA_JSON_SUFFIX,
     METADATA_PROTO_SUFFIX,
     metadata_url_for_asset,
 )
+
 from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact

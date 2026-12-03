@@ -18,11 +18,14 @@ from .constants import (
     COMPILE_SINGLE_INSTANTIATION_ENV_VAR,
     GENIE_BUNDLES_ROOT,
     PY_PACKAGE_INSTALL_ROOT,
+    PY_PACKAGE_MODELS_ROOT,
     PY_PACKAGE_SRC_ROOT,
     REPO_ROOT,
     RUN_NIGHTLY_ENV_VAR,
     SCORECARD_PACKAGE_MODELS_ROOT,
     STORE_ROOT_ENV_VAR,
+    VALIDATE_TEST_TIMEOUT_CI_S,
+    VALIDATE_TEST_TIMEOUT_ENV_VAR,
 )
 from .task import (
     CompositeTask,
@@ -263,7 +266,16 @@ class PyTestModelTask(CompositeTask):
         model_version_reqs = get_model_python_version_requirements(model_name)
         current_py_version = sys.version_info
 
-        if model_version_reqs[0] and current_py_version < model_version_reqs[0]:
+        if not os.path.exists(
+            os.path.join(PY_PACKAGE_MODELS_ROOT, model_name, "__init__.py")
+        ):
+            tasks.append(
+                RunCommandsTask(
+                    f"Skip Model {model_name}",
+                    f'echo "Skipping Tests For Model {model_name} -- the model ships metadata only, with no recipe source."',
+                )
+            )
+        elif model_version_reqs[0] and current_py_version < model_version_reqs[0]:
             tasks.append(  # greater than this python version
                 RunCommandsTask(
                     f"Skip Model {model_name}",
@@ -347,14 +359,25 @@ class PyTestModelTask(CompositeTask):
                         env[COMPILE_SINGLE_INSTANTIATION_ENV_VAR] = "1"
                     if run_nightly:
                         env[RUN_NIGHTLY_ENV_VAR] = "1"
+                    if on_ci():
+                        env.setdefault(
+                            VALIDATE_TEST_TIMEOUT_ENV_VAR,
+                            str(VALIDATE_TEST_TIMEOUT_CI_S),
+                        )
 
                     # validate runs the recipe checks and the model's test.py
                     # (default markers come from the root conftest), and appends
                     # every result to the JUnit file.
                     if run_general or run_compile:
-                        validate_command = f"qai-hub-models validate {model_name} --internal --no-install"
-                        if not run_general:
-                            validate_command += " --skip-tests"
+                        validate_command = (
+                            f"qai-hub-models validate {model_name} --no-install"
+                        )
+                        if run_compile:
+                            validate_command += " --internal"
+                            if not run_general:
+                                validate_command += " --skip-tests"
+                        else:
+                            validate_command += " --unit-test-only"
                         if junit_xml_path:
                             validate_command += f' --junit-xml "{junit_xml_path}"'
                         tasks.append(
@@ -391,15 +414,31 @@ class PyTestModelTask(CompositeTask):
                         )
 
                 if run_mypy:
+                    mypy_commands = []
+                    # The venv holds an installed wheel, so tests that import it clone external repos
+                    # into the cache without linking them into this checkout. Link them here (cwd
+                    # first on sys.path selects the checkout), or mypy sees them as Any.
+                    if os.path.exists(
+                        os.path.join(
+                            PY_PACKAGE_MODELS_ROOT,
+                            model_name,
+                            "external_repos",
+                            "__init__.py",
+                        )
+                    ):
+                        mypy_commands.append(
+                            f'cd "{PY_PACKAGE_INSTALL_ROOT}" && python -m qai_hub_models.scripts.setup_external_repos -m {model_name}'
+                        )
+                    mypy_commands.append(
+                        f'cd "{PY_PACKAGE_INSTALL_ROOT}" && mypy --warn-unused-configs --config-file="{PY_PACKAGE_INSTALL_ROOT}/pyproject.toml" --package qai_hub_models.models.{model_name}'
+                    )
                     tasks.append(
                         RunCommandsWithVenvTask(
                             f"MyPy: {model_name}",
                             model_venv,
                             # MyPy errors on "unused #type: ignore" from unrelated model code, if run in a non-global environment.
                             # Therefore we run mypy only on the specific model folder for specific model environments.
-                            [
-                                f'cd "{PY_PACKAGE_INSTALL_ROOT}" && mypy --warn-unused-configs --config-file="{PY_PACKAGE_INSTALL_ROOT}/pyproject.toml" --package qai_hub_models.models.{model_name}'
-                            ],
+                            mypy_commands,
                             junit_xml_path=junit_xml_path,
                             junit_testsuite="pytest",
                             junit_name="mypy",

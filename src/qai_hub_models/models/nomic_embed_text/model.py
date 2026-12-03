@@ -71,7 +71,7 @@ def _patched_transformers_get_class_in_module(
     if force_reload or module is None:
         module = importlib.util.module_from_spec(module_spec)
         # insert it into sys.modules before any loading begins
-        sys.modules[name] = module
+        sys.modules.update({name: module})
 
     # reload in both cases
     module_spec.loader.exec_module(module)

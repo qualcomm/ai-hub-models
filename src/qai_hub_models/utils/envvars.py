@@ -2,7 +2,11 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
-from qai_hub_models.utils.envvar_bases import QAIHMBoolEnvvar, QAIHMStringEnvvar
+from qai_hub_models.utils.envvar_bases import (
+    QAIHMBoolEnvvar,
+    QAIHMIntEnvvar,
+    QAIHMStringEnvvar,
+)
 
 
 class IsOnCIEnvvar(QAIHMBoolEnvvar):
@@ -62,6 +66,23 @@ class DevModeEnvvar(QAIHMBoolEnvvar):
     @classmethod
     def default(cls) -> bool:
         return False
+
+
+DEFAULT_VALIDATE_TEST_TIMEOUT_S = 300
+
+
+class ValidateTestTimeoutEnvvar(QAIHMIntEnvvar):
+    """Seconds `qai-hub-models validate` lets a recipe's test.py run; 0 disables the limit."""
+
+    VARNAME = "QAIHM_VALIDATE_TEST_TIMEOUT_S"
+    CLI_ARGNAMES = ["--test-timeout"]
+    CLI_HELP_MESSAGE = (
+        "Seconds `validate` allows a recipe's test.py to run. 0 disables the limit."
+    )
+
+    @classmethod
+    def default(cls) -> int:
+        return DEFAULT_VALIDATE_TEST_TIMEOUT_S
 
 
 class CheckpointEnvvar(QAIHMStringEnvvar):

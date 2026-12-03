@@ -377,6 +377,18 @@ class QAIHMStringEnvvar(QAIHMEnvvar[str]):
         return value
 
 
+class QAIHMIntEnvvar(QAIHMEnvvar[int]):
+    """Integer environment variable."""
+
+    @classmethod
+    def parse(cls, value: str) -> int:
+        return int(value)
+
+    @classmethod
+    def serialize(cls, value: int) -> str:
+        return str(value)
+
+
 class QAIHMStringListEnvvar(QAIHMEnvvar[list[str]]):
     """
     Comma-separated string list environment variable.
