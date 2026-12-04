@@ -694,6 +694,11 @@ class QAIHMModelManifest(BaseQAIHMConfig):
         ):
             return "Multi-graph models require runtimes that support linking (uses_hub_link)."
 
+        if self.has_multi_graph and runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+            # AI Hub: 'Wrapping QNN Context Binary with multiple graphs is
+            # currently not supported.'
+            return "AI Hub cannot wrap a multi-graph context binary in ONNX."
+
         if (
             not self.requires_aot_prepare
             and runtime.is_aot_compiled

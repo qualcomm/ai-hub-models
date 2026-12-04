@@ -143,6 +143,12 @@ def export_model(
         "multi_graph_collection_pipeline.export_model() only supports runtimes "
         f"that use hub.link(), got {target_runtime}"
     )
+    # AI Hub: 'Wrapping QNN Context Binary with multiple graphs is currently
+    # not supported.'
+    assert target_runtime != TargetRuntime.PRECOMPILED_QNN_ONNX, (
+        "AI Hub cannot wrap a multi-graph context binary in ONNX, so "
+        f"{target_runtime} is not supported for multi-graph models."
+    )
 
     model_id = resolve_model_id(source_dir)
     if not can_access_qualcomm_ai_hub():
@@ -190,7 +196,9 @@ def export_model(
         export_intermediates.compiled_models
     )
     validate_export_intermediates(
-        export_intermediates, target_runtime.uses_hub_link, keys=relevant_input_specs
+        export_intermediates,
+        target_runtime.uses_hub_link,
+        keys=relevant_input_specs,
     )
 
     # 2. Compile every (component, graph) pair, unless already-compiled

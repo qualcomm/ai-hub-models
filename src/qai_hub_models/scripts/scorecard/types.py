@@ -85,6 +85,8 @@ LinkJobs = (
     | MultiGraphGroup[hub.LinkJob]
     | MultiGraphComponentGroup[hub.LinkJob]
 )
+# The trailing precompiled-ONNX compile job is per model or per component only.
+PrecompiledOnnxCompileJobs = hub.CompileJob | ComponentGroup[hub.CompileJob]
 InferenceJobs = (
     hub.InferenceJob
     | ComponentGroup[hub.InferenceJob]
@@ -168,6 +170,22 @@ def link_of(intermediates: Intermediates) -> LinkJobs | None:
     return intermediates.link_jobs  # collection / multi-graph collection
 
 
+def precompiled_onnx_compile_of(
+    intermediates: Intermediates,
+) -> PrecompiledOnnxCompileJobs | None:
+    """
+    The compile job that builds the ONNX file, which only precompiled_qnn_onnx has.
+
+    Multi-graph shapes never have one: AI Hub cannot wrap a multi-graph context
+    binary in ONNX, so they are gated off that runtime entirely.
+    """
+    if isinstance(intermediates, ExportIntermediates):
+        return intermediates.precompiled_onnx_compile_job
+    if isinstance(intermediates, CollectionExportIntermediates):
+        return intermediates.precompiled_onnx_compile_jobs
+    return None
+
+
 def inference_of(intermediates: Intermediates) -> InferenceJobs | None:
     if isinstance(intermediates, ExportIntermediates):
         return intermediates.inference_job
@@ -236,6 +254,17 @@ def typed_jobs(
     return _one(value, job_cls, None)
 
 
+def typed_precompiled_onnx_compile_jobs(
+    value: object,
+) -> PrecompiledOnnxCompileJobs | None:
+    """`value` as precompiled-ONNX compile jobs: per model or per component, never per graph."""
+    if value is None:
+        return None
+    if isinstance(value, ComponentGroup):
+        return _components(value, hub.CompileJob, None)
+    return _one(value, hub.CompileJob, None)
+
+
 def update_intermediates(
     intermediates: Intermediates,
     *,
@@ -244,6 +273,7 @@ def update_intermediates(
     quantize_jobs: QuantizeJobs | None = None,
     compile_jobs: CompileJobs | None = None,
     link_jobs: LinkJobs | None = None,
+    precompiled_onnx_compile_jobs: PrecompiledOnnxCompileJobs | None = None,
     inference_jobs: InferenceJobs | None = None,
 ) -> Intermediates:
     """
@@ -262,6 +292,11 @@ def update_intermediates(
             ),
             compile_job=_one(compile_jobs, hub.CompileJob, intermediates.compile_job),
             link_job=_one(link_jobs, hub.LinkJob, intermediates.link_job),
+            precompiled_onnx_compile_job=_one(
+                precompiled_onnx_compile_jobs,
+                hub.CompileJob,
+                intermediates.precompiled_onnx_compile_job,
+            ),
             inference_job=_one(
                 inference_jobs, hub.InferenceJob, intermediates.inference_job
             ),
@@ -280,12 +315,20 @@ def update_intermediates(
                 compile_jobs, hub.CompileJob, intermediates.compile_jobs
             ),
             link_jobs=_components(link_jobs, hub.LinkJob, intermediates.link_jobs),
+            precompiled_onnx_compile_jobs=_components(
+                precompiled_onnx_compile_jobs,
+                hub.CompileJob,
+                intermediates.precompiled_onnx_compile_jobs,
+            ),
             inference_jobs=_components(
                 inference_jobs, hub.InferenceJob, intermediates.inference_jobs
             ),
         )
     assert quantize_jobs is None, "Multi-graph models are not quantized"
     assert calibration_data is None, "Multi-graph models are not quantized"
+    assert precompiled_onnx_compile_jobs is None, (
+        "Multi-graph context binaries cannot be wrapped in ONNX"
+    )
     if isinstance(intermediates, MultiGraphCollectionExportIntermediates):
         return dataclasses.replace(
             intermediates,
@@ -312,9 +355,11 @@ def update_intermediates(
 
 
 def _input_model(job: hub.Job) -> hub.Model:
-    """The model `job` consumes. A link job must have exactly one."""
+    """
+    The model `job` consumes. A multi-graph link job consumes one DLC per graph,
+    all compiled from the same source model, so the first is enough.
+    """
     if isinstance(job, hub.LinkJob):
-        assert len(job.models) == 1, f"Link job {job.job_id} has several inputs"
         return job.models[0]
     assert isinstance(job, hub.CompileJob | hub.QuantizeJob | hub.InferenceJob)
     return job.model
@@ -342,10 +387,12 @@ def update_from_result(intermediates: Intermediates, result: Result) -> Intermed
     quantize_jobs: QuantizeJobs | None
     compile_jobs: CompileJobs | None
     link_jobs: LinkJobs | None
+    precompiled_onnx_compile_jobs: PrecompiledOnnxCompileJobs | None
     inference_jobs: InferenceJobs | None
     if isinstance(result, ExportResult):
         quantize_jobs, compile_jobs = result.quantize_job, result.compile_job
         link_jobs, inference_jobs = result.link_job, result.inference_job
+        precompiled_onnx_compile_jobs = result.precompiled_onnx_compile_job
         if (first_job := result.quantize_job or result.compile_job) is not None:
             source = get_source_model(first_job)
         if quantize_jobs is not None:
@@ -353,6 +400,7 @@ def update_from_result(intermediates: Intermediates, result: Result) -> Intermed
     elif isinstance(result, CollectionExportResult):
         quantize_jobs, compile_jobs = result.quantize_jobs, result.compile_jobs
         link_jobs, inference_jobs = result.link_jobs, result.inference_jobs
+        precompiled_onnx_compile_jobs = result.precompiled_onnx_compile_jobs
         if result.quantize_jobs is not None:
             calibration_data = ComponentGroup(
                 {c: j.calibration_dataset for c, j in result.quantize_jobs.items()}
@@ -370,6 +418,7 @@ def update_from_result(intermediates: Intermediates, result: Result) -> Intermed
     elif isinstance(result, MultiGraphCollectionExportResult):
         quantize_jobs, compile_jobs = None, result.compile_jobs
         link_jobs, inference_jobs = result.link_jobs, result.inference_jobs
+        precompiled_onnx_compile_jobs = None
         if result.compile_jobs is not None:
             source = MultiGraphComponentGroup(
                 {k: get_source_model(job) for k, job in result.compile_jobs.items()}
@@ -377,6 +426,7 @@ def update_from_result(intermediates: Intermediates, result: Result) -> Intermed
     else:
         quantize_jobs, compile_jobs = None, result.compile_jobs
         link_jobs, inference_jobs = result.link_job, result.inference_jobs
+        precompiled_onnx_compile_jobs = None
         if result.compile_jobs is not None:
             source = MultiGraphGroup(
                 {g: get_source_model(job) for g, job in result.compile_jobs.items()}
@@ -388,5 +438,6 @@ def update_from_result(intermediates: Intermediates, result: Result) -> Intermed
         quantize_jobs=quantize_jobs,
         compile_jobs=compile_jobs,
         link_jobs=link_jobs,
+        precompiled_onnx_compile_jobs=precompiled_onnx_compile_jobs,
         inference_jobs=inference_jobs,
     )

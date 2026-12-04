@@ -313,6 +313,8 @@ def test_demo_model_from_cli_args() -> None:
     compile_mock = MagicMock(spec=hub.Model)
     producer_mock = MagicMock(spec=hub.CompileJob)
     producer_mock.options = ""
+    # Not a context binary, so the producer walk stops at this compile job.
+    producer_mock.model = MagicMock(model_type=hub.SourceModelType.TORCHSCRIPT)
     compile_mock.get_producer.return_value = producer_mock
     with patch(
         "qai_hub_models.utils.args.compile_model_from_args", return_value=compile_mock

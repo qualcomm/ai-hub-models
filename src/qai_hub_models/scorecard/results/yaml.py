@@ -16,7 +16,7 @@ from qai_hub import JobType
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto_helpers._common import dump_yaml
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact, ScorecardYamlFile
 from qai_hub_models.scorecard.device import ScorecardDevice
@@ -452,6 +452,30 @@ class PreQDQCompileScorecardJobYaml(ScorecardJobYaml[CompileScorecardJob]):
     def _params_apply(self, params: ScExportTestParams) -> bool:
         # Pre-QDQ compile jobs only exist along the quantization path.
         return params.precision is None or params.precision != Precision.float
+
+
+class PrecompiledOnnxCompileScorecardJobYaml(ScorecardJobYaml[CompileScorecardJob]):
+    """
+    The compile job that wraps a linked context binary in ONNX.
+
+    Shares compile-jobs.yaml with the qnn_dlc compile job it follows, under a
+    suffixed key.
+    """
+
+    ARTIFACT_TYPE = ScorecardArtifact.COMPILE_YAML
+    SCORECARD_JOB_TYPE = CompileScorecardJob
+
+    def get_job_key(self, params: ScJobParams) -> str:
+        return params.precompiled_onnx_compile_job_id
+
+    def _get_all_job_params(self, params: ScExportTestParams) -> list[ScJobParams]:
+        return params.all_precompiled_onnx_compile_job_params
+
+    def _params_apply(self, params: ScExportTestParams) -> bool:
+        return (
+            params.applies_to_job_type(JobType.LINK)
+            and params.path.runtime == TargetRuntime.PRECOMPILED_QNN_ONNX
+        )
 
 
 class QuantizeScorecardJobYaml(ScorecardJobYaml[QuantizeScorecardJob]):

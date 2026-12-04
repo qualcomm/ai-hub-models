@@ -770,9 +770,20 @@ class TargetRuntime(Enum):
         Returns true if this runtime uses hub.link() to convert DLCs to context binaries.
 
         These runtimes follow the flow: compile(qnn_dlc) -> link() -> context binary.
-        PRECOMPILED_QNN_ONNX is an exception - it's AOT compiled but can't use linking yet.
         """
-        return self.is_aot_compiled and self != TargetRuntime.PRECOMPILED_QNN_ONNX
+        return self.is_aot_compiled
+
+    @property
+    def device_asset_job_type(self) -> hub.JobType:
+        """
+        The type of the job whose output is the asset that runs on device.
+
+        Linking runtimes run the linked binary, except PRECOMPILED_QNN_ONNX, which
+        runs the ONNX file compiled from it by one more compile job.
+        """
+        if self.uses_hub_link and self != TargetRuntime.PRECOMPILED_QNN_ONNX:
+            return hub.JobType.LINK
+        return hub.JobType.COMPILE
 
     @property
     def is_orchestrator_runtime(self) -> bool:

@@ -58,6 +58,7 @@ from qai_hub_models.scorecard.results.yaml import (
     GraphNamesYaml,
     InferenceScorecardJobYaml,
     LinkScorecardJobYaml,
+    PrecompiledOnnxCompileScorecardJobYaml,
     PreQDQCompileScorecardJobYaml,
     QuantizeScorecardJobYaml,
     ScorecardAssetYaml,
@@ -1035,9 +1036,14 @@ def fetch_compile_or_link_jobs(
     | MultiGraphComponentGroup[CompileOrLinkT]
     | None
 ):
-    """Fetch cached compile or link jobs depending on runtime type."""
+    """Fetch the cached jobs whose output runs on device, per runtime type."""
     assert test_params.path is not None
-    if test_params.path.runtime.uses_hub_link:
+    runtime = test_params.path.runtime
+    if runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+        return PrecompiledOnnxCompileScorecardJobYaml.from_test_artifacts().get_export_output(
+            test_params
+        )
+    if runtime.device_asset_job_type == hub.JobType.LINK:
         return LinkScorecardJobYaml.from_test_artifacts().get_export_output(test_params)
     return CompileScorecardJobYaml.from_test_artifacts().get_export_output(test_params)
 

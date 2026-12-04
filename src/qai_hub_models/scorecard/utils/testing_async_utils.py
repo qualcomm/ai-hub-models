@@ -16,7 +16,7 @@ import qai_hub as hub
 from pydantic import Field
 from qai_hub.public_rest_api import DatasetEntries
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard import (
     ScorecardInferencePath,
@@ -26,6 +26,7 @@ from qai_hub_models.scorecard.params import ScExportTestParams, ScJobParams
 from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     LinkScorecardJobYaml,
+    PrecompiledOnnxCompileScorecardJobYaml,
 )
 from qai_hub_models.utils.asset_loaders import load_yaml, qaihm_temp_dir
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
@@ -266,7 +267,7 @@ class ModelAssetsAreIdenticalCache(BaseQAIHMConfig):
     on every individual inference test. This is unecessary for assets that aren't device-specific.
 
     This caches the sameness of current and previous model assets, so we only need to compute sameness once.
-    AOT runtimes compare their link jobs' assets; all other runtimes compare their compile jobs' assets.
+    The compared asset is always the one that runs on device: see TargetRuntime.device_asset_job_type.
 
     -----
 
@@ -291,20 +292,35 @@ class ModelAssetsAreIdenticalCache(BaseQAIHMConfig):
     def is_identical(self, params: ScExportTestParams) -> bool:
         """
         Returns true if:
-            * All compile jobs (link jobs for AOT runtimes) for the given parameters passed in previous and current scorecards,
+            * All jobs producing the on-device asset for the given parameters passed in previous and current scorecards,
             and
             * All of their assets are identical between the previous and current scorecards.
 
         If the sameness of the relevant jobs is not cached, sameness will be computed and added to the cache.
         """
-        # AOT runtimes compare the linked asset, which is what actually runs.
-        uses_link = params.path.runtime.uses_hub_link
-        yaml_cls = LinkScorecardJobYaml if uses_link else CompileScorecardJobYaml
+        # Compare the asset that actually runs on device: the ONNX wrapper for
+        # precompiled_qnn_onnx, the linked binary for the other linking runtimes,
+        # the compile output otherwise.
+        wraps_in_onnx = params.path.runtime == TargetRuntime.PRECOMPILED_QNN_ONNX
+        uses_link = params.path.runtime.device_asset_job_type == hub.JobType.LINK
+        yaml_cls = (
+            PrecompiledOnnxCompileScorecardJobYaml
+            if wraps_in_onnx
+            else LinkScorecardJobYaml
+            if uses_link
+            else CompileScorecardJobYaml
+        )
         job_params = (
-            params.all_link_job_params if uses_link else params.all_compile_job_params
+            params.all_precompiled_onnx_compile_job_params
+            if wraps_in_onnx
+            else params.all_link_job_params
+            if uses_link
+            else params.all_compile_job_params
         )
 
         def cache_key(pp: ScJobParams) -> str:
+            if wraps_in_onnx:
+                return pp.precompiled_onnx_compile_job_id
             return f"link:{pp.link_job_id}" if uses_link else pp.compile_job_id
 
         try:

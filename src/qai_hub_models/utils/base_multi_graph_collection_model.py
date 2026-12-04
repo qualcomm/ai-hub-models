@@ -284,6 +284,10 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
         device: Device,
     ) -> str | None:
         """Return the first unsupported reason across all components, or None."""
+        if target_runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+            # AI Hub: 'Wrapping QNN Context Binary with multiple graphs is
+            # currently not supported.'
+            return "AI Hub cannot wrap a multi-graph context binary in ONNX."
         return None
 
     def get_hub_quantize_options(

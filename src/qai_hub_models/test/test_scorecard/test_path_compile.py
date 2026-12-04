@@ -5,11 +5,50 @@
 
 from qai_hub.public_api_pb2 import Framework
 
-from qai_hub_models import InferenceEngine, QAIRTVersion
+from qai_hub_models import InferenceEngine, Precision, QAIRTVersion, TargetRuntime
+from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard.envvars import QAIRTVersionEnvvar
 from qai_hub_models.scorecard.path_compile import ScorecardCompilePath
 from qai_hub_models.test.test_models.test_common import reset_hub_frameworks_patches
 from qai_hub_models.utils.set_env import set_temp_env
+
+
+def test_every_aot_runtime_links() -> None:
+    """precompiled_qnn_onnx was the last AOT runtime that did not link."""
+    for runtime in TargetRuntime:
+        assert runtime.uses_hub_link == runtime.is_aot_compiled
+
+
+def test_precompiled_qnn_onnx_compiles_to_dlc() -> None:
+    """
+    Its compile job has to build a DLC for the link job to consume. The ONNX
+    wrapper is a second compile job, which AI Hub allows no options on at all.
+    """
+    options = ScorecardCompilePath.PRECOMPILED_QNN_ONNX.get_compile_options(
+        include_target_runtime=True
+    )
+    assert "--target_runtime qnn_dlc" in options
+
+
+def test_multi_graph_cannot_be_wrapped_in_onnx() -> None:
+    """
+    AI Hub refuses to wrap a multi-graph context binary in ONNX ("Wrapping QNN
+    Context Binary with multiple graphs is currently not supported"), so
+    precompiled_qnn_onnx must stay unsupported for multi-graph models.
+    """
+    manifest = QAIHMModelManifest(
+        id="some_multi_graph_model",
+        name="Some Multi Graph Model",
+        has_multi_graph=True,
+    )
+    reason = manifest.failure_reason(
+        Precision.float, TargetRuntime.PRECOMPILED_QNN_ONNX
+    )
+    assert reason is not None and "multi-graph context binary" in reason
+    assert (
+        manifest.failure_reason(Precision.float, TargetRuntime.QNN_CONTEXT_BINARY)
+        is None
+    )
 
 
 def test_compile_qnn_version() -> None:

@@ -11,7 +11,7 @@ from typing import Generic, TypeVar, cast, final
 
 from qai_hub import JobType
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.scorecard import (
     ScorecardCompilePath,
     ScorecardDevice,
@@ -24,6 +24,8 @@ from qai_hub_models.utils.export.result import ComponentGroup
 ScorecardPathT = TypeVar(
     "ScorecardPathT", ScorecardInferencePath, ScorecardCompilePath, None
 )
+
+_ONNX_WRAPPER_SUFFIX = "_onnx_wrapper"
 
 
 def _job_id(
@@ -163,6 +165,31 @@ class ScJobParams(Generic[ScorecardPathT]):
         return _job_id(
             self.model_id, self.precision, self.path, self.device, self.component, None
         )
+
+    @property
+    def has_precompiled_onnx_compile_job(self) -> bool:
+        """Whether these params apply to the compile job that wraps the binary in ONNX."""
+        return (
+            self.has_link_job
+            and self.path is not None
+            and self.path.runtime == TargetRuntime.PRECOMPILED_QNN_ONNX
+        )
+
+    @cached_property
+    def precompiled_onnx_compile_job_id(self) -> str:
+        """
+        A unique string ID of the compile job that wraps the linked binary in ONNX.
+
+        Suffixed because this path's qnn_dlc compile job has the same parameters and
+        lives in the same file.
+        """
+        if not self.has_precompiled_onnx_compile_job:
+            raise ValueError(
+                self.str_with_description(
+                    "Test params do not apply to ONNX-wrapper compile jobs."
+                )
+            )
+        return self.compile_job_id + _ONNX_WRAPPER_SUFFIX
 
     @property
     def has_inference_job(self) -> bool:
@@ -361,6 +388,18 @@ class ScExportTestParams(Generic[ScorecardPathT]):
             )
             for component in components
         ]
+
+    @property
+    def all_precompiled_onnx_compile_job_params(
+        self,
+    ) -> list[ScJobParams[ScorecardCompilePath]]:
+        """
+        A list of all expected ONNX-wrapper compile jobs for this export test.
+
+        One per component, like link: these wrap a link job's output, so they have the
+        same parameters and are told apart by the key only.
+        """
+        return self.all_link_job_params
 
     @property
     def all_inference_job_params(self) -> list[ScJobParams[ScorecardInferencePath]]:

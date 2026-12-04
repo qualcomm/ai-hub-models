@@ -77,6 +77,7 @@ from qai_hub_models.scripts.scorecard.types import (
     Intermediates,
     LinkJobs,
     PipelineType,
+    PrecompiledOnnxCompileJobs,
     QuantizeJobs,
     SourceModels,
     calibration_data_of,
@@ -85,6 +86,7 @@ from qai_hub_models.scripts.scorecard.types import (
     inference_of,
     link_of,
     pipeline_type,
+    precompiled_onnx_compile_of,
     quantize_of,
     source_of,
     update_intermediates,
@@ -185,6 +187,7 @@ class _ModelState:
         self.quantize_jobs: dict[Precision, QuantizeJobs] = {}
         self.compile_jobs: dict[tuple, CompileJobs] = {}
         self.link_jobs: dict[Entry, LinkJobs] = {}
+        self.precompiled_onnx_compile_jobs: dict[Entry, PrecompiledOnnxCompileJobs] = {}
         self.inference_jobs: dict[Entry, InferenceJobs] = {}
 
     def _source_key(self, entry: Entry) -> Precision | None:
@@ -200,6 +203,7 @@ class _ModelState:
             quantize_jobs=self.quantize_jobs.get(entry[0]),
             compile_jobs=self.compile_jobs.get(_compile_key(entry)),
             link_jobs=self.link_jobs.get(entry),
+            precompiled_onnx_compile_jobs=self.precompiled_onnx_compile_jobs.get(entry),
             inference_jobs=self.inference_jobs.get(entry),
         )
 
@@ -216,6 +220,8 @@ class _ModelState:
             self.compile_jobs.setdefault(_compile_key(entry), compile_)
         if (link := link_of(intermediates)) is not None:
             self.link_jobs[entry] = link
+        if (pc_onnx := precompiled_onnx_compile_of(intermediates)) is not None:
+            self.precompiled_onnx_compile_jobs[entry] = pc_onnx
         if (inference := inference_of(intermediates)) is not None:
             self.inference_jobs[entry] = inference
 

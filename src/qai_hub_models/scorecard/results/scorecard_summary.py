@@ -47,6 +47,7 @@ from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     InferenceScorecardJobYaml,
     LinkScorecardJobYaml,
+    PrecompiledOnnxCompileScorecardJobYaml,
     PreQDQCompileScorecardJobYaml,
     QuantizeScorecardJobYaml,
 )
@@ -78,6 +79,8 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
     quantize_job: QuantizeScorecardJob | None = None
     compile_job: CompileScorecardJob | None = None
     link_job: LinkScorecardJob | None = None
+    # precompiled_qnn_onnx only: the compile job that wraps link_job's output in ONNX.
+    precompiled_onnx_compile_job: CompileScorecardJob | None = None
     inference_job: InferenceScorecardJob | None = None
 
     def __post_init__(self) -> None:
@@ -98,6 +101,7 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
         quantize_jobs: QuantizeScorecardJobYaml | None,
         compile_jobs: CompileScorecardJobYaml | None,
         link_jobs: LinkScorecardJobYaml | None,
+        precompiled_onnx_compile_jobs: PrecompiledOnnxCompileScorecardJobYaml | None,
         inference_jobs: InferenceScorecardJobYaml | None,
     ) -> ScorecardJobSummary:
         """
@@ -117,6 +121,12 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
             else None,
             link_job=link_jobs.get_job(params)
             if (link_jobs and params.has_link_job)
+            else None,
+            precompiled_onnx_compile_job=precompiled_onnx_compile_jobs.get_job(params)
+            if (
+                precompiled_onnx_compile_jobs
+                and params.has_precompiled_onnx_compile_job
+            )
             else None,
             inference_job=inference_jobs.get_job(params)
             if (inference_jobs and params.has_inference_job)
@@ -187,6 +197,14 @@ class ScorecardExportTestSummary:
         Using the given job parameters, load all relevant cached jobs.
         If any YAML is None, the corresponding job type is not loaded (resolved to None).
         """
+        # Shares compile_jobs' mapping, and is built once so its job cache is too.
+        precompiled_onnx_compile_jobs = (
+            PrecompiledOnnxCompileScorecardJobYaml(
+                compile_jobs.mapping, compile_jobs.path
+            )
+            if compile_jobs
+            else None
+        )
         return ScorecardExportTestSummary(
             params,
             [
@@ -196,6 +214,7 @@ class ScorecardExportTestSummary:
                     quantize_jobs,
                     compile_jobs,
                     link_jobs,
+                    precompiled_onnx_compile_jobs,
                     inference_jobs,
                 )
                 for pp in params.all_inference_job_params
@@ -213,6 +232,7 @@ class ScorecardExportTestSummary:
                 s.quantize_job,
                 s.compile_job,
                 s.link_job,
+                s.precompiled_onnx_compile_job,
                 s.inference_job,
             )
         )
@@ -234,6 +254,11 @@ class ScorecardExportTestSummary:
                 continue
             if self.params.expects_inference_job(summary.params.component):
                 has_missing_inference_job = True
+
+            if summary.precompiled_onnx_compile_job:
+                if not summary.precompiled_onnx_compile_job.success:
+                    failing_jobs.append(summary.precompiled_onnx_compile_job.job_id)
+                continue
 
             if summary.link_job:
                 if not summary.link_job.success:

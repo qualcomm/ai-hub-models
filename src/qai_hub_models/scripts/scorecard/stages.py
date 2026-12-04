@@ -43,7 +43,7 @@ from qai_hub_models_cli.proto_helpers.model_metadata import (
     metadata_url_for_asset,
 )
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
 from qai_hub_models.scorecard.device import ScorecardDevice, cs_universal
@@ -56,6 +56,7 @@ from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     InferenceScorecardJobYaml,
     LinkScorecardJobYaml,
+    PrecompiledOnnxCompileScorecardJobYaml,
     QuantizeScorecardJobYaml,
     ScorecardAssetYaml,
     ScorecardJobYaml,
@@ -72,17 +73,22 @@ from qai_hub_models.scorecard.utils.testing_export_eval import (
     get_num_eval_samples,
 )
 from qai_hub_models.scripts.scorecard.types import (
+    CompileJobs,
     InferenceJobs,
     Intermediates,
+    LinkJobs,
     PipelineType,
+    PrecompiledOnnxCompileJobs,
     Result,
     compile_of,
     empty_intermediates,
     inference_of,
     link_of,
     pipeline_type,
+    precompiled_onnx_compile_of,
     quantize_of,
     typed_jobs,
+    typed_precompiled_onnx_compile_jobs,
     update_from_result,
     update_intermediates,
 )
@@ -356,6 +362,15 @@ def load_intermediates(
                 _load_recorded_jobs(LinkScorecardJobYaml, test_params), hub.LinkJob
             ),
         )
+    if JobKind.LINK in reuse and path.runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+        # Reused at LINK because it is the link output repackaged, and submitted in
+        # the same stage as link.
+        intermediates = update_intermediates(
+            intermediates,
+            precompiled_onnx_compile_jobs=typed_precompiled_onnx_compile_jobs(
+                _load_recorded_jobs(PrecompiledOnnxCompileScorecardJobYaml, test_params)
+            ),
+        )
     if JobKind.INFERENCE in reuse:
         intermediates = update_intermediates(
             intermediates,
@@ -376,10 +391,10 @@ def submit_jobs_through_link(
     intermediates: Intermediates,
 ) -> Intermediates:
     """
-    Submit (upload, quantize,) compile and link without waiting.
-    Any source model or job in `intermediates` is reused; everything else is
-    submitted fresh and overwrites the entry in the quantize, compile and link
-    job-ID YAMLs.
+    Submit (upload, quantize,) compile and link without waiting, plus the trailing
+    compile job that builds the ONNX file for precompiled_qnn_onnx. Any source
+    model or job in `intermediates` is reused; everything else is submitted fresh
+    and overwrites the entry in the quantize, compile and link job-ID YAMLs.
 
     Link is submitted here, ahead of the identical-assets check in
     ``submit_inference_jobs``, which compares its output with last week's.
@@ -407,6 +422,7 @@ def submit_jobs_through_link(
     quantize_jobs = quantize_of(updated)
     compile_jobs = compile_of(updated)
     link_jobs = link_of(updated)
+    precompiled_onnx_compile_jobs = precompiled_onnx_compile_of(updated)
     assert compile_jobs is not None
     if quantize_jobs is not None:
         quantize_yaml = QuantizeScorecardJobYaml.from_test_artifacts()
@@ -414,6 +430,12 @@ def submit_jobs_through_link(
         quantize_yaml.to_file()
     compile_yaml = CompileScorecardJobYaml.from_test_artifacts()
     compile_yaml.update_from_export_output(compile_jobs, test_params)
+    if precompiled_onnx_compile_jobs is not None:
+        # Shares compile_yaml's mapping so one to_file() writes both; writing the
+        # two separately would clobber whichever went first.
+        PrecompiledOnnxCompileScorecardJobYaml(
+            compile_yaml.mapping, compile_yaml.path
+        ).update_from_export_output(precompiled_onnx_compile_jobs, test_params)
     compile_yaml.to_file()
     if link_jobs is not None:
         link_yaml = LinkScorecardJobYaml.from_test_artifacts()
@@ -431,32 +453,34 @@ def submit_inference_jobs(
     intermediates: Intermediates,
 ) -> Intermediates:
     """
-    Submit the inference job(s). `intermediates` must hold stage 1's compile
-    jobs (and link jobs for AOT runtimes). Waits on the jobs whose output runs
-    on device (the link jobs for AOT runtimes, the compile jobs otherwise) and
-    asserts they succeeded, so nothing is submitted behind a failed job.
-    Writes inference-jobs.yaml. A recorded inference job in `intermediates` is
-    reused.
+    Submit the inference job(s). `intermediates` must hold stage 1's jobs whose
+    output runs on device (see TargetRuntime.device_asset_job_type).
+    Waits on the jobs whose output runs on device and asserts they succeeded, so
+    nothing is submitted behind a failed job. Writes inference-jobs.yaml. A
+    recorded inference job in `intermediates` is reused.
 
-    If the asset that runs on device (the link job's for AOT runtimes, the
-    compile job's otherwise) matches last week's (prod-only md5 gate) and
-    accuracy.csv already has a row for it, last week's inference job is reused
-    and nothing is submitted. This job's own link job stays in link-jobs.yaml:
-    its output is identical.
+    If the asset that runs on device matches last week's (prod-only md5 gate)
+    and accuracy.csv already has a row for it, last week's inference job is
+    reused and nothing is submitted. This job's own link job stays in
+    link-jobs.yaml: its output is identical.
     """
     test_params = _test_params(model_id, precision, path, device)
     if inference_of(intermediates) is not None:
         return intermediates
 
-    prerequisite = (
-        link_of(intermediates)
-        if path.runtime.uses_hub_link
-        else compile_of(intermediates)
-    )
-    if prerequisite is None:
-        raise PrerequisiteJobNotFound(
-            "link" if path.runtime.uses_hub_link else "compile"
+    prerequisite_kind: str
+    prerequisite: PrecompiledOnnxCompileJobs | LinkJobs | CompileJobs | None
+    if path.runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+        prerequisite_kind, prerequisite = (
+            "compile",
+            precompiled_onnx_compile_of(intermediates),
         )
+    elif path.runtime.uses_hub_link:
+        prerequisite_kind, prerequisite = "link", link_of(intermediates)
+    else:
+        prerequisite_kind, prerequisite = "compile", compile_of(intermediates)
+    if prerequisite is None:
+        raise PrerequisiteJobNotFound(prerequisite_kind)
     llm_components = standalone_components(model_id)
     wait_on: hub.Job | Mapping[Any, hub.Job] = prerequisite
     if llm_components and isinstance(prerequisite, Mapping):
@@ -488,7 +512,11 @@ def submit_inference_jobs(
 
     if dataset_cls is not None and measures_accuracy:
         assert isinstance(intermediates, ExportIntermediates)
-        chain_job = intermediates.link_job or intermediates.compile_job
+        chain_job = (
+            intermediates.precompiled_onnx_compile_job
+            or intermediates.link_job
+            or intermediates.compile_job
+        )
         assert chain_job is not None
         num_samples = get_num_eval_samples(dataset_cls)
         evaluate_result = evaluate_model(
@@ -721,11 +749,11 @@ def upload_assets(
     intermediates: Intermediates,
 ) -> None:
     """
-    Download the compiled bundle, upload it to S3, and record the
-    key in release-assets.yaml. Needs compile (and link) in `intermediates`.
-    If the inference jobs are there and succeeded, their tool versions are
-    recorded. A no-op if this path isn't published or no S3 destination is
-    configured.
+    Download the compiled bundle, upload it to S3, and record the key in
+    release-assets.yaml. Needs compile (and link, and the trailing ONNX compile
+    for precompiled_qnn_onnx) in `intermediates`. If the inference jobs are there
+    and succeeded, their tool versions are recorded. A no-op if this path isn't
+    published or no S3 destination is configured.
     """
     if not path.is_published:
         return
@@ -738,11 +766,14 @@ def upload_assets(
 
     compile_jobs = compile_of(intermediates)
     link_jobs = link_of(intermediates)
+    precompiled_onnx_compile_jobs = precompiled_onnx_compile_of(intermediates)
     if compile_jobs is None:
         raise PrerequisiteJobNotFound("compile")
     _wait_and_assert_success(compile_jobs)
     if link_jobs is not None:
         _wait_and_assert_success(link_jobs)
+    if precompiled_onnx_compile_jobs is not None:
+        _wait_and_assert_success(precompiled_onnx_compile_jobs)
     chipset_key = device if path.runtime.is_aot_compiled else cs_universal
 
     assets_path = ScorecardArtifact.RELEASE_ASSETS.path
@@ -768,6 +799,7 @@ def upload_assets(
                 empty_intermediates(pipeline_type(model_id)),
                 compile_jobs=compile_jobs,
                 link_jobs=link_jobs,
+                precompiled_onnx_compile_jobs=precompiled_onnx_compile_jobs,
                 inference_jobs=inference_jobs,
             ),
             stub_llm_checkpoint=True,

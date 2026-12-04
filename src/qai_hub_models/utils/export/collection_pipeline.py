@@ -37,6 +37,9 @@ from qai_hub_models.utils.export.context import (
 from qai_hub_models.utils.export.download import download_collection_model_bundle
 from qai_hub_models.utils.export.inference import run_collection_inference
 from qai_hub_models.utils.export.link import run_collection_link
+from qai_hub_models.utils.export.precompiled_onnx import (
+    run_collection_precompiled_onnx_compile,
+)
 from qai_hub_models.utils.export.quantize import (
     resolve_component_precisions,
     run_collection_quantize,
@@ -222,6 +225,7 @@ def export_model(
     validate_export_intermediates(
         export_intermediates,
         target_runtime.uses_hub_link,
+        target_runtime == TargetRuntime.PRECOMPILED_QNN_ONNX,
         keys=components,
         quantize_keys=to_quantize,
     )
@@ -307,6 +311,17 @@ def export_model(
     else:
         target_models = compiled_models
 
+    # 4b. Compile each context binary into an ONNX file (precompiled_qnn_onnx only).
+    precompiled_onnx_compile_jobs: ComponentGroup[hub.client.CompileJob] | None = (
+        export_intermediates.precompiled_onnx_compile_jobs
+    )
+    if target_runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+        if precompiled_onnx_compile_jobs is None:
+            precompiled_onnx_compile_jobs = run_collection_precompiled_onnx_compile(
+                target_models, device, model_name, target_runtime
+            )
+        target_models = get_target_models(precompiled_onnx_compile_jobs)
+
     inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
 
     # 5. Run on-device inference per component, which also collects profile metrics.
@@ -376,7 +391,7 @@ def export_model(
                     print_result=True,
                 )
         print_tool_versions(tool_versions, tool_versions_from_inference)
-        demo_jobs = link_jobs or compile_jobs
+        demo_jobs = precompiled_onnx_compile_jobs or link_jobs or compile_jobs
         if manifest.has_on_target_demo and demo_jobs:
             print_on_target_demo_cmd(
                 list(demo_jobs.values()),
@@ -396,6 +411,7 @@ def export_model(
         quantize_jobs=quantize_jobs or None,
         compile_jobs=compile_jobs or None,
         link_jobs=link_jobs or None,
+        precompiled_onnx_compile_jobs=precompiled_onnx_compile_jobs or None,
         inference_jobs=inference_jobs or None,
         download_path=download_path,
         tool_versions=tool_versions,

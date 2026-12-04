@@ -50,6 +50,7 @@ class ExportResult:
     quantize_job: hub.QuantizeJob | None = None
     inference_job: hub.InferenceJob | None = None
     link_job: hub.LinkJob | None = None
+    precompiled_onnx_compile_job: hub.CompileJob | None = None
     download_path: Path | None = None
     tool_versions: ToolVersions | None = None
     metadata: ModelMetadata | None = None
@@ -77,6 +78,7 @@ class CollectionExportResult:
     quantize_jobs: ComponentGroup[hub.QuantizeJob] | None = None
     compile_jobs: ComponentGroup[hub.CompileJob] | None = None
     link_jobs: ComponentGroup[hub.LinkJob] | None = None
+    precompiled_onnx_compile_jobs: ComponentGroup[hub.CompileJob] | None = None
     inference_jobs: ComponentGroup[hub.InferenceJob] | None = None
     download_path: Path | None = None
     tool_versions: ToolVersions | None = None
@@ -117,8 +119,10 @@ class ExportIntermediates:
     field must cover every component/graph being built. Only the model fields
     have CLI flags (--quantized-model-id, --compiled-model-id).
 
-    ``compiled_model`` is the compile job's output, before linking. For
-    runtimes that link, the linked model comes from ``link_job``.
+    ``compiled_model`` is the compile job's output, before linking. For runtimes
+    that link, the linked model comes from ``link_job``, and for
+    precompiled_qnn_onnx the runnable model comes from
+    ``precompiled_onnx_compile_job``.
     """
 
     source_model: hub.Model | None = None
@@ -128,6 +132,7 @@ class ExportIntermediates:
     quantize_job: hub.QuantizeJob | None = None
     compile_job: hub.CompileJob | None = None
     link_job: hub.LinkJob | None = None
+    precompiled_onnx_compile_job: hub.CompileJob | None = None
     inference_job: hub.InferenceJob | None = None
 
 
@@ -153,6 +158,7 @@ class CollectionExportIntermediates:
     quantize_jobs: ComponentGroup[hub.QuantizeJob] | None = None
     compile_jobs: ComponentGroup[hub.CompileJob] | None = None
     link_jobs: ComponentGroup[hub.LinkJob] | None = None
+    precompiled_onnx_compile_jobs: ComponentGroup[hub.CompileJob] | None = None
     inference_jobs: ComponentGroup[hub.InferenceJob] | None = None
 
 
@@ -181,6 +187,10 @@ _MODEL_JOB_FIELDS = (
 )
 _COMPILE_FIELDS = ("compiled_model", "compiled_models", "compile_job", "compile_jobs")
 _LINK_FIELDS = ("link_job", "link_jobs")
+_PRECOMPILED_ONNX_FIELDS = (
+    "precompiled_onnx_compile_job",
+    "precompiled_onnx_compile_jobs",
+)
 _INFERENCE_FIELDS = ("inference_job", "inference_jobs")
 
 
@@ -195,6 +205,7 @@ def _component_of(key: Any) -> Any:
 def validate_export_intermediates(
     intermediates: ExportIntermediatesT,
     uses_hub_link: bool,
+    uses_precompiled_onnx: bool = False,
     keys: Iterable[Any] | None = None,
     quantize_keys: Iterable[Any] | None = None,
 ) -> None:
@@ -204,11 +215,13 @@ def validate_export_intermediates(
 
     * A stage's model and job are never both supplied.
     * A link job comes with the compile asset it linked.
-    * An inference job comes with the compile asset and, for runtimes that
-      link, the link job it ran on.
+    * A precompiled-ONNX compile job comes with the link job it consumed.
+    * An inference job comes with the compile asset and, where the runtime has
+      them, the link and precompiled-ONNX compile jobs it ran on.
     * A supplied per-component or per-graph field covers all of `keys` (the
-      components, or the (component, graph) pairs, being built). Link jobs
-      are per component. Quantize fields cover `quantize_keys` instead.
+      components, or the (component, graph) pairs, being built). Link and
+      precompiled-ONNX compile jobs are per component. Quantize fields cover
+      `quantize_keys` instead.
     """
     for model_names, job_names in _MODEL_JOB_FIELDS:
         models = _supplied(intermediates, model_names)
@@ -220,17 +233,33 @@ def validate_export_intermediates(
 
     has_compile = bool(_supplied(intermediates, _COMPILE_FIELDS))
     has_link = bool(_supplied(intermediates, _LINK_FIELDS))
+    has_precompiled_onnx = bool(_supplied(intermediates, _PRECOMPILED_ONNX_FIELDS))
     if has_link and not has_compile:
         raise ValueError(
             "export_intermediates sets a link job without the compile asset it linked; "
             "the compile stage would rerun."
         )
-    if _supplied(intermediates, _INFERENCE_FIELDS) and (
-        not has_compile or (uses_hub_link and not has_link)
-    ):
+    if has_precompiled_onnx and not has_link:
         raise ValueError(
-            "export_intermediates sets an inference job without the compile asset"
-            + (" and link job" if uses_hub_link else "")
+            "export_intermediates sets a precompiled ONNX compile job without the "
+            "link job it consumed; the link stage would rerun."
+        )
+    missing_stages = [
+        name
+        for name, absent in (
+            ("compile asset", not has_compile),
+            ("link job", uses_hub_link and not has_link),
+            (
+                "precompiled ONNX compile job",
+                uses_precompiled_onnx and not has_precompiled_onnx,
+            ),
+        )
+        if absent
+    ]
+    if _supplied(intermediates, _INFERENCE_FIELDS) and missing_stages:
+        raise ValueError(
+            "export_intermediates sets an inference job without the "
+            + " and ".join(missing_stages)
             + " it ran on; the earlier stages would rerun."
         )
 
@@ -240,6 +269,9 @@ def validate_export_intermediates(
         "compiled_models": keys,
         "inference_jobs": keys,
         "link_jobs": list(dict.fromkeys(_component_of(k) for k in keys)),
+        "precompiled_onnx_compile_jobs": list(
+            dict.fromkeys(_component_of(k) for k in keys)
+        ),
         "quantize_jobs": list(quantize_keys or []),
         "quantized_models": list(quantize_keys or []),
     }

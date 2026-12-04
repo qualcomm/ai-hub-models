@@ -37,6 +37,7 @@ from qai_hub_models.utils.export.context import (
 from qai_hub_models.utils.export.download import download_model_bundle
 from qai_hub_models.utils.export.inference import run_inference
 from qai_hub_models.utils.export.link import run_link
+from qai_hub_models.utils.export.precompiled_onnx import run_precompiled_onnx_compile
 from qai_hub_models.utils.export.quantize import run_quantize
 from qai_hub_models.utils.export.result import (
     ExportIntermediates,
@@ -85,6 +86,7 @@ def export_model(
         2. Quantize the model (skipped for float)
         3. Compile the (possibly quantized) source model to the target runtime
         4. Link the compiled DLC to a context binary (AOT runtimes only)
+        4b. Compile the context binary into an ONNX file (precompiled_qnn_onnx only)
         5. Run on-device inference on sample inputs, profiling at the same time
         6. Extract the SDK / runtime versions used by the jobs
         7. Download the compiled asset locally
@@ -116,8 +118,8 @@ def export_model(
     skip_compiling
         If set, skips compiling the model to an on-device format.
     skip_linking
-        If set, stops after compiling -- skips linking (AOT runtimes only)
-        and everything after it.
+        If set, stops after compiling -- skips linking (AOT runtimes only),
+        the trailing precompiled-ONNX compile, and everything after them.
     skip_inferencing
         If set, skips the inference job entirely -- no outputs and no profile
         metrics.
@@ -171,7 +173,11 @@ def export_model(
 
     _, chipset = get_device_and_chipset_name(device)
     export_intermediates = export_intermediates or ExportIntermediates()
-    validate_export_intermediates(export_intermediates, target_runtime.uses_hub_link)
+    validate_export_intermediates(
+        export_intermediates,
+        target_runtime.uses_hub_link,
+        target_runtime == TargetRuntime.PRECOMPILED_QNN_ONNX,
+    )
 
     # 1. Instantiate the PyTorch model. Upload it only if no compiled or
     # quantized asset was supplied; the upload is the most expensive setup step.
@@ -267,6 +273,18 @@ def export_model(
             assert compile_job is not None
             target_model = get_target_models(compile_job)
 
+    # 4b. Compile the context binary into an ONNX file (precompiled_qnn_onnx only).
+    precompiled_onnx_compile_job: hub.client.CompileJob | None = (
+        export_intermediates.precompiled_onnx_compile_job
+    )
+    if needs_target_model and target_runtime == TargetRuntime.PRECOMPILED_QNN_ONNX:
+        if precompiled_onnx_compile_job is None:
+            assert target_model is not None
+            precompiled_onnx_compile_job = run_precompiled_onnx_compile(
+                target_model, device, model_name, target_runtime
+            )
+        target_model = get_target_models(precompiled_onnx_compile_job)
+
     inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
 
     # 5. Run on-device inference, which also collects profile metrics.
@@ -331,7 +349,7 @@ def export_model(
                 print_result=True,
             )
         print_tool_versions(tool_versions, tool_versions_from_inference)
-        demo_job = link_job or compile_job
+        demo_job = precompiled_onnx_compile_job or link_job or compile_job
         if manifest.has_on_target_demo and demo_job is not None:
             print_on_target_demo_cmd(demo_job, source_dir, device)
         if download_path is not None:
@@ -347,6 +365,7 @@ def export_model(
         quantize_job=quantize_job,
         compile_job=compile_job,
         link_job=link_job,
+        precompiled_onnx_compile_job=precompiled_onnx_compile_job,
         inference_job=inference_job,
         download_path=download_path,
         tool_versions=tool_versions,

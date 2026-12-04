@@ -117,9 +117,14 @@ def compile_model_from_args(
         )
     if isinstance(export_output, CollectionExportResult):
         assert export_output.compile_jobs is not None
-        # For AOT runtimes the runnable artifact is the linked context binary,
-        # not the unlinked compiled DLC. Fall back to compile jobs for JIT.
-        jobs = export_output.link_jobs or export_output.compile_jobs
+        # For AOT runtimes the runnable artifact is the linked context binary
+        # (ONNX-wrapped for precompiled_qnn_onnx), not the unlinked compiled
+        # DLC. Fall back to compile jobs for JIT.
+        jobs = (
+            export_output.precompiled_onnx_compile_jobs
+            or export_output.link_jobs
+            or export_output.compile_jobs
+        )
         if component is not None:
             target_model = jobs[component].get_target_model()
             assert target_model is not None
@@ -130,7 +135,11 @@ def compile_model_from_args(
             assert model is not None
             target_model_list.append(model)
         return target_model_list
-    job = export_output.link_job or export_output.compile_job
+    job = (
+        export_output.precompiled_onnx_compile_job
+        or export_output.link_job
+        or export_output.compile_job
+    )
     target_model = job.get_target_model()
     assert target_model is not None
     return target_model
@@ -289,6 +298,29 @@ class AsyncInferenceJobResult:
         return tuple(output_torch)
 
 
+def originating_compile_job(model: hub.Model) -> hub.CompileJob | None:
+    """
+    The compile job whose options and shapes describe `model`'s I/O.
+
+    AOT runtimes stack jobs on top of that compile job: a link job consolidates
+    DLCs into a context binary, and precompiled_qnn_onnx adds a further compile
+    job that turns the binary into an ONNX file. Neither carries compile options
+    or input specs of its own, so both are followed back to the DLC compile job.
+    A link job's inputs all come from the same source model, so the first is enough.
+    """
+    producer = model.get_producer()
+    while producer is not None:
+        if isinstance(producer, hub.LinkJob):
+            producer = producer.models[0].get_producer()
+        elif isinstance(producer, hub.CompileJob):
+            if producer.model.model_type != hub.SourceModelType.QNN_CONTEXT_BINARY:
+                return producer
+            producer = producer.model.get_producer()
+        else:
+            return None
+    return None
+
+
 class AsyncInferenceJobModel:
     """
     Class that behaves like a pytorch model except when called, it runs an
@@ -328,23 +360,11 @@ class AsyncInferenceJobModel:
         self.channel_last_input, self.channel_last_output = [], []
         compile_output_names = None
         producer = self.model.get_producer()
-        if isinstance(producer, (hub.CompileJob, hub.QuantizeJob)):
+        if isinstance(producer, hub.QuantizeJob):
             self.input_names = self.input_names or list(producer.shapes)
-        elif isinstance(producer, hub.LinkJob) and isinstance(
-            producer.models[0].get_producer(), hub.CompileJob
-        ):
-            self.input_names = self.input_names or list(
-                cast(hub.CompileJob, producer.models[0].get_producer()).shapes
-            )
-        if isinstance(producer, (hub.CompileJob, hub.LinkJob)):
-            if isinstance(producer, hub.LinkJob) and isinstance(
-                producer.models[0].get_producer(), hub.CompileJob
-            ):
-                compile_options = parse_compile_options(
-                    cast(hub.CompileJob, producer.models[0].get_producer())
-                )
-            elif isinstance(producer, hub.CompileJob):
-                compile_options = parse_compile_options(producer)
+        elif (compile_job := originating_compile_job(self.model)) is not None:
+            self.input_names = self.input_names or list(compile_job.shapes)
+            compile_options = parse_compile_options(compile_job)
             self.channel_last_input = compile_options.channel_last_input or []
             self.channel_last_output = compile_options.channel_last_output or []
             compile_output_names = compile_options.output_names or []
@@ -407,30 +427,17 @@ class AsyncInferenceJobModel:
             )
         if producer._job_type == hub.JobType.QUANTIZE:
             return workbench_to_qihm_input_spec(cast(hub.QuantizeJob, producer).shapes)
-        if producer._job_type == hub.JobType.COMPILE:
-            target_shapes = cast(hub.CompileJob, producer).get_target_shapes()
-            assert target_shapes is not None
-            out = workbench_to_qihm_input_spec(
-                {name: target_shapes[name] for name in self.input_names}
+        compile_job = originating_compile_job(self.model)
+        if compile_job is None:
+            raise NotImplementedError(
+                f"Can't extract shapes from producer job of type {producer.job_type}"
             )
-            return transpose_channel_last_to_first_input_specs(
-                out, self.channel_last_input
-            )
-        if producer._job_type == hub.JobType.LINK:
-            target_shapes = cast(
-                hub.CompileJob,
-                cast(hub.LinkJob, producer).models[0].get_producer(),
-            ).get_target_shapes()
-            assert target_shapes is not None
-            out = workbench_to_qihm_input_spec(
-                {name: target_shapes[name] for name in self.input_names}
-            )
-            return transpose_channel_last_to_first_input_specs(
-                out, self.channel_last_input
-            )
-        raise NotImplementedError(
-            f"Can't extract shapes from producer job of type {producer.job_type}"
+        target_shapes = compile_job.get_target_shapes()
+        assert target_shapes is not None
+        out = workbench_to_qihm_input_spec(
+            {name: target_shapes[name] for name in self.input_names}
         )
+        return transpose_channel_last_to_first_input_specs(out, self.channel_last_input)
 
 
 class InferenceJobModel(ExecutableModelProtocol):

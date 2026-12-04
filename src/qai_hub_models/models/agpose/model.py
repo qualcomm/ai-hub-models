@@ -300,7 +300,9 @@ class AGPoseBackbone(BaseModel):
         opts = super().get_hub_compile_options(
             target_runtime, precision, other_compile_options, device, context_graph_name
         )
+        # precompiled_qnn_onnx compiles to DLC and links, so it needs these too.
         if target_runtime in (
+            TargetRuntime.PRECOMPILED_QNN_ONNX,
             TargetRuntime.QNN_CONTEXT_BINARY,
             TargetRuntime.QNN_DLC,
             TargetRuntime.TFLITE,
