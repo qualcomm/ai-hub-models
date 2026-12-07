@@ -39,9 +39,8 @@ Filtering rules:
     the broader exclude-list approach in _common.py — the agent path is
     narrower on purpose.
   - Dependabot PRs are skipped.
-  - GitHub items are pulled from GITHUB_REPOS with a longer lookback than
-    Slack, so an unanswered issue keeps being reminded instead of aging out
-    after the Slack window.
+  - Slack and GitHub both use a long lookback (30 days in the workflow), so an
+    unanswered thread keeps being reminded instead of aging out after a few days.
 
 Usage:
     export SLACK_BOT_TOKEN=xoxb-***

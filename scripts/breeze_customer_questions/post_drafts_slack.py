@@ -35,6 +35,10 @@ logger = logging.getLogger(__name__)
 
 REMIND_STATUSES = {"no-reply", "ack-only"}
 
+# Slack is scraped 30 days back so unanswered threads keep being reminded; answered
+# ones are listed only for the first 2 days, as before, instead of every day for a month.
+ANSWERED_SLACK_MAX_AGE_HOURS = 48
+
 # Slack message hard cap is 40k chars; leave headroom. If the bullet list
 # overruns this, we truncate with a pointer to the workflow artifact.
 MAX_MESSAGE_CHARS = 3500
@@ -193,6 +197,14 @@ def _message_text(
     return text
 
 
+def _is_stale_answered_slack(item: dict[str, Any]) -> bool:
+    return (
+        str(item.get("status", "")).lower() == "answered"
+        and str(item.get("question_id", "")).startswith("slack-")
+        and (item.get("age_hours") or 0) > ANSWERED_SLACK_MAX_AGE_HOURS
+    )
+
+
 def _tally(items: list[dict[str, Any]]) -> dict[str, int]:
     out: dict[str, int] = {}
     for item in items:
@@ -246,6 +258,9 @@ def main() -> None:
     if not isinstance(items, list):
         logger.error("input JSON missing 'drafts' list")
         sys.exit(1)
+    items = [
+        d for d in items if not (isinstance(d, dict) and _is_stale_answered_slack(d))
+    ]
 
     totals = _tally([d for d in items if isinstance(d, dict)])
     reminders = [
