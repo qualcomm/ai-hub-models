@@ -264,6 +264,66 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
     assert {p for (p, _, _), _a in iter_assets(written[0])} == {Precision.q4_0}
 
 
+@pytest.mark.parametrize(
+    ("test_devices", "kept_chipsets"),
+    [
+        ("all", {"qualcomm-snapdragon-8gen1"}),
+        ("all,cs_8_gen_3", {"qualcomm-snapdragon-8gen1", "qualcomm-snapdragon-8gen3"}),
+    ],
+)
+def test_committed_assets_for_excluded_devices_are_dropped(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    test_devices: str,
+    kept_chipsets: set[str],
+) -> None:
+    """cs_8_gen_3 left the sweep (include_in_all=False), so it is never in scope and its
+    committed 10/06 context binaries shipped in v0.68.0; only an explicit run keeps them.
+    """
+    binary = {ScorecardInferencePath.QNN_CONTEXT_BINARY: _asset(s3_key="s3/a.zip")}
+    committed = _make_assets(
+        {
+            Precision.float: {
+                "chipset": {
+                    "qualcomm-snapdragon-8gen1": binary,
+                    "qualcomm-snapdragon-8gen3": binary,
+                }
+            }
+        }
+    )
+    assets_yaml = tmp_path / "release-assets.yaml"
+    ScorecardAssetYaml(models={"whisper_tiny": ModelReleaseAssets()}).to_yaml(
+        assets_yaml
+    )
+    monkeypatch.setenv("QAIHM_TEST_DEVICES", test_devices)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "collect_scorecard_assets_results",
+            "--models",
+            "whisper_tiny",
+            "--release-assets-yaml",
+            str(assets_yaml),
+        ],
+    )
+    written: list[ModelReleaseAssets] = []
+
+    def _capture(assets: ModelReleaseAssets, _model_id: str) -> Path:
+        written.append(assets)
+        return tmp_path / "out.yaml"
+
+    monkeypatch.setattr(mod, "get_model_release_assets", lambda *_a, **_k: committed)
+    monkeypatch.setattr(mod, "write_model_release_assets", _capture)
+    monkeypatch.setattr(mod, "_release_assets_scope", lambda *_a: set())
+    monkeypatch.setattr(mod, "update_model_publish_status", lambda _m: False)
+
+    mod.main()
+
+    assert len(written) == 1
+    assert {c for (_, c, _), _a in iter_assets(written[0])} == kept_chipsets
+
+
 X_ELITE = "qualcomm-snapdragon-x-elite"
 X_PLUS = "qualcomm-snapdragon-x-plus-8-core"
 

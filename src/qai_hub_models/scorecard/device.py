@@ -196,6 +196,31 @@ class ScorecardDevice(HubDeviceAttributes):
         """Get 'canary' devices used in for continuous integration testing."""
         return {ScorecardDevice.get(device_name) for device_name in CANARY_DEVICES}
 
+    @classmethod
+    def excluded_devices(cls) -> set[ScorecardDevice]:
+        """Devices left out of the ``ALL`` sweep that this run didn't explicitly enable."""
+        return {
+            device
+            for device in cls.all_devices(
+                include_universal=False, check_available_in_hub=False
+            )
+            if not device.include_in_all and not device.enabled
+        }
+
+    @classmethod
+    def excluded_chipsets(cls) -> set[str]:
+        """Chipsets that only excluded devices produce assets for."""
+        excluded = cls.excluded_devices()
+        kept = {
+            peer
+            for device in cls.all_devices(
+                include_universal=False, check_available_in_hub=False
+            )
+            if device not in excluded
+            for peer in compute_peer_chipsets(device.chipset)
+        }
+        return {device.chipset for device in excluded} - kept
+
     def __init__(
         self,
         name: str,

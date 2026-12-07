@@ -396,6 +396,26 @@ class QAIHMModelPerf:
             and key.path.runtime.is_aot_compiled != requires_aot_prepare
         )
 
+    def drop_entries_for_excluded_devices(
+        self, only_components: set[str] | None = None
+    ) -> None:
+        """
+        Delete entries for devices removed from the scorecard sweep (``include_in_all=False``).
+
+        The scoped merge never puts those devices in scope again, so their last
+        numbers would otherwise ship in every release.
+
+        Parameters
+        ----------
+        only_components
+            Restrict the drop to these component names (see ``drop_entries_in_scope``).
+        """
+        excluded = ScorecardDevice.excluded_devices()
+        self.drop_entries(
+            lambda key: key.device in excluded
+            and (only_components is None or key.component in only_components)
+        )
+
     def drop_chipsets_without_assets(self, model_id: str) -> None:
         """
         Drop claimed chipsets this model ships no context binary for.
@@ -418,6 +438,8 @@ class QAIHMModelPerf:
             asset_chipsets |= compute_peer_chipsets(asset.chipset)
         if not asset_chipsets:
             return
+        # Collection drops excluded devices' assets in a later step, so they can't back a claim.
+        asset_chipsets -= ScorecardDevice.excluded_chipsets()
 
         supported_chipsets = set(self.supported_chipsets) & asset_chipsets
         self.supported_chipsets[:] = sorted_chipsets(supported_chipsets)

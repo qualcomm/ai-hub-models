@@ -57,6 +57,15 @@ def test_drop_chipsets_without_assets_skips_universal_assets() -> None:
     assert list(perf.supported_chipsets) == before
 
 
+def test_drop_chipsets_without_assets_ignores_excluded_device_assets() -> None:
+    """Collection drops cs_8_gen_3's assets after this step, so they can't back a claim."""
+    perf = QAIHMModelPerf.from_model(AOT_MODEL)
+    perf.supported_chipsets.append("qualcomm-snapdragon-8gen3")
+    perf.drop_chipsets_without_assets(AOT_MODEL)
+    assert "qualcomm-snapdragon-8gen3" not in perf.supported_chipsets
+    assert "qualcomm-snapdragon-8gen1" in perf.supported_chipsets
+
+
 def test_drop_chipsets_without_assets_is_idempotent() -> None:
     perf = QAIHMModelPerf.from_model(AOT_MODEL)
     perf.drop_chipsets_without_assets(AOT_MODEL)
@@ -123,6 +132,18 @@ def test_drop_entries_with_mismatched_aot(
         assert _paths(perf, component) == kept
         devices = {key.device for key in perf.entries if key.component == component}
         assert devices == {cs_x_elite, other}
+
+
+def test_drop_entries_for_excluded_devices() -> None:
+    """cs_8_gen_3 left the sweep, so its last numbers must not ship in every release."""
+    excluded = ScorecardDevice.get("Samsung Galaxy S24")
+    perf = _mixed_perf(cs_x_elite, excluded)
+    perf.drop_entries_for_excluded_devices(only_components={"A"})
+    assert {k.device for k in perf.entries if k.component == "A"} == {cs_x_elite}
+    assert {k.device for k in perf.entries if k.component == "B"} == {
+        cs_x_elite,
+        excluded,
+    }
 
 
 def test_drop_entries_with_mismatched_aot_respects_component_filter() -> None:

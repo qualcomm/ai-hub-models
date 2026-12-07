@@ -12,7 +12,7 @@ from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
-from qai_hub_models.scorecard.device import compute_peer_chipsets
+from qai_hub_models.scorecard.device import ScorecardDevice, compute_peer_chipsets
 from qai_hub_models.scorecard.envvars import (
     ArtifactsDirEnvvar,
     DeploymentEnvvar,
@@ -41,6 +41,7 @@ from qai_hub_models.utils._release_asset_helpers import (
     add_peer_chipset_assets,
     drop_entries_in_scope,
     has_ephemeral_s3_keys,
+    iter_assets,
     merge_assets,
     write_model_release_assets,
 )
@@ -136,6 +137,9 @@ def main() -> None:
                 manifest, component_names_yaml, graph_names_yaml
             )
             merged = get_model_release_assets(model_id)
+            # Devices removed from the sweep are never in scope again; drop their stale assets.
+            excluded_chipsets = ScorecardDevice.excluded_chipsets()
+            scope |= {k for k, _ in iter_assets(merged) if k[1] in excluded_chipsets}
             drop_entries_in_scope(merged, scope)
 
             scorecard_model_assets = scorecard_assets.models.get(model_id)
