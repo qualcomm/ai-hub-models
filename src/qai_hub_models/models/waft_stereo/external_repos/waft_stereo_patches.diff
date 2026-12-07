@@ -16,3 +16,70 @@ diff --git a/model/iterative/vit.py b/model/iterative/vit.py
          )
          if r is not None:
              self.blks = nn.ModuleList()
+
+diff --git a/model/utils.py b/model/utils.py
+--- a/model/utils.py
++++ b/model/utils.py
+@@ -61,10 +61,52 @@ def meshgrid(img):
+     return grid
+ 
+-def disp_warp(feature, disp, padding_mode='border'):
++def disp_warp(feature, disp, padding_mode='zeros'):
++    # Only 'zeros' is implemented below (weights use unclamped ix/iy, so
++    # 'border' clamping semantics would differ); the only caller passes it.
+-    grid = meshgrid(feature)  # [B, C, H, W] in image scale
+-    # Note that -disp here
+-    offset = torch.cat((-disp, torch.zeros_like(disp)), dim=1)  # [B, 2, H, W]
+-    sample_grid = grid + offset
+-    sample_grid = normalize_coords(sample_grid)  # [B, H, W, 2] in [-1, 1]
+-    warped_feature = F.grid_sample(feature, sample_grid, mode='bilinear', padding_mode=padding_mode)
+-    return warped_feature
+\ No newline at end of file
++    # --- Begin Qualcomm modification ---
++    # F.grid_sample lowers to a rank-6 Gather intermediate that HTP's graph
++    # composer rejects. Keep rank <= 4; don't switch back to F.grid_sample.
++    n, c, h, w = feature.shape
++    # Coordinates/weights are computed in fp32: fp16 only resolves steps of
++    # 0.125 for values in [128, 256), which would quantize the bilinear
++    # weights at w=160. Weights are cast back to feature.dtype before the gather.
++    x_range = torch.arange(w, device=feature.device, dtype=torch.float32).view(1, 1, w).expand(n, h, w)
++    y_range = torch.arange(h, device=feature.device, dtype=torch.float32).view(1, h, 1).expand(n, h, w)
++    sample_x = x_range - disp[:, 0].to(torch.float32)
++    sample_y = y_range
++
++    ix = sample_x * (w / (w - 1)) - 0.5
++    iy = sample_y * (h / (h - 1)) - 0.5
++
++    ix0 = torch.floor(ix)
++    iy0 = torch.floor(iy)
++    ix1 = ix0 + 1
++    iy1 = iy0 + 1
++
++    wx1 = (ix - ix0).to(feature.dtype)
++    wx0 = 1.0 - wx1
++    wy1 = (iy - iy0).to(feature.dtype)
++    wy0 = 1.0 - wy1
++
++    feat_flat = feature.reshape(n, c, h * w)
++    warped_feature = torch.zeros_like(feature)
++
++    for ix_c, iy_c, weight in (
++        (ix0, iy0, wx0 * wy0),
++        (ix1, iy0, wx1 * wy0),
++        (ix0, iy1, wx0 * wy1),
++        (ix1, iy1, wx1 * wy1),
++    ):
++        valid = (ix_c >= 0) & (ix_c <= w - 1) & (iy_c >= 0) & (iy_c <= h - 1)
++        ix_clamped = ix_c.clamp(0, w - 1)
++        iy_clamped = iy_c.clamp(0, h - 1)
++        # Cast to int64 before the multiply-add so index arithmetic is exact.
++        flat_idx = iy_clamped.to(torch.int64) * w + ix_clamped.to(torch.int64)
++        flat_idx = flat_idx.view(n, 1, h * w).expand(n, c, h * w)
++        sampled = feat_flat.gather(2, flat_idx).view(n, c, h, w)
++        if padding_mode == 'zeros':
++            sampled = sampled.masked_fill(~valid.unsqueeze(1), 0.0)
++        warped_feature = warped_feature + sampled * weight.unsqueeze(1)
++
++    return warped_feature
++    # --- End Qualcomm modification ---
+\ No newline at end of file

@@ -2,7 +2,7 @@ description: WAFT-Stereo estimates per-pixel disparity from a rectified stereo p
 disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_accuracy_failure: On-device D1-all 51.17% on 40 KITTI-2015 samples vs torch baseline 12.96% (~38.2pp gap, well outside the 10pp threshold)
+  scorecard_failure: 'Regression module profile fails on device with a memory allocation error (jgn4e6rvp)'
 - precision: PRECISION_MIXED_WITH_FLOAT
   runtime: RUNTIME_TFLITE
   scorecard_failure: 'Hub TFLite converter rejects the uint16 QuantizeLinear on the w8a16 encoder input (jp46nw6l5)'
@@ -28,7 +28,7 @@ numerics_benchmark:
   metric_name: D1
   source: AI Hub Models Reference Eval
   unit: D1-all
-  value: 12.96
+  value: 11.87
 research_paper: https://arxiv.org/abs/2603.24836
 research_paper_title: 'WAFT-Stereo: Warping-Alone Field Transforms for Stereo Matching'
 source_repo: https://github.com/princeton-vl/WAFT-Stereo

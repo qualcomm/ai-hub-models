@@ -10,6 +10,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 import torch
+import torch.nn.functional as F
 from PIL import Image
 
 from qai_hub_models.models.templates.corevision.image_processing import (
@@ -24,6 +25,9 @@ from qai_hub_models.models.waft_stereo.demo import (
 )
 from qai_hub_models.models.waft_stereo.demo import main as demo_main
 from qai_hub_models.models.waft_stereo.evaluator import WaftStereoD1Evaluator
+from qai_hub_models.models.waft_stereo.external_repos.waft_stereo.model.utils import (
+    disp_warp,
+)
 from qai_hub_models.models.waft_stereo.model import (
     WaftStereo,
     WaftStereoClassification,
@@ -58,6 +62,48 @@ def run_source_model(
     disp_pred = undo_resize_pad(disp_pred, (w, h), scale, padding)
     disp_pred = disp_pred / scale
     return disp_pred.squeeze().numpy().astype(np.float32)
+
+
+def _disp_warp_upstream_reference(
+    feature: torch.Tensor, disp: torch.Tensor
+) -> torch.Tensor:
+    """Inlined copy of upstream's original disp_warp (meshgrid +
+    normalize_coords + F.grid_sample, padding_mode='zeros'), predating the
+    gather-based rewrite in waft_stereo_patches.diff. Kept independent of the
+    patched repo so it can actually catch a regression in that rewrite.
+    """
+    b, _, h, w = feature.shape
+    x_range = torch.arange(0, w).view(1, 1, w).expand(1, h, w).type_as(feature)
+    y_range = torch.arange(0, h).view(1, h, 1).expand(1, h, w).type_as(feature)
+    grid = torch.cat((x_range, y_range), dim=0).unsqueeze(0).expand(b, 2, h, w)
+
+    offset = torch.cat((-disp, torch.zeros_like(disp)), dim=1)
+    sample_grid = (grid + offset).clone()
+    sample_grid[:, 0, :, :] = 2 * (sample_grid[:, 0, :, :].clone() / (w - 1)) - 1
+    sample_grid[:, 1, :, :] = 2 * (sample_grid[:, 1, :, :].clone() / (h - 1)) - 1
+    sample_grid = sample_grid.permute((0, 2, 3, 1))
+
+    return F.grid_sample(feature, sample_grid, mode="bilinear", padding_mode="zeros")
+
+
+def test_disp_warp_matches_upstream_grid_sample() -> None:
+    """run_source_model builds WAFT from the patched repo, so it compares the
+    patched disp_warp against itself and can't catch a regression from
+    F.grid_sample. Compare directly against the inlined original instead.
+    """
+    rng = np.random.default_rng(0)
+    n, c, h, w = 2, 4, 12, 16
+    feature = torch.from_numpy(rng.standard_normal((n, c, h, w)).astype(np.float32))
+    # Displacements large enough to push some samples out of bounds in both
+    # directions, exercising zero-padding at the boundary.
+    disp = torch.from_numpy(rng.uniform(-w, w, (n, 1, h, w)).astype(np.float32))
+
+    expected = _disp_warp_upstream_reference(feature, disp)
+    actual = disp_warp(feature, disp, padding_mode="zeros")
+
+    assert_most_close(
+        expected.numpy(), actual.numpy(), diff_tol=1e-3, rtol=1e-3, atol=1e-5
+    )
 
 
 def _run_test(
