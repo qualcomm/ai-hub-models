@@ -1586,7 +1586,7 @@ def apply_patches(
         cast(Any, _transformer_upstream).MSDeformAttn = MSDeformAttn
 
         # P11: see module docstring.
-        _UpstreamTransformerEncoder.forward = TransformerEncoder_forward  # type: ignore[assignment]
+        cast(Any, _UpstreamTransformerEncoder).forward = TransformerEncoder_forward
 
         # P12: see module docstring.
         _UpstreamTransformerDecoder.forward = TransformerDecoder_forward

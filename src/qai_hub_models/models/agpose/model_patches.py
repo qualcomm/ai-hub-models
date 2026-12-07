@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
-from typing import Any
+from typing import Any, cast
 
 import torch
 import torch.nn.functional as F
@@ -556,7 +556,9 @@ class NetBackbone(nn.Module):
         if self.cfg.rgb_backbone == "resnet":
             rgb_local = self.rgb_extractor(rgb)
         elif self.cfg.rgb_backbone == "dino":
-            dino_feature = self.rgb_extractor.forward_features(rgb)["x_prenorm"][:, 1:]  # type: ignore[operator]
+            dino_feature = cast(Any, self.rgb_extractor).forward_features(rgb)[
+                "x_prenorm"
+            ][:, 1:]
             f_dim = dino_feature.shape[-1]
             num_patches = int(dino_feature.shape[1] ** 0.5)
             dino_feature = dino_feature.reshape(

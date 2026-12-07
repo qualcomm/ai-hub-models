@@ -414,31 +414,15 @@ class PyTestModelTask(CompositeTask):
                         )
 
                 if run_mypy:
-                    mypy_commands = []
-                    # The venv holds an installed wheel, so tests that import it clone external repos
-                    # into the cache without linking them into this checkout. Link them here (cwd
-                    # first on sys.path selects the checkout), or mypy sees them as Any.
-                    if os.path.exists(
-                        os.path.join(
-                            PY_PACKAGE_MODELS_ROOT,
-                            model_name,
-                            "external_repos",
-                            "__init__.py",
-                        )
-                    ):
-                        mypy_commands.append(
-                            f'cd "{PY_PACKAGE_INSTALL_ROOT}" && python -m qai_hub_models.scripts.setup_external_repos -m {model_name}'
-                        )
-                    mypy_commands.append(
-                        f'cd "{PY_PACKAGE_INSTALL_ROOT}" && mypy --warn-unused-configs --config-file="{PY_PACKAGE_INSTALL_ROOT}/pyproject.toml" --package qai_hub_models.models.{model_name}'
-                    )
                     tasks.append(
                         RunCommandsWithVenvTask(
                             f"MyPy: {model_name}",
                             model_venv,
                             # MyPy errors on "unused #type: ignore" from unrelated model code, if run in a non-global environment.
                             # Therefore we run mypy only on the specific model folder for specific model environments.
-                            mypy_commands,
+                            [
+                                f'cd "{PY_PACKAGE_INSTALL_ROOT}" && mypy --warn-unused-configs --config-file="{PY_PACKAGE_INSTALL_ROOT}/pyproject.toml" --package qai_hub_models.models.{model_name}'
+                            ],
                             junit_xml_path=junit_xml_path,
                             junit_testsuite="pytest",
                             junit_name="mypy",

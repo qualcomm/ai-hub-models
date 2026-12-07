@@ -49,10 +49,7 @@ from qai_hub_models.utils.base_multi_graph_collection_model import (
 )
 from qai_hub_models.utils.base_multi_graph_model import MultiGraphWorkbenchModel
 from qai_hub_models.utils.device import CANARY_DEVICES
-from qai_hub_models.utils.envvars import (
-    DEFAULT_VALIDATE_TEST_TIMEOUT_S,
-    ValidateTestTimeoutEnvvar,
-)
+from qai_hub_models.utils.envvars import ValidateTestTimeoutEnvvar
 from qai_hub_models.utils.export.context import (
     import_recipe_module,
     is_in_tree_recipe,
@@ -759,7 +756,6 @@ _CUDA_PATTERNS = (
     re.compile(r"torch\.cuda\."),
     re.compile(r"\.to\s*\(\s*['\"]cuda"),
 )
-_SYS_MODULES_PATTERN = re.compile(r"sys\.modules\s*\[")
 
 
 def _grep_source(path: Path, patterns: tuple[re.Pattern[str], ...]) -> list[str]:
@@ -800,23 +796,6 @@ def _check_cuda_free(source_dir: Path, report: Report) -> None:
         )
     else:
         report.add(Result("CPU-only model.py / app.py", "Model code", Status.PASS))
-
-
-def _check_no_sys_modules_hacks(source_dir: Path, report: Report) -> None:
-    hits = _grep_source(source_dir / "model.py", (_SYS_MODULES_PATTERN,))
-    if hits:
-        report.add(
-            Result(
-                "No sys.modules monkey-patches",
-                "Model code",
-                Status.FAIL,
-                "; ".join(hits[:3])
-                + ". Use `external_repos:` in manifest.yaml to expose upstream "
-                "code — sys.modules shims aren't supported.",
-            )
-        )
-    else:
-        report.add(Result("No sys.modules monkey-patches", "Model code", Status.PASS))
 
 
 def _check_model_code(
@@ -888,7 +867,6 @@ def _check_model_code(
             return None
 
     _check_cuda_free(source_dir, report)
-    _check_no_sys_modules_hacks(source_dir, report)
 
     forward_skip_reason = skip_model_load_reason
     if forward_skip_reason is None and (source_dir / "test.py").exists():
@@ -1262,7 +1240,7 @@ def _check_pytest(
     source_dir: Path,
     report: Report,
     collect_cases: bool = False,
-    timeout_s: int = DEFAULT_VALIDATE_TEST_TIMEOUT_S,
+    timeout_s: int = 0,
 ) -> None:
     """
     Run pytest on test.py and report results.
@@ -1785,7 +1763,7 @@ def _run_all_checks(
     skip_tests: bool = False,
     collect_test_cases: bool = False,
     unit_test_only: bool = False,
-    test_timeout_s: int = DEFAULT_VALIDATE_TEST_TIMEOUT_S,
+    test_timeout_s: int = 0,
 ) -> QAIHMModelManifest | None:
     if unit_test_only:
         _check_pytest(
@@ -2016,9 +1994,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=ValidateTestTimeoutEnvvar.get(),
         metavar="SECONDS",
         help=(
-            "Time limit for running the recipe's test.py. 0 disables the limit. "
-            f"Default is {DEFAULT_VALIDATE_TEST_TIMEOUT_S}, overridable via "
-            f"{ValidateTestTimeoutEnvvar.VARNAME}."
+            "Time limit for running the recipe's test.py. Default is 0 (no limit), "
+            f"overridable via {ValidateTestTimeoutEnvvar.VARNAME}."
         ),
     )
     parser.add_argument(

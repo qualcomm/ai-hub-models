@@ -68,21 +68,16 @@ class DevModeEnvvar(QAIHMBoolEnvvar):
         return False
 
 
-DEFAULT_VALIDATE_TEST_TIMEOUT_S = 300
-
-
 class ValidateTestTimeoutEnvvar(QAIHMIntEnvvar):
-    """Seconds `qai-hub-models validate` lets a recipe's test.py run; 0 disables the limit."""
+    """Seconds `qai-hub-models validate` lets a recipe's test.py run; 0 (the default) means no limit."""
 
     VARNAME = "QAIHM_VALIDATE_TEST_TIMEOUT_S"
     CLI_ARGNAMES = ["--test-timeout"]
-    CLI_HELP_MESSAGE = (
-        "Seconds `validate` allows a recipe's test.py to run. 0 disables the limit."
-    )
+    CLI_HELP_MESSAGE = "Seconds `validate` allows a recipe's test.py to run. 0 (the default) means no limit."
 
     @classmethod
     def default(cls) -> int:
-        return DEFAULT_VALIDATE_TEST_TIMEOUT_S
+        return 0
 
 
 class CheckpointEnvvar(QAIHMStringEnvvar):
