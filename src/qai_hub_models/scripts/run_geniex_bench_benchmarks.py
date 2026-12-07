@@ -18,6 +18,7 @@ from pathlib import Path
 from qai_hub_models_cli.utils import download
 
 from qai_hub_models import Precision, QAIRTVersion, TargetRuntime
+from qai_hub_models.configs._info_yaml_enums import MODEL_USE_CASE
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.core.configs import get_model_release_assets
@@ -617,6 +618,7 @@ def _iter_work(
     results_dir: str,
     geniex_version: str | None,
     qairt_bundle: str | None = None,
+    run_perf: bool = True,
 ) -> Iterator[tuple[str, str, Precision, str, str, list[int], str | None]]:
     """Yield (plugin, model_id, precision, device_token, model_ref, ctx_list,
     llamacpp_quant) tuples for every model x precision x device combo.
@@ -653,6 +655,9 @@ def _iter_work(
         print(f"Devices: {devices}")
 
         for model_id in models:
+            if not run_perf and _skips_device_eval(model_id):
+                print(f"Skipping {model_id} on {plugin}: excluded from accuracy eval.")
+                continue
             if plugin == "qairt":
                 candidates = _qairt_precisions(model_id)
                 llamacpp_urls: dict[Precision, str] = {}
@@ -817,8 +822,19 @@ def _resolve_eval_items(args: argparse.Namespace) -> list[DeviceEvalItem] | None
     return load_device_eval_items(args.eval_dataset)
 
 
+def _skips_device_eval(model_id: str) -> bool:
+    # The device-eval datasets are text prompts, which ASR models (audio in) can't answer.
+    return (
+        QAIHMModelManifest.from_model(model_id).use_case
+        == MODEL_USE_CASE.SPEECH_RECOGNITION
+    )
+
+
 def _eval_prompts_for_device(
-    eval_items: list[DeviceEvalItem] | None, sd: ScorecardDevice, devices_setting: str
+    eval_items: list[DeviceEvalItem] | None,
+    model_id: str,
+    sd: ScorecardDevice,
+    devices_setting: str,
 ) -> list[DeviceEvalItem] | None:
     """Restrict the accuracy eval to the run's single accuracy device.
 
@@ -826,6 +842,8 @@ def _eval_prompts_for_device(
     same rule: cs_x_elite normally, or the one device the caller named when
     they named exactly one.
     """
+    if not eval_items or _skips_device_eval(model_id):
+        return None
     return eval_items if sd == resolve_llm_eval_device(devices_setting) else None
 
 
@@ -895,6 +913,7 @@ def _cmd_submit(args: argparse.Namespace) -> int:
         args.precisions,
         args.results_dir,
         args.geniex_version,
+        run_perf=args.run_perf,
     ):
         case_name = f"{model_id}/{plugin}/{precision}@{device_token}"
         try:
@@ -910,7 +929,7 @@ def _cmd_submit(args: argparse.Namespace) -> int:
                 args.jobs_file,
                 llamacpp_quant=llamacpp_quant,
                 eval_items=_eval_prompts_for_device(
-                    eval_items, _scorecard_device(device_token), args.devices
+                    eval_items, model_id, _scorecard_device(device_token), args.devices
                 ),
                 run_perf=args.run_perf,
                 qairt_version=qairt_version if plugin == "qairt" else None,
@@ -962,6 +981,7 @@ def _cmd_collect(args: argparse.Namespace) -> int:
         args.precisions,
         args.results_dir,
         args.geniex_version,
+        run_perf=args.run_perf,
     ):
         sd = _scorecard_device(device_token)
         runtime = "GENIEX_QAIRT" if plugin == "qairt" else "GENIEX_LLAMACPP"
@@ -1006,7 +1026,9 @@ def _cmd_collect(args: argparse.Namespace) -> int:
                 record=record,
                 save_dir_root=args.results_dir,
                 ctx_list=ctx_list,
-                eval_items=_eval_prompts_for_device(eval_items, sd, args.devices),
+                eval_items=_eval_prompts_for_device(
+                    eval_items, model_id, sd, args.devices
+                ),
                 run_perf=args.run_perf,
             )
         except Exception as e:
@@ -1141,6 +1163,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         args.results_dir,
         args.geniex_version,
         args.qairt_bundle,
+        run_perf=args.run_perf,
     ):
         sd = _scorecard_device(token)
         pending.append(
@@ -1152,7 +1175,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 model_ref,
                 ctx,
                 quant,
-                _eval_prompts_for_device(eval_items, sd, args.devices),
+                _eval_prompts_for_device(eval_items, model_id, sd, args.devices),
             )
         )
 
