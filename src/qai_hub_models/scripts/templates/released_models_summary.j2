@@ -1,0 +1,24 @@
+*Models in AI Hub Models {{ diff.release_version }}*, compared with {{ diff.previous_version }}
+
+*New ({{ diff.new | length }})*
+{% for model in diff.new %}
+• `{{ model.id }}` ({{ model.name }}){% if model.website_ok == false %} :warning: no website page yet (<{{ website_model_url.format(model_id=model.id) }}|HTTP {{ model.website_status }}>){% endif %}
+
+{% else %}
+• None
+{% endfor %}
+
+*Removed ({{ diff.removed | length }})*
+{% for model in diff.removed %}
+• `{{ model.id }}` ({{ model.name }}){% if model.website_ok == false %} :warning: website page is still live (<{{ website_model_url.format(model_id=model.id) }}|HTTP {{ model.website_status }}>){% endif %}
+
+{% else %}
+• None
+{% endfor %}
+{% if diff.unpublished %}
+
+*Merged but not published* (leave these out of the release notes)
+{% for model in diff.unpublished %}
+• `{{ model.id }}` ({{ model.status }})
+{% endfor %}
+{% endif %}

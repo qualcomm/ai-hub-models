@@ -43,6 +43,16 @@ agents:
       IMPORTANT: Soft recommendations only — never auto-assign or auto-label issues.
       IMPORTANT: Analyze BOTH perf regressions (2x+ slowdown) AND numerics regressions (accuracy drift).
 
+  # Release Model Check Agent
+  release-models-check:
+    enabled: true
+    custom_instructions: |
+      You help the release czar write accurate release notes for QAI Hub Models.
+      Follow .claude/skills/release-models-check/SKILL.md exactly.
+      Do NOT post to Slack or GitHub yourself — write the reply file per SKILL.md
+      Step 4 and a downstream job posts it in the Slack thread.
+      IMPORTANT: Only models in the "new" list of released_models.json shipped.
+
   # Model Onboarding Review Agents (one per lens)
   # Definitions: .agents/agents/<name>.md, rules: .agents/skills/model-onboarding-review/SKILL.md
   review-outside-model-work:

@@ -1,0 +1,212 @@
+##
+## Release - Verify Released Models (tetracode#22711)
+##
+## Lists the models the latest release added and removed, from what the releases
+## actually published (not model folders), and checks each model's
+## aihub.qualcomm.com page.
+##  - schedule (weekdays): during a release's first 14 days, posts only if a new
+##    model has no page or a removed model's page is still up.
+##  - workflow_dispatch: the release czar runs it after merging the website data
+##    PR. Always posts, and Breeze replies in the thread to double-check the list,
+##    explain what was held back, and draft the release-notes model lines.
+## Posts to #ai-hub-github-notify, or to #tungsten-debug with a [TEST] prefix in
+## test_mode.
+##
+
+name: Release - Verify Released Models
+
+on:
+  schedule:
+    - cron: '0 16 * * 1-5'  # Weekdays at 16:00 UTC (8am PST)
+
+  workflow_dispatch:
+    inputs:
+      test_mode:
+        description: "Test mode: post to #tungsten-debug with a [TEST] prefix (leave unchecked for production runs)"
+        required: false
+        type: boolean
+        default: false
+
+env:
+  PYTHONUNBUFFERED: 1
+  VENV_PATH: build/ci-envs/release-verify
+  # A scheduled run stays quiet once the latest release is older than this.
+  MAX_RELEASE_AGE_DAYS: 14
+
+jobs:
+  check:
+    name: Check Released Models
+    runs-on: aihub-models-ubuntu-2404-ec2
+    permissions:
+      contents: read
+    outputs:
+      should_post: ${{ steps.decide.outputs.should_post }}
+      release_version: ${{ steps.decide.outputs.release_version }}
+      previous_version: ${{ steps.decide.outputs.previous_version }}
+      slack_channel: ${{ steps.decide.outputs.slack_channel }}
+      slack_ts: ${{ steps.post.outputs.ts }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: CI Setup
+        uses: ./.github/actions/ci-setup
+        with:
+          venv-path: ${{ env.VENV_PATH }}
+
+      - name: Compare the latest release with the one before it
+        run: |
+          source "${VENV_PATH}/bin/activate"
+          mkdir -p /tmp/release-models
+          python -m qai_hub_models.scripts.compare_released_models --latest --check-website \
+            --output /tmp/release-models/released_models.json \
+            --summary /tmp/release-models/summary.txt
+
+      - name: Upload comparison
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-models-${{ github.run_id }}
+          path: /tmp/release-models/
+          retention-days: 30
+
+      - name: Decide whether to post
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TEST_MODE: ${{ inputs.test_mode }}
+        run: |
+          JSON=/tmp/release-models/released_models.json
+          RELEASE=$(jq -r .release_version "$JSON")
+          PROBLEMS=$(jq '[.new[], .removed[] | select(.website_ok == false)] | length' "$JSON")
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            SHOULD_POST=true
+          else
+            TAG_DATE=$(gh api "repos/${GITHUB_REPOSITORY}/commits/v${RELEASE}" --jq .commit.committer.date)
+            AGE_DAYS=$(( ($(date +%s) - $(date -d "$TAG_DATE" +%s)) / 86400 ))
+            echo "v${RELEASE} was tagged ${AGE_DAYS} days ago; ${PROBLEMS} website problems"
+            SHOULD_POST=false
+            if (( PROBLEMS > 0 && AGE_DAYS <= MAX_RELEASE_AGE_DAYS )); then
+              SHOULD_POST=true
+            fi
+          fi
+          if [[ "$TEST_MODE" == "true" ]]; then
+            CHANNEL=C09MKAM6AGP  # #tungsten-debug
+          else
+            CHANNEL=C09GG81GW05  # #ai-hub-github-notify
+          fi
+          {
+            echo "should_post=$SHOULD_POST"
+            echo "release_version=$RELEASE"
+            echo "previous_version=$(jq -r .previous_version "$JSON")"
+            echo "slack_channel=$CHANNEL"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build Slack payload
+        if: steps.decide.outputs.should_post == 'true'
+        env:
+          CHANNEL: ${{ steps.decide.outputs.slack_channel }}
+          PREFIX: ${{ inputs.test_mode && '[TEST] ' || '' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg channel "$CHANNEL" \
+            --arg text "${PREFIX}$(cat /tmp/release-models/summary.txt)"$'\n'"<${RUN_URL}|Workflow run>" \
+            '{channel: $channel, text: $text, unfurl_links: false}' > "$RUNNER_TEMP/slack_payload.json"
+
+      - name: Post summary to Slack
+        id: post
+        if: steps.decide.outputs.should_post == 'true'
+        uses: slackapi/slack-github-action@v4
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_NOTIFIER_TOKEN }}
+          payload-file-path: ${{ runner.temp }}/slack_payload.json
+
+  breeze:
+    name: Breeze - Release Models Context
+    needs: [check]
+    if: ${{ github.event_name == 'workflow_dispatch' && needs.check.outputs.slack_ts != '' }}
+    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    # The external reusable workflow needs credentials we can't enumerate; every
+    # Breeze caller in this repo passes them this way.
+    secrets: inherit
+    with:
+      agent_name: "release-models-check"
+      claude_model: "us.anthropic.claude-opus-5-5"
+      github_token_scope: organization
+      base_allowed_tools: >-
+        Read,
+        Write,
+        Bash(gh:*),
+        Bash(git:*),
+        Bash(cat:*),
+        Bash(ls:*),
+        Bash(grep:*),
+        Bash(head:*),
+        Bash(mkdir:*),
+        Bash(python3:*)
+      prompt: |
+        A release just shipped. Double-check its model list and write a short
+        Slack reply for the release czar.
+
+        Read .claude/skills/release-models-check/SKILL.md and follow it exactly.
+
+        Do NOT post to Slack or GitHub yourself. Write the reply to
+        '/tmp/breeze_release_models.md'; a downstream job posts it in the Slack thread.
+
+        Context variables for the skill:
+        - RUN_ID: ${{ github.run_id }}
+        - ARTIFACT_NAME: release-models-${{ github.run_id }}
+        - RELEASE_VERSION: ${{ needs.check.outputs.release_version }}
+        - PREVIOUS_VERSION: ${{ needs.check.outputs.previous_version }}
+      system_prompt: |
+        You are Breeze AI, helping the QAI Hub Models release czar write accurate
+        release notes. The model list in released_models.json comes from the
+        published releases and is the source of truth: never list a model as new
+        unless it is in that file's "new" list.
+        You have a 30-turn limit. Read SKILL.md first and batch your commands.
+      bot_name: "breeze-code-action-agent[bot]"
+      max_turns: 30
+      track_progress: false
+      claude_output_mode: summary
+      additional_permissions: "actions: read"
+      artifact_upload: /tmp/breeze_release_models.md
+
+  post_breeze_reply:
+    name: Post Breeze Reply to Slack
+    # Runs even if the agent failed, so the czar always hears back in the thread.
+    needs: [check, breeze]
+    if: ${{ always() && needs.breeze.result != 'skipped' && needs.check.outputs.slack_ts != '' }}
+    runs-on: aihub-models-ubuntu-2404-ec2
+    permissions:
+      contents: read
+    steps:
+      - name: Download Breeze reply
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: release-models-check-artifact
+          path: /tmp/breeze
+
+      - name: Build Slack payload
+        env:
+          CHANNEL: ${{ needs.check.outputs.slack_channel }}
+          THREAD_TS: ${{ needs.check.outputs.slack_ts }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          REPLY=/tmp/breeze/breeze_release_models.md
+          if [[ -s "$REPLY" ]]; then
+            TEXT=$(cat "$REPLY")
+          else
+            TEXT="Breeze didn't produce a reply this time. The list above is still accurate. <${RUN_URL}|Workflow run>"
+          fi
+          # Escape <! so agent text can't ping @channel/@here; cap at SKILL.md's 3,500 chars.
+          jq -n --arg channel "$CHANNEL" --arg thread_ts "$THREAD_TS" --arg text "$TEXT" \
+            '{channel: $channel, thread_ts: $thread_ts, text: ($text | gsub("<!"; "&lt;!") | .[0:3500]), unfurl_links: false}' \
+            > "$RUNNER_TEMP/slack_payload.json"
+
+      - name: Post reply in the Slack thread
+        uses: slackapi/slack-github-action@v4
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_NOTIFIER_TOKEN }}
+          payload-file-path: ${{ runner.temp }}/slack_payload.json
