@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
+import logging
 import os
 import sys
 import time
@@ -17,7 +19,6 @@ from qai_hub_models_cli.utils import download
 
 from qai_hub_models import Precision, QAIRTVersion, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
-from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.datasets.device_eval import (
@@ -48,6 +49,7 @@ from qai_hub_models.utils._release_asset_helpers import (
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import QAIHM_PRIVATE_S3_BUCKET, get_s3_url
 from qai_hub_models.utils.devicefarm.devicefarm import (
+    DEVICEFARM_BACKEND_ENVVAR,
     DeviceFarm,
     JobOutcome,
     JobRecord,
@@ -204,13 +206,21 @@ def fetch_geniex_qairt_bundle(
                 f"contents of {output_dir}: {sorted(p.name for p in output_dir.iterdir())}"
             )
 
-    metadata = ModelMetadata.from_json(bundle_dir / "metadata.json")
-    if metadata is None or metadata.genie is None:
+    return bundle_dir, _bundle_context_lengths(model_id, bundle_dir)
+
+
+def _bundle_context_lengths(model_id: str, bundle_dir: Path) -> list[int]:
+    # Raw JSON, not ModelMetadata: bundles released before the proto switch
+    # (#5136) use the old enum spelling, but genie.context_lengths is unchanged.
+    metadata_path = bundle_dir / "metadata.json"
+    with open(metadata_path) as f:
+        context_lengths = json.load(f).get("genie", {}).get("context_lengths")
+    if not context_lengths:
         raise RuntimeError(
-            f"GenieX-QAIRT bundle for {model_id!r} has no genie metadata at "
-            f"{bundle_dir / 'metadata.json'}"
+            f"GenieX-QAIRT bundle for {model_id!r} has no context lengths in "
+            f"its Genie metadata at {metadata_path}"
         )
-    return bundle_dir, metadata.genie.context_lengths
+    return [int(c) for c in context_lengths]
 
 
 def _scorecard_device(name: str) -> ScorecardDevice:
@@ -351,6 +361,7 @@ def _submit_one(
     eval_items: list[DeviceEvalItem] | None = None,
     run_perf: bool = True,
     qairt_version: str | None = None,
+    stage_local_bundle: bool = False,
 ) -> str:
     """Submit one geniex-bench job and upsert a jobs_file entry.
 
@@ -377,7 +388,7 @@ def _submit_one(
     backend = get_device_farm(sd)
     qairt_bundle_urls = (
         {model_id: get_geniex_qairt_bundle_url(model_id, precision, sd.chipset)}
-        if plugin == "qairt"
+        if plugin == "qairt" and not stage_local_bundle
         else None
     )
     job_id, _, _ = submit_geniex_bench(
@@ -605,9 +616,13 @@ def _iter_work(
     precisions_setting: str,
     results_dir: str,
     geniex_version: str | None,
+    qairt_bundle: str | None = None,
 ) -> Iterator[tuple[str, str, Precision, str, str, list[int], str | None]]:
     """Yield (plugin, model_id, precision, device_token, model_ref, ctx_list,
     llamacpp_quant) tuples for every model x precision x device combo.
+
+    ``qairt_bundle`` is an already-extracted geniex_qairt bundle directory used
+    in place of the release-asset download.
 
     Shared by ``submit`` and ``run``. Handles all the discovery and
     bundle-fetch logic so the two paths stay in step.
@@ -675,12 +690,16 @@ def _iter_work(
                         continue
                     if plugin == "qairt":
                         try:
-                            bundle_dir, ctx_list = fetch_geniex_qairt_bundle(
-                                model_id,
-                                precision,
-                                sd.chipset,
-                                Path(results_dir) / "qairt_bundles",
-                            )
+                            if qairt_bundle:
+                                bundle_dir = Path(qairt_bundle)
+                                ctx_list = _bundle_context_lengths(model_id, bundle_dir)
+                            else:
+                                bundle_dir, ctx_list = fetch_geniex_qairt_bundle(
+                                    model_id,
+                                    precision,
+                                    sd.chipset,
+                                    Path(results_dir) / "qairt_bundles",
+                                )
                         except RuntimeError as e:
                             print(
                                 f"Skipping {model_id} [{precision}] @ {device_token}: {e}"
@@ -1121,6 +1140,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         args.precisions,
         args.results_dir,
         args.geniex_version,
+        args.qairt_bundle,
     ):
         sd = _scorecard_device(token)
         pending.append(
@@ -1158,6 +1178,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             eval_items=case.eval_items,
             run_perf=args.run_perf,
             qairt_version=qairt_version if case.plugin == "qairt" else None,
+            stage_local_bundle=bool(args.qairt_bundle),
         )
         if args.run_perf and not args.skip_perf_update:
             # Like collect: only submitted buckets are scoped, so a failed
@@ -1266,7 +1287,70 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return _write_final_outputs(rows, args.csv)
 
 
+def _cmd_local(args: argparse.Namespace) -> int:
+    """Run one (model, precision, device) on the attached device via ``run``."""
+    if args.no_eval and args.no_perf:
+        print(
+            "ERROR: nothing to do -- both --no-eval and --no-perf given.",
+            file=sys.stderr,
+        )
+        return 1
+    os.environ[DEVICEFARM_BACKEND_ENVVAR] = "local"
+    if args.serial:
+        os.environ["QAIHM_LOCAL_DEVICE_SERIAL"] = args.serial
+    run_args = argparse.Namespace(
+        models=args.model_id,
+        devices=args.device,
+        plugin=args.plugin,
+        precisions=args.precision,
+        results_dir=args.results_dir,
+        geniex_version=args.geniex_version,
+        qairt_version=args.qairt_version,
+        run_eval=not args.no_eval,
+        eval_dataset=args.eval_dataset,
+        run_perf=not args.no_perf,
+        jobs_file=args.jobs_file,
+        qairt_bundle=args.geniex_bundle,
+        max_waiting=DEFAULT_MAX_WAITING,
+        # The local backend blocks in submit, so there is nothing to wait on.
+        poll_interval=1,
+        csv=args.csv,
+        skip_perf_update=not args.update_perf_yaml,
+    )
+    return _cmd_run(run_args)
+
+
+def _add_run_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--jobs-file",
+        default="geniex_jobs.yaml",
+        help="Path to record submitted job ids (for debugging/resume).",
+    )
+    parser.add_argument(
+        "--qairt-bundle",
+        default=None,
+        help="Run this already-extracted geniex_qairt bundle directory instead of "
+        "downloading the model's release asset, and stage it into the job "
+        "artifact rather than presigning a URL. For the local backend, where "
+        "the bundle is usually on disk. Use with a single --models/--devices.",
+    )
+    parser.add_argument(
+        "--max-waiting",
+        type=int,
+        default=DEFAULT_MAX_WAITING,
+        help="Max jobs queued (not yet on a device) per device type. Running "
+        "jobs never count, so every phone the farm frees up is used.",
+    )
+    parser.add_argument(
+        "--poll-interval",
+        type=int,
+        default=DEFAULT_RUN_POLL_INTERVAL,
+        help="Seconds between status passes over in-flight jobs.",
+    )
+
+
 def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     ap = argparse.ArgumentParser(description="Run geniex-bench benchmarks on QDC.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -1296,27 +1380,66 @@ def main() -> int:
         help="Submit and collect in one loop, capping each device's queued backlog.",
     )
     _add_shared_args(p_run)
-    p_run.add_argument(
-        "--jobs-file",
-        default="geniex_jobs.yaml",
-        help="Path to record submitted job ids (for debugging/resume).",
-    )
-    p_run.add_argument(
-        "--max-waiting",
-        type=int,
-        default=DEFAULT_MAX_WAITING,
-        help="Max jobs queued (not yet on a device) per device type. Running "
-        "jobs never count, so every phone the farm frees up is used.",
-    )
-    p_run.add_argument(
-        "--poll-interval",
-        type=int,
-        default=DEFAULT_RUN_POLL_INTERVAL,
-        help="Seconds between status passes over in-flight jobs.",
-    )
+    _add_run_args(p_run)
     _add_output_args(p_run)
 
+    p_local = sub.add_parser(
+        "local",
+        help="Run one (model, precision, device) on the locally attached device "
+        "(or this machine, for Windows/Linux bundles).",
+    )
+    p_local.add_argument("--model-id", required=True)
+    p_local.add_argument("--precision", required=True, help="e.g. w4a16")
+    p_local.add_argument(
+        "--device",
+        required=True,
+        help="Scorecard device name (e.g. cs_x_elite). Selects which release "
+        "asset is fetched; the run happens on the attached device.",
+    )
+    p_local.add_argument(
+        "--serial",
+        default=None,
+        help="adb serial. Defaults to the sole attached device; unused for "
+        "Windows/Linux bundles.",
+    )
+    p_local.add_argument("--plugin", default="qairt", choices=["qairt", "llama_cpp"])
+    p_local.add_argument(
+        "--geniex-bundle",
+        default=None,
+        help="Run this already-extracted geniex_qairt bundle directory instead "
+        "of fetching the model's release asset. qairt plugin only.",
+    )
+    p_local.add_argument("--geniex-version", default=None)
+    p_local.add_argument("--qairt-version", default=None)
+    p_local.add_argument(
+        "--eval-dataset",
+        default=os.environ.get("QAIHM_EVAL_DATASET") or DEFAULT_DEVICE_EVAL_DATASET,
+        help="Device-eval dataset for the accuracy run. Default %(default)s.",
+    )
+    p_local.add_argument(
+        "--no-eval",
+        action="store_true",
+        help="Collect perf only, skipping the on-device accuracy prompts.",
+    )
+    p_local.add_argument(
+        "--no-perf",
+        action="store_true",
+        help="Collect the accuracy eval only, skipping the perf sweep.",
+    )
+    p_local.add_argument("--results-dir", default="geniex_bench_results")
+    p_local.add_argument("--jobs-file", default="geniex_jobs.yaml")
+    p_local.add_argument("--csv", default="geniex_bench_results.csv")
+    p_local.add_argument(
+        "--update-perf-yaml",
+        action="store_true",
+        help="Write the measured numbers into the model's committed perf.yaml.",
+    )
+
     args = ap.parse_args()
+    if args.cmd == "local":
+        if args.geniex_bundle and args.plugin != "qairt":
+            ap.error("--geniex-bundle is a geniex_qairt bundle; use --plugin qairt")
+        return _cmd_local(args)
 
     if not args.run_perf and not args.run_eval:
         print(

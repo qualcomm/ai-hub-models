@@ -245,7 +245,10 @@ def stage_bundle() -> None:
 def push_bundle() -> None:
     # QDC reflashes the phone every session, so always push.
     stage_bundle()
-    subprocess.run(["adb", "push", HOST_BUNDLE, DEVICE_BUNDLE], check=True)
+    # Clear first: `adb push dir dest` nests dir under an existing dest.
+    adb(f"rm -rf {DEVICE_BUNDLE}")
+    adb(f"mkdir -p {DEVICE_BUNDLE}")
+    subprocess.run(["adb", "push", f"{HOST_BUNDLE}/.", DEVICE_BUNDLE], check=True)
     adb(f"find {DEVICE_BUNDLE}/bin -type f -exec chmod 755 {{}} +")
     adb(f"cp {DEVICE_BUNDLE}/lib/qairt/htp-files/*.so {DEVICE_BUNDLE}/lib/")
     adb(f"cp {DEVICE_BUNDLE}/lib/llama_cpp/*.so {DEVICE_BUNDLE}/lib/")

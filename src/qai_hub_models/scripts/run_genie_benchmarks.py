@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import pathlib
 import sys
@@ -180,6 +181,109 @@ def _add_eval_dataset_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _cmd_local(args: argparse.Namespace) -> int:
+    """Run one (model, precision, device) end to end on an attached device."""
+    from qai_hub_models import Precision
+    from qai_hub_models.models.templates.llm.grader.grace import GRACE_TASK_NAME
+    from qai_hub_models.models.templates.llm.llm_helpers import (
+        log_perf_on_device_result,
+    )
+    from qai_hub_models.scorecard import ScorecardDevice, ScorecardInferencePath
+    from qai_hub_models.utils.devicefarm.devicefarm import (
+        DEVICEFARM_BACKEND_ENVVAR,
+        get_device_farm,
+    )
+    from qai_hub_models.utils.llm.eval_io import (
+        save_eval_metadata_json,
+        save_eval_results_json,
+    )
+    from qai_hub_models.utils.llm.genie.jobs import (
+        _USE_DEFAULT_PROMPTS,
+        GENIE_BUNDLES_ROOT,
+        run_llm_perf_test,
+        submit_and_collect_genie_bundle,
+    )
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    os.environ[DEVICEFARM_BACKEND_ENVVAR] = "local"
+    # The eval prompt set is staged only for the one device accuracy runs on, so
+    # name this device as that device rather than leaving it to the QDC default.
+    os.environ["QAIHM_RUN_EVAL"] = "false" if args.no_eval else "true"
+    os.environ["QAIHM_LLM_EVAL_DEVICE_SCOPE"] = args.device
+    if args.serial:
+        os.environ["QAIHM_LOCAL_DEVICE_SERIAL"] = args.serial
+
+    device = ScorecardDevice.get(args.device)
+    precision = Precision.parse(args.precision)
+
+    if args.genie_bundle:
+        # A bundle the caller just exported has no release-assets.yaml entry to
+        # look up, so skip the fetch and run the directory as given. This is the
+        # path for iterating on a model that is not in the catalog yet.
+        bundle = pathlib.Path(args.genie_bundle)
+        if not (bundle / "genie_config.json").is_file():
+            print(
+                f"{bundle} does not look like a genie bundle "
+                "(no genie_config.json in it).",
+                file=sys.stderr,
+            )
+            return 1
+        eval_prompts = None if args.no_eval else _USE_DEFAULT_PROMPTS
+        tps, prefill_tps, ttft, eval_results = submit_and_collect_genie_bundle(
+            get_device_farm(device),
+            device.reference_device.name,
+            str(bundle),
+            job_name=f"Genie {args.model_id} {precision}",
+            qairt_sdk_path=args.qairt_sdk_path,
+            eval_prompts=eval_prompts,
+            num_trials=args.num_trials,
+            model_id=args.model_id,
+            save_logs_dir=args.save_logs_dir,
+        )
+        if eval_results:
+            base = f"{args.model_id}_{device.chipset}_{precision}_eval"
+            save_eval_results_json(eval_results, f"{base}.json")
+            save_eval_metadata_json(
+                args.model_id,
+                device.chipset,
+                str(precision),
+                f"{base}.meta.json",
+                path=ScorecardInferencePath.GENIE,
+            )
+    else:
+        tps, ttft, prefill_tps = run_llm_perf_test(
+            model_id=args.model_id,
+            device=device,
+            precision=precision,
+            output_dir=os.path.join(args.model_id, GENIE_BUNDLES_ROOT),
+            qairt_sdk_path=args.qairt_sdk_path,
+            skip_perf_update=not args.update_perf_yaml,
+        )
+    log_perf_on_device_result(
+        model_name=args.model_id,
+        precision=str(precision),
+        device=device.name,
+        tps=tps,
+        prefill_tps=prefill_tps,
+        ttft_ms=ttft,
+    )
+    print(f"\ntokens/sec:         {tps}")
+    print(f"prefill tokens/sec: {prefill_tps}")
+    print(f"time to first token (ms): {ttft}")
+
+    if not args.no_eval:
+        eval_json = f"{args.model_id}_{device.chipset}_{precision}_eval.json"
+        if os.path.exists(eval_json):
+            print(f"\n{GRACE_TASK_NAME} responses: {eval_json}")
+            print(
+                "Grade them with:\n  python -m qai_hub_models.scripts.llm."
+                f"grade_responses {eval_json}"
+            )
+        else:
+            print(f"\nWARNING: no {GRACE_TASK_NAME} responses were produced.")
+    return 0 if tps is not None else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -211,9 +315,60 @@ def main() -> int:
     p_collect.add_argument("--junit-xml", default=None)
     _add_eval_dataset_arg(p_collect)
 
+    p_local = sub.add_parser(
+        "local",
+        help="Run one (model, precision, device) on a locally attached device.",
+    )
+    p_local.add_argument("--model-id", required=True)
+    p_local.add_argument("--precision", required=True, help="e.g. w4a16")
+    p_local.add_argument(
+        "--device",
+        required=True,
+        help="Scorecard device name (e.g. cs_8_elite_qrd). Selects which "
+        "release asset is fetched; the run happens on the attached device.",
+    )
+    p_local.add_argument(
+        "--serial",
+        default=None,
+        help="adb serial. Defaults to the sole attached device.",
+    )
+    p_local.add_argument("--qairt-sdk-path", default=None)
+    p_local.add_argument(
+        "--genie-bundle",
+        default=None,
+        help="Run this already-exported bundle directory instead of fetching the "
+        "model's release asset. Use it for a model with no release-assets.yaml "
+        "entry yet, e.g. one you just exported.",
+    )
+    p_local.add_argument(
+        "--num-trials",
+        type=int,
+        default=25,
+        help="Profiling iterations (default 25). Drop to 1 while debugging: the "
+        "full sweep takes hours.",
+    )
+    p_local.add_argument(
+        "--save-logs-dir",
+        default=None,
+        help="Archive each run's device logs here, success or failure.",
+    )
+    p_local.add_argument(
+        "--no-eval",
+        action="store_true",
+        help="Collect perf only, skipping the on-device accuracy prompts.",
+    )
+    p_local.add_argument(
+        "--update-perf-yaml",
+        action="store_true",
+        help="Write the measured numbers into the model's committed perf.yaml. "
+        "Ignored with --genie-bundle, which never writes perf.yaml.",
+    )
+
     args = ap.parse_args()
     if args.cmd == "submit":
         return _cmd_submit(args)
+    if args.cmd == "local":
+        return _cmd_local(args)
     return _cmd_collect(args)
 
 

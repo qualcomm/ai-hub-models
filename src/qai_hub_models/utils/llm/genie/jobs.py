@@ -24,7 +24,6 @@ from qai_hub_models_cli.utils import download
 from transformers import AutoTokenizer
 
 from qai_hub_models import Precision, TargetRuntime
-from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.datasets.device_eval import (
     DEFAULT_DEVICE_EVAL_DATASET,
     DeviceEvalItem,
@@ -1044,9 +1043,16 @@ def fetch_genie_bundle_for_perf(
 
 
 def _bundle_context_lengths(bundle_dir: Path) -> list[int]:
-    metadata = ModelMetadata.from_json(bundle_dir / "metadata.json")
-    assert metadata is not None and metadata.genie is not None
-    return list(metadata.genie.context_lengths)
+    # Raw JSON, not ModelMetadata: bundles released before the proto switch
+    # (#5136) use the old enum spelling, but genie.context_lengths is unchanged.
+    metadata_path = bundle_dir / "metadata.json"
+    with open(metadata_path) as f:
+        context_lengths = json.load(f).get("genie", {}).get("context_lengths")
+    if not context_lengths:
+        raise RuntimeError(
+            f"Genie bundle has no context lengths in its Genie metadata at {metadata_path}"
+        )
+    return [int(c) for c in context_lengths]
 
 
 def get_genie_bundle_url(model_id: str, precision: Precision, chipset: str) -> str:

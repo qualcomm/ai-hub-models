@@ -42,16 +42,39 @@ Remove-Item -Recurse -Force "$TC\geniex-bench.zip", "$TC\qairt", "$TC\sdk_*", "$
 # stderr bypasses PowerShell's error stream entirely. One retry mirrors
 # Invoke-GenieRetry. Returns $true on success, $false on double-failure so the
 # caller can defer the fatal exit until after the accuracy eval.
+# Defender ASR can block a freshly extracted unsigned exe ("Access is denied")
+# for a while; retry the launch until it clears.
+function Start-BenchProcess {
+    param(
+        [Parameter(Mandatory = $true)][string[]]$ArgList,
+        [Parameter(Mandatory = $true)][string]$OutFile,
+        [Parameter(Mandatory = $true)][string]$ErrFile,
+        [switch]$Wait
+    )
+    $waitArgs = @{}
+    if ($Wait) { $waitArgs.Wait = $true }
+    $maxAttempts = 20
+    for ($i = 1; $i -le $maxAttempts; $i++) {
+        try {
+            return Start-Process -FilePath "$BUNDLE\bin\geniex-bench.exe" -ArgumentList $ArgList `
+                -NoNewWindow -PassThru @waitArgs `
+                -RedirectStandardOutput $OutFile -RedirectStandardError $ErrFile
+        } catch {
+            if ($_.Exception.Message -notmatch 'Access is denied' -or $i -eq $maxAttempts) { throw }
+            Write-Host "geniex-bench.exe launch blocked (attempt $i/$maxAttempts); retrying in 15s"
+            Start-Sleep -Seconds 15
+        }
+    }
+}
+
 function Invoke-GenieXBenchRetry {
     param([Parameter(Mandatory = $true)][string[]]$BenchArgs)
     foreach ($attempt in 1, 2) {
         $stdoutFile = [System.IO.Path]::GetTempFileName()
         $stderrFile = [System.IO.Path]::GetTempFileName()
         try {
-            $proc = Start-Process -FilePath "$BUNDLE\bin\geniex-bench.exe" `
-                -ArgumentList $BenchArgs `
-                -NoNewWindow -Wait -PassThru `
-                -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile
+            $proc = Start-BenchProcess -ArgList $BenchArgs -Wait `
+                -OutFile $stdoutFile -ErrFile $stderrFile
             $exitCode = $proc.ExitCode
             $stdout = Get-Content $stdoutFile -Raw -Encoding UTF8
             $stderr = Get-Content $stderrFile -Raw -Encoding UTF8
@@ -68,6 +91,16 @@ function Invoke-GenieXBenchRetry {
 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+# Expand-Archive can resolve to a PS7 module via an inherited PSModulePath and
+# fail on 5.1 ("ExtractToDirectory ... argument count: 3"). Destinations are fresh.
+function Expand-Zip {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Destination
+    )
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($Path, $Destination)
+}
 
 # A 1-byte ranged GET works for presigned S3 URLs, where HEAD is rejected.
 function Get-RemoteSize {
@@ -119,7 +152,7 @@ function Save-ZipWithRetry {
 $ZIP = "$TC\geniex-bench.zip"
 $URL = "{WINDOWS_BENCH_URL}"
 Save-ZipWithRetry -Url $URL -Dest $ZIP -MaxTime 1800
-Expand-Archive -Path $ZIP -DestinationPath $TC -Force
+Expand-Zip -Path $ZIP -Destination $TC
 Remove-Item $ZIP
 
 $BUNDLE = (Get-ChildItem -Path $TC -Directory -Filter 'geniex-bench-windows-arm64-*' | Select-Object -First 1).FullName
@@ -129,6 +162,13 @@ if (-not (Test-Path "$BUNDLE\bin\geniex-bench.exe")) {
 }
 
 Set-Location $BUNDLE
+
+# Warm-up launch: absorbs any Defender block here, once, instead of per prompt.
+$warmOut = [System.IO.Path]::GetTempFileName()
+$warmErr = [System.IO.Path]::GetTempFileName()
+$warm = Start-BenchProcess -ArgList @("--help") -Wait -OutFile $warmOut -ErrFile $warmErr
+Write-Host "geniex-bench.exe warm-up launch ok (exit $($warm.ExitCode))"
+Remove-Item $warmOut, $warmErr -ErrorAction SilentlyContinue
 
 # Run the qairt plugin against QAIRT_VERSION's SDK via --qairt-lib; empty
 # QAIRT_VERSION keeps the QAIRT bundled with geniex-bench.
@@ -144,7 +184,7 @@ if ($PLUGIN -eq "qairt" -and $QAIRT_VERSION) {
     $QROOT = "$SDK_DIR\qairt"
     $QURL = "{QAIRT_SDK_URL}"
     Save-ZipWithRetry -Url $QURL -Dest $QZIP -MaxTime 3600
-    Expand-Archive -Path $QZIP -DestinationPath $SDK_DIR -Force
+    Expand-Zip -Path $QZIP -Destination $SDK_DIR
     Remove-Item $QZIP
     $SDK = "$QROOT\$QAIRT_VERSION"
     if (-not (Test-Path "$SDK\lib")) { throw "QAIRT SDK not extracted to $SDK" }
@@ -218,6 +258,7 @@ if ($RUN_EVAL) {
     # -ArgumentList doesn't quote elements itself; escape so this survives as one arg.
     $SYSTEM_PROMPT_ARG = '"' + ($SYSTEM_PROMPT -replace '"', '\"') + '"'
     Write-Output "=== accuracy eval ==="
+    Write-Output "eval outputs update after each prompt: $EVAL_OUT (stderr: $LOG\geniex_eval_stderr.txt)"
     # Eval model/plugin/device come from the first matrix row (single-model job).
     # @($rows) forces array semantics: with a single MODELS line the pipeline
     # that builds $rows unwraps to a scalar string, so a bare $rows[0] would
@@ -246,7 +287,7 @@ if ($RUN_EVAL) {
                 # Start-Process redirects at the OS-process level so geniex-bench's
                 # stderr info lines don't become PowerShell NativeCommandErrors (QDC
                 # flags those Unsuccessful).
-                $proc = Start-Process -FilePath "$BUNDLE\bin\geniex-bench.exe" -ArgumentList (@(
+                $proc = Start-BenchProcess -ArgList (@(
                     "--plugin", $e_plugin, "--device", $e_dev, "-m", $e_model,
                     "--accuracy", "--prompt-file", $pf.FullName,
                     "--system-prompt", $SYSTEM_PROMPT_ARG, "--no-think",
@@ -256,8 +297,7 @@ if ($RUN_EVAL) {
                     "--repetition-max-repeats", "{EVAL_REPETITION_MAX_REPEATS}",
                     "--ngram-max-repeats", "{EVAL_NGRAM_MAX_REPEATS}",
                     "--mm-data-dir", $MM_CACHE, "--chipset", "{CHIPSET}"
-                ) + $QAIRT_LIB_ARGS) -NoNewWindow -PassThru -RedirectStandardOutput $tmpOut `
-                    -RedirectStandardError $tmpErr
+                ) + $QAIRT_LIB_ARGS) -OutFile $tmpOut -ErrFile $tmpErr
                 # Without -Wait, PS 5.1 hands back a Process with no cached native
                 # handle, so .ExitCode reads $null after exit; touching .Handle keeps
                 # one. Non-fatal: an exe that dies instantly can outrace the open.
@@ -293,6 +333,7 @@ if ($RUN_EVAL) {
         # A context-length overflow counts as run (keeps its partial output).
         if ($exitCode -eq 0 -or ($stderrText -match 'Context length exceeded|self-abort: reason=')) {
             $eval_ran++
+            Write-Host "eval idx $idx done (exit $exitCode, $eval_ran ran)"
         } else {
             Write-Host "eval idx $idx failed (exit $exitCode)"
         }

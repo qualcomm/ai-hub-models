@@ -70,8 +70,14 @@ def get_files_to_process() -> list[Path]:
     return files
 
 
-def get_requirements(files: list[Path]) -> dict[str, str]:
-    requirements: dict[str, str] = {}
+def get_requirements(files: list[Path]) -> dict[tuple[str, str], str]:
+    """Map (package, environment marker) to its version specifier.
+
+    The marker is part of the key so one package can carry different pins on
+    different platforms without being reported as a conflict. Values keep the
+    raw text after the package name, marker included.
+    """
+    requirements: dict[tuple[str, str], str] = {}
     for file in files:
         with open(file) as f:
             for line in f:
@@ -84,17 +90,19 @@ def get_requirements(files: list[Path]) -> dict[str, str]:
                     raise ValueError(f"Unsupported version string: {line}")
                 package = result.group(1)
                 version = result.group(2).strip()
+                marker = version.partition(";")[2].replace(" ", "")
+                key = (package, marker)
 
-                if requirements.get(package, version) != version:
+                if requirements.get(key, version) != version:
                     raise ValueError(
-                        f"ERROR: Version conflict for {package} in {file}: {requirements[package]} vs {version}. Use option global_requirements_incompatible: True in internal-config.yaml to bypass this check if needed."
+                        f"ERROR: Version conflict for {package} in {file}: {requirements[key]} vs {version}. Use option global_requirements_incompatible: True in internal-config.yaml to bypass this check if needed."
                     )
-                requirements[package] = version
+                requirements[key] = version
 
     return requirements
 
 
-def write_to_file(requirements: dict[str, str]) -> None:
+def write_to_file(requirements: dict[tuple[str, str], str]) -> None:
     header = """# If you:
 # - Install requirements.txt
 # - Then install this requirements file
@@ -105,9 +113,9 @@ def write_to_file(requirements: dict[str, str]) -> None:
 """
     with open(QAIHM_PACKAGE_ROOT / "global_requirements.txt", "w") as file:
         file.write(header)
-        for key in sorted(requirements.keys()):
-            version = requirements[key]
-            file.write(f"{key}{version}\n")
+        file.writelines(
+            f"{key[0]}{requirements[key]}\n" for key in sorted(requirements)
+        )
 
 
 if __name__ == "__main__":

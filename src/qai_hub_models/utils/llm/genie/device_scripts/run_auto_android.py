@@ -153,9 +153,12 @@ if [ -d "$PROMPT_DIR" ]; then
     done
 fi
 """
-        # Push the genie_bundle directory to the device
+        # Push the genie_bundle directory to the device. QDC stages the
+        # extracted test package under /qdc/appium; AWS Device Farm and the
+        # local backend point this at their own staging root instead.
+        host_artifact_root = os.environ.get("QAIHM_HOST_ARTIFACT_ROOT", "/qdc/appium")
         subprocess.run(
-            ["adb", "push", "/qdc/appium/genie_bundle/", "/data/local/tmp"],
+            ["adb", "push", f"{host_artifact_root}/genie_bundle/", "/data/local/tmp"],
             capture_output=True,
             text=True,
             check=True,

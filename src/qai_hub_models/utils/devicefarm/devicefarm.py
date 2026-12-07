@@ -28,6 +28,10 @@ from qai_hub_models_cli.proto_helpers._common import dump_yaml, safe_load_yaml
 
 from qai_hub_models.scorecard.device import ScorecardDevice
 
+# Overrides ScorecardDevice.devicefarm_backend for a whole run: "qdc", "aws" or
+# "local". Read by get_devicefarm_backend_name.
+DEVICEFARM_BACKEND_ENVVAR = "QAIHM_DEVICEFARM_BACKEND"
+
 # Default timeout for job status polling (in seconds).
 DEFAULT_JOB_TIMEOUT = 21600  # 6 hours
 # Log-upload poll budget when salvaging logs from an already-failed job. Short on
@@ -599,10 +603,24 @@ def device_logs_dir_name(backend: DeviceFarm) -> str:
         return "QDC_logs"
     if name == "AwsDeviceFarm":
         return "AWS_logs"
+    if name == "LocalDeviceFarm":
+        return "device_logs"
     raise ValueError(
         f"No on-device log directory name is defined for backend {name!r}; "
         "add a case to device_logs_dir_name."
     )
+
+
+def get_devicefarm_backend_name(device: ScorecardDevice) -> str:
+    """Which device-farm backend to run ``device``'s LLM jobs on.
+
+    ``QAIHM_DEVICEFARM_BACKEND`` overrides the device's own default, which is
+    what makes "run this device's bundle on the phone on my desk" possible
+    without editing the device registry: the ScorecardDevice still selects the
+    chipset whose release asset gets fetched.
+    """
+    override = os.environ.get(DEVICEFARM_BACKEND_ENVVAR, "").strip().lower()
+    return override or device.devicefarm_backend
 
 
 def get_device_farm(device: ScorecardDevice) -> DeviceFarm:
@@ -611,12 +629,19 @@ def get_device_farm(device: ScorecardDevice) -> DeviceFarm:
     Imports are lazy so the QDC SDK / boto3 are only required when that
     backend is actually used.
     """
-    if device.devicefarm_backend == "aws":
+    backend = get_devicefarm_backend_name(device)
+
+    if backend == "local":
+        from qai_hub_models.utils.devicefarm.backends.local.local import LocalDeviceFarm
+
+        return LocalDeviceFarm()
+
+    if backend == "aws":
         from qai_hub_models.utils.devicefarm.backends.aws.aws import AwsDeviceFarm
 
         return AwsDeviceFarm()
 
-    if device.devicefarm_backend == "qdc":
+    if backend == "qdc":
         from qai_hub_models.utils.devicefarm.backends.qdc.qdc import (
             QDCDeviceFarm,
             get_qdc_api_token,
@@ -625,6 +650,7 @@ def get_device_farm(device: ScorecardDevice) -> DeviceFarm:
         return QDCDeviceFarm(api_key=get_qdc_api_token(device))
 
     raise ValueError(
-        f"Unknown devicefarm_backend {device.devicefarm_backend!r} for device "
-        f"{device.name!r}; expected 'qdc' or 'aws'."
+        f"Unknown devicefarm_backend {backend!r} for device {device.name!r}; "
+        f"expected 'qdc', 'aws' or 'local' (set {DEVICEFARM_BACKEND_ENVVAR} to "
+        "override the device's own default)."
     )

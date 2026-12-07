@@ -15,6 +15,8 @@ import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+import requests
+
 from qai_hub_models import Precision
 from qai_hub_models.models.templates.llm.model import LLMBase
 from qai_hub_models.models.templates.llm.perf_collection import (
@@ -25,6 +27,7 @@ from qai_hub_models.utils._release_asset_helpers import get_asset
 from qai_hub_models.utils.aws import (
     QAIHM_PRIVATE_S3_BUCKET,
     QAIHM_PUBLIC_S3_BUCKET,
+    NoAWSCredsError,
     get_presigned_download_url,
     get_qaihm_s3,
     s3_file_exists,
@@ -52,7 +55,8 @@ GENIEX_BENCH_JOB_TIMEOUT = 43200  # 12 hours
 # Versioned URLs follow the geniex release workflow's flat S3 layout
 # (<stem>-<vX.Y.Z>.<ext>); the unversioned mirror is refreshed on every
 # stable tag and is used when no version is pinned.
-_S3_BASE = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-geniex"
+PUBLIC_S3_URL = "https://qaihub-public-assets.s3.us-west-2.amazonaws.com"
+_S3_BASE = f"{PUBLIC_S3_URL}/qai-hub-geniex"
 
 
 def _bench_url(platform_stem: str, ext: str, version: str | None) -> str:
@@ -917,10 +921,18 @@ def get_geniex_qairt_sdk_url(qairt_version: str) -> str:
     Returns
     -------
     url : str
-        A presigned S3 URL, or the Software Center URL if S3 has no such zip.
+        A presigned S3 URL (the plain public URL when no AWS credentials are
+        available), or the Software Center URL if S3 has no such zip.
     """
     key = f"{QAIRT_SDK_S3_PREFIX}/v{qairt_version}.zip"
-    bucket = get_qaihm_s3(QAIHM_PUBLIC_S3_BUCKET)[0]
+    try:
+        bucket = get_qaihm_s3(QAIHM_PUBLIC_S3_BUCKET)[0]
+    except NoAWSCredsError:
+        # The bucket is publicly readable, so no credentials are needed to fetch.
+        public_url = f"{PUBLIC_S3_URL}/{key}"
+        if requests.head(public_url, timeout=30).ok:
+            return public_url
+        return get_qairt_sdk_software_center_url(qairt_version)
     if not s3_file_exists(bucket, key):
         print(
             f"No QAIRT SDK at s3://{QAIHM_PUBLIC_S3_BUCKET}/{key}; "

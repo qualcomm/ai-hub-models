@@ -32,8 +32,9 @@ or
 # The full package, for exporting from source, evaluating models, and running end-to-end demos. Includes the CLI.
 #
 # NOTE for Snapdragon X Elite and Snapdragon X2 Elite users:
-# AMDx64 (64-bit) Python is required on Windows.
-# Installation will fail when using Windows ARM64 Python.
+# AMDx64 (64-bit) Python is required on Windows for the standard install.
+# On Windows ARM64 Python, use scripts/util/setup_windows_arm64.ps1 from a
+# source checkout. Some packages (opencv-python, pyarrow, datasets) are skipped.
 pip install qai_hub_models
 ```
 
