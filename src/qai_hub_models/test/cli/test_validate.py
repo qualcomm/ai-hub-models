@@ -1544,10 +1544,9 @@ class TestSkipUrlChecks:
         else:
             assert install_calls == 1
             assert install_row.status is Status.FAIL
-            assert "install failed" in {r.detail for r in report.rows}
 
         if mode == "install_failure":
-            assert downstream == {"init": 0, "model": 0, "pytest": 0}
+            assert downstream == {"init": 1, "model": 0, "pytest": 0}
             assert report.failed
         else:
             assert downstream == {"init": 1, "model": 1, "pytest": 1}

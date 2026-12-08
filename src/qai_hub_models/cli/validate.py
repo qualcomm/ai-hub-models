@@ -121,7 +121,8 @@ CATEGORIES = (
 )
 
 
-REQUIRED_FILES = ("__init__.py", "model.py", "manifest.yaml")
+REQUIRED_FILES_NO_RECIPE = ("manifest.yaml",)
+REQUIRED_FILES = ("__init__.py", "model.py", *REQUIRED_FILES_NO_RECIPE)
 OPTIONAL_FILES = {
     "demo.py": "recipe has no demo.py; consumers cannot run qai-hub-models demo <folder>.",
     "test.py": "recipe has no test.py; consumers cannot run pytest <folder>/test.py.",
@@ -186,41 +187,16 @@ def _check_install(source_dir: Path, report: Report) -> bool:
     return True
 
 
-def _skip_downstream_on_install_failure(report: Report) -> None:
-    """Emit SKIP rows for the categories that depend on a working install."""
-    report.add(
-        Result(
-            "__init__.py imports",
-            "Folder shape",
-            Status.SKIP,
-            "install failed",
-        )
-    )
-    report.add(
-        Result(
-            "Model class imports",
-            "Model code",
-            Status.SKIP,
-            "install failed",
-        )
-    )
-    report.add(
-        Result(
-            "Evaluator declared",
-            "Datasets / evaluator",
-            Status.SKIP,
-            "install failed",
-        )
-    )
-
-
 # =========================================================================
 # Folder shape
 # =========================================================================
 
 
-def _check_files_present(source_dir: Path, report: Report) -> None:
-    missing = [f for f in REQUIRED_FILES if not (source_dir / f).exists()]
+def _check_files_present(
+    source_dir: Path, report: Report, no_export_eval_recipe: bool = False
+) -> None:
+    required = REQUIRED_FILES_NO_RECIPE if no_export_eval_recipe else REQUIRED_FILES
+    missing = [f for f in required if not (source_dir / f).exists()]
     if missing:
         report.add(
             Result(
@@ -236,9 +212,12 @@ def _check_files_present(source_dir: Path, report: Report) -> None:
                 "Required files present",
                 "Folder shape",
                 Status.PASS,
-                ", ".join(REQUIRED_FILES),
+                ", ".join(required),
             )
         )
+
+    if no_export_eval_recipe:
+        return
 
     for filename, warn_message in OPTIONAL_FILES.items():
         if not (source_dir / filename).exists():
@@ -249,7 +228,19 @@ def _check_files_present(source_dir: Path, report: Report) -> None:
             report.add(Result(f"{filename} present", "Folder shape", Status.PASS))
 
 
-def _check_init_exports(source_dir: Path, report: Report) -> None:
+def _check_init_exports(
+    source_dir: Path, report: Report, skip_reason: str | None = None
+) -> None:
+    """If `skip_reason` is set, emit SKIP rows for all checks that import recipe code."""
+    if skip_reason is not None:
+        for name, category in (
+            ("__init__.py imports", "Folder shape"),
+            ("Model class imports", "Model code"),
+            ("Evaluator declared", "Datasets / evaluator"),
+        ):
+            report.add(Result(name, category, Status.SKIP, skip_reason))
+        return
+
     try:
         module = import_recipe_module(source_dir)
     except Exception as exc:
@@ -1787,9 +1778,12 @@ def _run_all_checks(
     else:
         install_ok = _check_install(source_dir, report)
 
-    _check_files_present(source_dir, report)
-    _check_no_self_referential_imports(source_dir, report)
     manifest = _check_manifest(source_dir, report)
+    no_export_eval_recipe = (
+        manifest is not None and manifest.is_model_card_with_no_recipe
+    )
+    _check_files_present(source_dir, report, no_export_eval_recipe)
+    _check_no_self_referential_imports(source_dir, report)
     if manifest is not None:
         skip_global_conflicts = _recipe_opts_out_of_global_requirements(manifest)
         _check_external_repos_init(source_dir, manifest, report)
@@ -1797,14 +1791,22 @@ def _run_all_checks(
         _check_pip_commands(source_dir, manifest, report, skip_global_conflicts)
 
     if not install_ok:
-        _skip_downstream_on_install_failure(report)
+        _check_init_exports(source_dir, report, skip_reason="install failed")
         if manifest is not None:
             _check_url_reachability(manifest, report, skip_url_checks=skip_url_checks)
         return manifest
 
-    _check_init_exports(source_dir, report)
     model = None
-    if manifest is not None:
+    _check_init_exports(
+        source_dir,
+        report,
+        skip_reason=(
+            "This is a GENIEX_LLAMACPP model, which does not have a recipe."
+            if no_export_eval_recipe
+            else None
+        ),
+    )
+    if manifest is not None and not no_export_eval_recipe:
         model = _check_model_code(
             source_dir, report, manifest, _scorecard_skip_reason(manifest)
         )

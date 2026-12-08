@@ -550,6 +550,13 @@ class QAIHMModelManifest(BaseQAIHMConfig):
         hf_metadata["pipeline_tag"] = self.get_hf_pipeline_tag()
         return hf_metadata
 
+    @property
+    def is_model_card_with_no_recipe(self) -> bool:
+        """True if this folder exists only as a model card, with no Python export / eval recipe."""
+        return self.model_type_llm and self.orchestrator_runtimes == [
+            TargetRuntime.GENIEX_LLAMACPP
+        ]
+
     def check_geniex_runtime_technical_details(self) -> None:
         geniex_runtimes = (TargetRuntime.GENIEX_QAIRT, TargetRuntime.GENIEX_LLAMACPP)
         errors: list[str] = []
