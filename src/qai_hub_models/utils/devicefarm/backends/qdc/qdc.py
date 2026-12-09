@@ -64,6 +64,8 @@ HUB_DEVICE_TO_QDC_DEVICE_MAP = {
     "Snapdragon X2 Elite CRD": "SC8480XP",
     "Samsung Galaxy S25": "SM8750",
     "Samsung Galaxy S26": "SM8850",
+    "Snapdragon 8 Elite Gen 6 QRD": "SM8950",
+    "Snapdragon 8 Elite Extreme Gen 6 QRD": "SM8975",
     "SA8295P ADP": "SA8295P",
     "SA7255P ADP": "SA7255P",
     "SA8775P ADP": "QAM8775P",

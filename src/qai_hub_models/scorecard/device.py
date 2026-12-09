@@ -759,6 +759,8 @@ LLM_COMPILE_DEVICES = [
     cs_x2_elite,
     cs_8_elite,
     cs_8_elite_gen_5,
+    cs_8_elite_gen_6,
+    cs_8_elite_extreme_gen_6,
 ]
 
 # Default device for LLM (QDC / Genie) tests and asset uploads.
