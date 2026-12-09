@@ -29,8 +29,14 @@ Output schema:
           ],
           "has_internal_reply": false
         }
+      ],
+      "pull_requests": [
+        {"id", "medium", "channel_or_repo", "thread_url", "submitted_by",
+         "submitted_at", "title", "has_internal_reply"}
       ]
     }
+
+    GitHub replies also carry "association" (the commenter's authorAssociation).
 
 Filtering rules:
   - Internal (Qualcomm) authors are skipped (only customer questions surface).
@@ -38,7 +44,10 @@ Filtering rules:
     The sibling CSV exporter in scripts/examples/customer_questions/ still uses
     the broader exclude-list approach in _common.py — the agent path is
     narrower on purpose.
-  - Dependabot PRs are skipped.
+  - Dependabot PRs are skipped. Other open PRs go to "pull_requests", not
+    "questions": they need code review, so they skip the classifier.
+  - A GitHub comment counts as internal only if it isn't from the thread author
+    and the commenter is repo-affiliated (INTERNAL_GITHUB_ASSOCIATIONS).
   - Slack and GitHub both use a long lookback (30 days in the workflow), so an
     unanswered thread keeps being reminded instead of aging out after a few days.
 
@@ -89,6 +98,12 @@ BREEZE_AGENT_CHANNELS: list[tuple[str, str]] = [
     ("C06LGRS3AC8", "ai-hub-models"),
     ("C06KMD15QH4", "general"),
 ]
+
+# GitHub hides org membership from our token, so treat repo-affiliated commenters as
+# internal. The public repos are mirrored from internal, so staff show as CONTRIBUTOR.
+INTERNAL_GITHUB_ASSOCIATIONS = frozenset(
+    {"OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"}
+)
 
 
 def _iso(ts_float: float) -> str:
@@ -294,15 +309,33 @@ def _scrape_slack(
     return questions
 
 
-def _scrape_github(since_date: str, max_questions: int) -> list[dict[str, Any]]:
-    """Match the CSV exporter's GitHub-fetch behavior, but emit structured JSON."""
+def _github_replies(comments: Any, thread_author: str) -> list[dict[str, Any]]:
+    replies: list[dict[str, Any]] = []
+    for c in comments if isinstance(comments, list) else []:
+        login = (c.get("author") or {}).get("login", "")
+        association = c.get("authorAssociation", "")
+        replies.append(
+            {
+                "user": login or "Unknown",
+                "association": association,
+                "is_internal": login != thread_author
+                and association in INTERNAL_GITHUB_ASSOCIATIONS,
+                "text": sanitize_text(c.get("body", "") or ""),
+            }
+        )
+    return replies
+
+
+def _scrape_github(
+    since_date: str, max_questions: int
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return (issue questions, open PRs). PRs await code review, not an answer."""
     out: list[dict[str, Any]] = []
+    pull_requests: list[dict[str, Any]] = []
     for repo in GITHUB_REPOS:
-        if len(out) >= max_questions:
-            break
         for kind in ("issue", "pr"):
-            if len(out) >= max_questions:
-                break
+            if kind == "issue" and len(out) >= max_questions:
+                continue
             try:
                 result = subprocess.run(
                     [
@@ -331,7 +364,7 @@ def _scrape_github(since_date: str, max_questions: int) -> list[dict[str, Any]]:
 
             items = json.loads(result.stdout) if result.stdout.strip() else []
             for item in items:
-                if len(out) >= max_questions:
+                if kind == "issue" and len(out) >= max_questions:
                     break
                 author_info = item.get("author", {}) or {}
                 author_login = author_info.get("login", "")
@@ -341,28 +374,26 @@ def _scrape_github(since_date: str, max_questions: int) -> list[dict[str, Any]]:
                 if is_qualcomm_user(author_info):
                     continue
 
-                title = sanitize_text(item.get("title", ""))
-                body = sanitize_text(item.get("body", "") or "")
-                comments = item.get("comments", [])
-                comment_count = len(comments) if isinstance(comments, list) else 0
-
-                out.append(
-                    {
-                        "id": f"github-{repo}-{kind}-{item.get('number', '')}",
-                        "medium": "github",
-                        "channel_or_repo": repo,
-                        "thread_url": item.get("url", ""),
-                        "submitted_by": author_info.get("name")
-                        or author_login
-                        or "Unknown",
-                        "submitted_at": item.get("createdAt", ""),
-                        "title": title,
-                        "question": body,
-                        "thread_replies": [],  # comments not pulled in v1
-                        "has_internal_reply": comment_count > 0,
-                    }
-                )
-    return out
+                replies = _github_replies(item.get("comments"), author_login)
+                entry = {
+                    "id": f"github-{repo}-{kind}-{item.get('number', '')}",
+                    "medium": "github",
+                    "channel_or_repo": repo,
+                    "thread_url": item.get("url", ""),
+                    "submitted_by": author_info.get("name")
+                    or author_login
+                    or "Unknown",
+                    "submitted_at": item.get("createdAt", ""),
+                    "title": sanitize_text(item.get("title", "")),
+                    "has_internal_reply": any(r["is_internal"] for r in replies),
+                }
+                if kind == "pr":
+                    pull_requests.append(entry)
+                    continue
+                entry["question"] = sanitize_text(item.get("body", "") or "")
+                entry["thread_replies"] = replies
+                out.append(entry)
+    return out, pull_requests
 
 
 def main() -> None:
@@ -412,6 +443,7 @@ def main() -> None:
     args = parser.parse_args()
 
     questions: list[dict[str, Any]] = []
+    pull_requests: list[dict[str, Any]] = []
 
     if not args.skip_slack:
         slack_token = os.getenv("SLACK_BOT_TOKEN")
@@ -432,23 +464,33 @@ def main() -> None:
         questions.extend(slack_questions)
         logger.info("Slack: %d questions", len(slack_questions))
 
-    if not args.skip_github and len(questions) < args.max_questions:
+    if not args.skip_github:
         since = (
             datetime.now(timezone.utc) - timedelta(days=args.github_lookback_days)
         ).strftime("%Y-%m-%d")
-        gh_questions = _scrape_github(since, args.max_questions - len(questions))
+        gh_questions, pull_requests = _scrape_github(
+            since, args.max_questions - len(questions)
+        )
         questions.extend(gh_questions)
-        logger.info("GitHub: %d questions", len(gh_questions))
+        logger.info(
+            "GitHub: %d questions, %d PRs", len(gh_questions), len(pull_requests)
+        )
 
     payload = {
         "scraped_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "lookback_days": args.lookback_days,
         "questions": questions,
+        "pull_requests": pull_requests,
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2, ensure_ascii=False))
-    logger.info("Wrote %d questions to %s", len(questions), args.output)
+    logger.info(
+        "Wrote %d questions and %d PRs to %s",
+        len(questions),
+        len(pull_requests),
+        args.output,
+    )
 
 
 if __name__ == "__main__":

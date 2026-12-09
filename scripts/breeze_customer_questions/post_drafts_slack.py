@@ -8,9 +8,10 @@
 Reads the classified `drafts.json` (see customer-questions-remind SKILL.md
 for schema), filters to items still needing follow-up, and posts ONE
 parent message to the target Slack channel — a header line plus a
-bulleted list of threads. For each reminder that has a `draft_answer`, an
-additional threaded reply is posted under the parent message carrying the
-draft + KB citation.
+bulleted list of threads. When `--questions` is given, its open PRs (which
+skip the classifier) are listed in a separate section. For each reminder
+that has a `draft_answer`, an additional threaded reply is posted under
+the parent message carrying the draft + KB citation.
 
 Channel routing:
     --test-mode true  -> #tungsten-debug (debug)
@@ -27,6 +28,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -123,6 +125,28 @@ def _bullet_line(item: dict[str, Any], position: int | None = None) -> str:
     )
 
 
+def _pr_bullet_line(pr: dict[str, Any], now: datetime) -> str:
+    """Render one open-PR bullet; PRs need code review, so they carry no status."""
+    try:
+        created = datetime.strptime(
+            str(pr.get("submitted_at", "")), "%Y-%m-%dT%H:%M:%SZ"
+        ).replace(tzinfo=timezone.utc)
+        age_h = int((now - created).total_seconds() // 3600)
+    except ValueError:
+        age_h = 0
+    age_str = f"{age_h}h" if age_h < 48 else f"{age_h // 24}d"
+    tag = "💬 QC commented" if pr.get("has_internal_reply") else "🆕 no QC comment"
+    title = str(pr.get("title") or "")
+    if len(title) > 60:
+        title = title[:57] + "..."
+    url = pr.get("thread_url") or ""
+    link = f"<{url}|view PR>" if url else "(no link)"
+    return (
+        f"• [{age_str}] [{tag}] `{pr.get('channel_or_repo') or '?'}` — "
+        f"*{pr.get('submitted_by') or '?'}*: {title} {link}"
+    )
+
+
 def _draft_reply_text(item: dict[str, Any], position: int) -> str:
     """Render a threaded-reply body carrying the KB-grounded draft."""
     draft = (item.get("draft_answer") or "").strip()
@@ -149,6 +173,7 @@ def _draft_reply_text(item: dict[str, Any], position: int) -> str:
 def _message_text(
     reminders: list[dict[str, Any]],
     answered: list[dict[str, Any]],
+    pull_requests: list[dict[str, Any]],
     totals: dict[str, int],
     run_url: str,
     test_mode: bool,
@@ -167,6 +192,8 @@ def _message_text(
         f"🔁 {totals.get('ack-only', 0)} ack only  "
         f"✅ {totals.get('answered', 0)} answered"
     )
+    if pull_requests:
+        header_lines.append(f"🔀 {len(pull_requests)} open PRs awaiting review")
     if n_drafts:
         header_lines.append(
             f"📝 {n_drafts} draft{'s' if n_drafts != 1 else ''} "
@@ -180,6 +207,11 @@ def _message_text(
         sections.append("**Need follow-up:**")
         bullets = [_bullet_line(item, i + 1) for i, item in enumerate(reminders)]
         sections.append("\n".join(bullets))
+
+    if pull_requests:
+        sections.append("**PRs awaiting review:**")
+        now = datetime.now(timezone.utc)
+        sections.append("\n".join(_pr_bullet_line(pr, now) for pr in pull_requests))
 
     if answered:
         sections.append("**Already answered (no action needed):**")
@@ -218,6 +250,12 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drafts", type=Path, required=True)
+    parser.add_argument(
+        "--questions",
+        type=Path,
+        default=None,
+        help="Scraped questions.json; its open PRs are listed in their own section.",
+    )
     parser.add_argument(
         "--run-url",
         default="",
@@ -274,8 +312,17 @@ def main() -> None:
         if isinstance(d, dict) and str(d.get("status", "")).lower() == "answered"
     ]
 
-    if not reminders:
-        logger.info("No reminder-worthy threads (counts=%s). Skipping post.", totals)
+    pull_requests: list[dict[str, Any]] = []
+    if args.questions is not None:
+        if not args.questions.exists():
+            logger.error("questions file not found: %s", args.questions)
+            sys.exit(1)
+        pull_requests = json.loads(args.questions.read_text()).get("pull_requests", [])
+
+    if not reminders and not pull_requests:
+        logger.info(
+            "No reminder-worthy threads or open PRs (counts=%s). Skipping post.", totals
+        )
         return
 
     if len(reminders) > args.max_drafts:
@@ -292,6 +339,7 @@ def main() -> None:
     text = _message_text(
         reminders=reminders,
         answered=answered,
+        pull_requests=pull_requests,
         totals=totals,
         run_url=args.run_url,
         test_mode=args.test_mode,

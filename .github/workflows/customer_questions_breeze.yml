@@ -3,8 +3,11 @@
 ##
 ## Runs every day at 14:00 UTC (7am PST).
 ##  1. scrape-questions: Scrape Slack + GitHub for new customer questions.
-##  2. draft-and-post  : Breeze agent (Opus 4.7) classifies each thread as
-##                       no-reply / ack-only / answered / internal-noise.
+##                       Open GitHub PRs are split out (they need review,
+##                       not an answer) and skip the classifier.
+##  2. draft-and-post  : Breeze agent (Opus 5.5) classifies each thread as
+##                       no-reply / ack-only / answered / no-action /
+##                       internal-noise.
 ##                       When `enable_drafts` is true, also drafts a
 ##                       starter answer grounded in
 ##                       .claude/triage/customer-faq.md for no-reply /
@@ -12,7 +15,8 @@
 ##                       (drafting disabled) until the KB quality bar is
 ##                       met.
 ##  3. post-to-slack   : Posts ONE message to the internal channel listing
-##                       threads still needing a Qualcomm reply. When
+##                       threads still needing a Qualcomm reply, plus a
+##                       "PRs awaiting review" section. When
 ##                       drafts are present in the JSON, they are attached
 ##                       as threaded replies. The rendering logic
 ##                       naturally emits reminder-only output when the
@@ -162,7 +166,7 @@ jobs:
     secrets: inherit
     with:
       agent_name: "customer-questions-remind"
-      claude_model: "us.anthropic.claude-opus-4-7"
+      claude_model: "us.anthropic.claude-opus-5-5"
       github_token_scope: organization
       base_allowed_tools: >-
         Read,
@@ -219,7 +223,8 @@ jobs:
         You are Breeze AI, a customer-question classifier (and, when
         drafting is enabled, KB-grounded drafter) for QAI Hub Models. Your
         job: read scraped questions and classify each thread's reply
-        status (no-reply / ack-only / answered / internal-noise). When
+        status (no-reply / ack-only / answered / no-action /
+        internal-noise). When
         ENABLE_DRAFTS == "true", also draft a short starter answer for
         no-reply / ack-only threads grounded in
         `.claude/triage/customer-faq.md`. A separate workflow job posts
@@ -297,6 +302,12 @@ jobs:
           # Sanity check.
           python3 -c "import json; d=json.load(open('/tmp/cqa/drafts.json')); print(f'Recovered {len(d.get(\"drafts\", []))} classified threads')"
 
+      - name: Download scraped questions (for the open-PR section)
+        uses: actions/download-artifact@v8
+        with:
+          name: customer-questions-${{ github.run_id }}
+          path: /tmp/cqa
+
       - name: Post reminder message to Slack
         env:
           SLACK_NOTIFIER_TOKEN: ${{ secrets.SLACK_NOTIFIER_TOKEN }}
@@ -305,6 +316,7 @@ jobs:
           if [ "${{ inputs.test_mode }}" = "true" ]; then POST_FLAGS="--test-mode"; fi
           python3 scripts/breeze_customer_questions/post_drafts_slack.py \
             --drafts /tmp/cqa/drafts.json \
+            --questions /tmp/cqa/questions.json \
             --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --max-drafts ${{ inputs.max_questions || 50 }} \
             $POST_FLAGS

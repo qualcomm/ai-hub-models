@@ -44,7 +44,8 @@ behavior does not depend on the target channel.
 - **Drafts ONLY when `ENABLE_DRAFTS == "true"` AND status is `no-reply` /
   `ack-only`.** Skip drafting entirely when `ENABLE_DRAFTS == "false"`
   and, when drafting is enabled, also skip for `answered` (already
-  handled) and `internal-noise` (not a real question).
+  handled), `no-action` (not waiting on Qualcomm) and `internal-noise`
+  (not a real question).
 - **Drafts MUST be grounded in the KB.** If no FAQ entry matches, emit
   `draft_answer: null` rather than hallucinating. A null draft + `kb_miss`
   flag is more useful than a guess.
@@ -75,6 +76,11 @@ Read `$QUESTIONS_PATH`. The JSON shape is:
   ]
 }
 ```
+
+GitHub replies (issue comments) also carry `"association"`, GitHub's
+`authorAssociation` for the commenter. Open PRs are **not** in
+`questions` — they are listed separately by the post job, so you never
+classify them. Ignore any `pull_requests` key.
 
 Read `.claude/triage/customer-faq.md`. Each entry has the shape:
 
@@ -115,6 +121,7 @@ Pick exactly one `status`:
 | `no-reply` | Thread has zero Qualcomm replies. | `has_internal_reply == false` AND the question is a real customer ask. |
 | `ack-only` | Qualcomm replied but only acknowledged ("got it, looking", "checking", "let me find the right person"). No substantive answer yet. | Internal replies present but none answer the question. **When uncertain, default to `ack-only`.** |
 | `answered` | A Qualcomm engineer posted a substantive answer (named a fix, gave a number, pointed at a file/doc/release, redirected with concrete next step). | Reviewer would read this and say "no follow-up needed." |
+| `no-action` | Nothing is waiting on Qualcomm: there is no open customer ask, or the next step is the customer's. | See "Not waiting on Qualcomm" below. Use only when the thread makes this clear; otherwise fall back to `ack-only` / `no-reply`. |
 | `internal-noise` | The "question" is internal chatter, a bump, a bot post, or otherwise not a real customer question. | Anything that slipped past the scraper filter. |
 
 **Substantive vs ack — read every internal reply for intent, not keywords.**
@@ -175,11 +182,42 @@ shortcuts to confirm bucket #4:
 - A reply containing a specific number, file path, URL, or command
   **without** handoff / redirect signals → substantive answer.
 
+**Not waiting on Qualcomm → `no-action`.** Before settling on `ack-only`,
+ask: *is anyone waiting for Qualcomm to say something?* Use `no-action`
+when the thread clearly shows no one is:
+- **Contribution plan, not a question.** The author proposes or
+  announces work ("I'd like to contribute…", "I'll scope the pilot…",
+  "I'll open a PR"), Qualcomm has already responded, and the latest
+  message is the author describing *their* next step.
+- **Customer resolved it themselves** ("I managed to solve it", "never
+  mind, it was my config") and a Qualcomm reply acknowledged it.
+- **Ball in the customer's court.** Qualcomm gave a concrete next step
+  ("try it on the Galaxy S25 and report back") and the customer agreed
+  without asking anything new.
+
+Read the **latest** messages. If the customer's last message asks a new
+question, or reports the problem still exists, it's still waiting on
+Qualcomm, so use `ack-only` / `no-reply`. If unsure, don't use
+`no-action`.
+
+**GitHub threads.** GitHub does not expose who works at Qualcomm, so
+`is_internal` is a heuristic. A comment is marked internal when it is
+**not** from the thread author and the commenter's `association` is
+`OWNER` / `MEMBER` / `COLLABORATOR` / `CONTRIBUTOR` (Qualcomm engineers
+show as `CONTRIBUTOR` because the public repos are mirrored). External
+users are usually `NONE` / `FIRST_TIME_CONTRIBUTOR`. Rules:
+- A comment by the thread author is **never** a Qualcomm reply, even a
+  long one: a follow-up, a shorter repro, "any update?", or
+  "@someone please review". Only author comments → `no-reply`.
+- Trust the text over the flag: a non-internal commenter who is clearly
+  another user ("+1, same here") doesn't make it `ack-only`, and an
+  internal-flagged reply is still judged by the 4 buckets above.
+
 **Age calculation:** compute `age_hours` as the integer hours between
 `submitted_at` and the current UTC time. Treat any parse failure as `0`.
 
 **Topic tag (1–2 words):** for every classified question — including
-`answered` and `internal-noise` — emit a `topic` string of **1–2 words**
+`answered`, `no-action` and `internal-noise` — emit a `topic` string of **1–2 words**
 that captures what the thread is about. The czar uses this to scan the
 reminder list at a glance without having to click each thread or read
 the verbatim question.
@@ -237,7 +275,7 @@ Otherwise (`ENABLE_DRAFTS == "true"`), for each question classified
 - Cite the FAQ's `Citations` inline if relevant
 - Stay under ~80 words
 
-For `answered` and `internal-noise` questions: do not draft. Leave
+For `answered`, `no-action` and `internal-noise` questions: do not draft. Leave
 `draft_answer`, `kb_citation`, `confidence` as `null` and `flags` as `[]`.
 
 ## Step 3: Output schema
@@ -256,7 +294,7 @@ Write to `$DRAFTS_PATH`:
       "question_excerpt": "<first 200 chars of question text, single-line>",
       "topic": "<1-2 word category, e.g. 'qwen3 export'>",
       "age_hours": 27,
-      "status": "no-reply" | "ack-only" | "answered" | "internal-noise",
+      "status": "no-reply" | "ack-only" | "answered" | "no-action" | "internal-noise",
       "draft_answer": "<2-4 sentence draft, or null>",
       "kb_citation": "<faq-id, or null>",
       "confidence": "high" | "medium" | "low" | null,
@@ -267,8 +305,8 @@ Write to `$DRAFTS_PATH`:
 ```
 
 Field notes:
-- Include **every** classified question, including `answered` and
-  `internal-noise`. The post script filters to remind-worthy statuses;
+- Include **every** classified question, including `answered`,
+  `no-action` and `internal-noise`. The post script filters to remind-worthy statuses;
   keeping the full list in the artifact makes review easier.
 - `question_excerpt`: replace internal newlines with a single space, then
   take the first 200 chars. No mrkdwn formatting. **Retained in the JSON
@@ -280,7 +318,7 @@ Field notes:
   but the FAQ only partially addresses the question). Leave `[]` otherwise.
 
 After writing, print one summary line:
-`Classified N questions: <a> no-reply (<d1> drafted, <m1> kb_miss), <b> ack-only (<d2> drafted, <m2> kb_miss), <c> answered, <d> internal-noise.`
+`Classified N questions: <a> no-reply (<d1> drafted, <m1> kb_miss), <b> ack-only (<d2> drafted, <m2> kb_miss), <c> answered, <e> no-action, <d> internal-noise.`
 
 ## Step 4: Emit the JSON for the downstream post-to-slack job
 
@@ -319,6 +357,17 @@ Thread replies: `[{user: "Eng B", is_internal: true, text: "https://qaihub-publi
 **Question:** "@here just bumping this — any update?"
 Thread replies: any.
 → `status: internal-noise`. `topic: "bump"`. `draft_answer: null`.
+
+**Question (GitHub issue):** "I'd like to contribute a small example that checks near/far ordering for Depth Anything V2…"
+Thread replies: `[{user: "kory", association: "CONTRIBUTOR", is_internal: true, text: "This sounds like it could be a good fit as a new, optional evaluator…"}, {user: "author", association: "NONE", is_internal: false, text: "…"}, {user: "kory", association: "CONTRIBUTOR", is_internal: true, text: "I'd recommend you try on the Galaxy S25."}, {user: "author", association: "NONE", is_internal: false, text: "The Galaxy S25 sounds like a good first target. I'll scope the pilot around that device…"}]`
+→ `status: no-action`. A contribution proposal, not a question; Qualcomm
+already gave direction and the latest message is the author's own plan.
+`topic: "depth eval"`, `draft_answer: null`.
+
+**Question (GitHub issue):** "phi_4_mini_instruct geniex_qairt bundle wedges HTP on Snapdragon X Plus…"
+Thread replies: `[{user: "author", association: "NONE", is_internal: false, text: "Filing a shorter version of the ask… ## Minimal repro …"}]`, `has_internal_reply: false`.
+→ `status: no-reply`. The only comment is the author's own follow-up, so
+no one at Qualcomm has replied. `topic: "phi4 htp"`, `draft_answer: null`.
 
 **Question:** "When will you support Llama 4?"
 Thread replies: `[]`, `has_internal_reply: false`.
