@@ -60,12 +60,13 @@ def test_load_encodings_to_quantsim(checkpoint: str) -> None:
         ("DEFAULT", "mmmu", 0.475, 200),
         # Image+prompt generation + LLM-grader smoke test (5 samples). Weekly
         # (evaluate-only) since VLM generation is slow. The grader label can
-        # flip across hosts, so expected_metric is a floor.
-        ("DEFAULT", "multimodal_prompts", 0.84, 5),
+        # flip across hosts, so expected_metric is a floor. FP PreSplit measures
+        # 41-42/50 on Grace2; 0.82 is the lowest observed, with no extra margin.
+        ("DEFAULT", "multimodal_prompts", 0.82, 5),
         ("DEFAULT_UNQUANTIZED", "wikitext", 8.86, 0),
         ("DEFAULT_UNQUANTIZED", "tiny_mmlu", 0.73, 0),
         ("DEFAULT_UNQUANTIZED", "mmmu", 0.525, 200),
-        ("DEFAULT_UNQUANTIZED", "multimodal_prompts", 0.84, 5),
+        ("DEFAULT_UNQUANTIZED", "multimodal_prompts", 0.82, 5),
     ],
 )
 def test_evaluate(
