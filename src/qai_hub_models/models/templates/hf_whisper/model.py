@@ -137,9 +137,7 @@ class HfWhisperEncoder(BaseModel):
             precision == Precision.float
             and target_runtime.qairt_version_changes_compilation
         ):
-            compile_options = (
-                compile_options + " --quantize_full_type float16 --quantize_io"
-            )
+            compile_options = compile_options + " --truncate_float32_io"
         return compile_options
 
 
@@ -297,9 +295,7 @@ class HfWhisperDecoder(BaseModel):
             precision == Precision.float
             and target_runtime.qairt_version_changes_compilation
         ):
-            compile_options = (
-                compile_options + " --quantize_full_type float16 --quantize_io"
-            )
+            compile_options = compile_options + " --truncate_float32_io"
         return compile_options
 
 
