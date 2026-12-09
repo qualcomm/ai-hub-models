@@ -21,6 +21,7 @@ from qai_hub_models.utils.devicefarm.backends.local.local import (
     LocalDeviceFarmConfig,
     _device_root_from_entry_script,
     _is_windows_entry_script,
+    _isolated_env,
     _materialize_entries,
     _new_job_id,
     _require_native_host,
@@ -281,7 +282,7 @@ def test_exec_enforces_the_deadline_on_a_silent_hang(
         farm._exec(
             [sys.executable, "-c", "import time; time.sleep(5)"],
             cwd=tmp_path,
-            env={},
+            env=_isolated_env(),
             timeout=1,
             log_path=tmp_path / "host.log",
         )
@@ -294,7 +295,7 @@ def test_exec_returns_the_exit_code_for_a_fast_no_output_command(
     rc = farm._exec(
         [sys.executable, "-c", "pass"],
         cwd=tmp_path,
-        env={},
+        env=_isolated_env(),
         timeout=30,
         log_path=tmp_path / "host.log",
     )
