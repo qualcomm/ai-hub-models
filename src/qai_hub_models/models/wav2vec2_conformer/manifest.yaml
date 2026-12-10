@@ -3,6 +3,9 @@ disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_QNN_CONTEXT_BINARY
   scorecard_failure: 'Failing jobs: jgl9x36eg'
+- issue: https://github.com/qcom-ai-hub/tetracode/issues/22823 (compile to qnn_dlc -> link overflows VTCM; direct precompiled_qnn_onnx compile passes)
+  precision: PRECISION_FLOAT
+  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
 - disable_devices:
   - Samsung Galaxy S22 (Family)
   - SA8295P ADP
