@@ -47,6 +47,7 @@ __all__ = [
     "TensorSpec",
     "broadcast_data_to_multi_batch",
     "get_batch_size",
+    "get_unbatched_inputs",
     "make_torch_inputs",
     "str_to_torch_dtype",
     "to_hub_input_specs",
@@ -125,14 +126,22 @@ def make_torch_inputs(spec: InputSpec, seed: int | None = 42) -> list[torch.Tens
     return torch_input
 
 
+def get_unbatched_inputs(input_spec: InputSpec) -> list[str]:
+    """Names of the inputs whose leading dim is not the batch."""
+    return [name for name, spec in input_spec.items() if not spec.has_batch_dim]
+
+
 def get_batch_size(input_spec: InputSpec) -> int | None:
     """
     Derive the batch size from an input specification. Assumes the batch size
-    is the first dimension in each shape. If two inputs differ in the value of the
-    first dimension, return None, as we are unable to determine a batch size.
+    is the first dimension in each shape, except for inputs without a batch dim.
+    If two inputs differ in the value of the first dimension, return None, as we
+    are unable to determine a batch size.
     """
     batch_size = None
     for spec in input_spec.values():
+        if not spec.has_batch_dim:
+            continue
         if batch_size is None:
             batch_size = spec[0][0]
         elif batch_size != spec[0][0]:

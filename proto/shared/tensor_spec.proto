@@ -105,4 +105,8 @@ message TensorSpec {
   // Name of the labels file that maps indices to class names
   // (e.g. "coco_labels.txt").
   optional string labels_file = 11;
+
+  // Whether dim 0 is the batch. Absent means true. False for an input whose
+  // leading dim is something else (e.g. a class or proposal count).
+  optional bool has_batch_dim = 12;
 }

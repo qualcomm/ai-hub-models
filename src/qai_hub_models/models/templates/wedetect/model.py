@@ -96,16 +96,19 @@ class BaseTextEncoder(BaseModel):
     ) -> InputSpec:
         n = num_classes if num_classes is not None else self.num_classes
         s = seq_len if seq_len is not None else self.max_seq_len
+        # Dim 0 is the class count, not a batch.
         return {
             "input_ids": TensorSpec(
                 shape=(n, s),
                 dtype="int32",
                 io_type=IoType.TENSOR,
+                has_batch_dim=False,
             ),
             "attention_mask": TensorSpec(
                 shape=(n, s),
                 dtype="int32",
                 io_type=IoType.TENSOR,
+                has_batch_dim=False,
             ),
         }
 

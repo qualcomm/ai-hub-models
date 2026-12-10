@@ -218,6 +218,7 @@ class TensorSpec(google.protobuf.message.Message):
     BBOX_METADATA_FIELD_NUMBER: builtins.int
     SOFTMAX_APPLIED_FIELD_NUMBER: builtins.int
     LABELS_FILE_FIELD_NUMBER: builtins.int
+    HAS_BATCH_DIM_FIELD_NUMBER: builtins.int
     name: builtins.str
     """Generic Tensor Metadata"""
     dtype: global___DType.ValueType
@@ -229,6 +230,10 @@ class TensorSpec(google.protobuf.message.Message):
     labels_file: builtins.str
     """Name of the labels file that maps indices to class names
     (e.g. "coco_labels.txt").
+    """
+    has_batch_dim: builtins.bool
+    """Whether dim 0 is the batch. Absent means true. False for an input whose
+    leading dim is something else (e.g. a class or proposal count).
     """
     @property
     def shape(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.int]: ...
@@ -260,13 +265,16 @@ class TensorSpec(google.protobuf.message.Message):
         bbox_metadata: global___BboxMetadata | None = ...,
         softmax_applied: builtins.bool = ...,
         labels_file: builtins.str | None = ...,
+        has_batch_dim: builtins.bool | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_bbox_metadata", b"_bbox_metadata", "_description", b"_description", "_image_metadata", b"_image_metadata", "_labels_file", b"_labels_file", "_quantization_parameters", b"_quantization_parameters", "_value_range", b"_value_range", "bbox_metadata", b"bbox_metadata", "description", b"description", "image_metadata", b"image_metadata", "labels_file", b"labels_file", "quantization_parameters", b"quantization_parameters", "value_range", b"value_range"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_bbox_metadata", b"_bbox_metadata", "_description", b"_description", "_image_metadata", b"_image_metadata", "_labels_file", b"_labels_file", "_quantization_parameters", b"_quantization_parameters", "_value_range", b"_value_range", "bbox_metadata", b"bbox_metadata", "description", b"description", "dtype", b"dtype", "image_metadata", b"image_metadata", "io_type", b"io_type", "labels_file", b"labels_file", "name", b"name", "quantization_parameters", b"quantization_parameters", "shape", b"shape", "softmax_applied", b"softmax_applied", "value_range", b"value_range"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_bbox_metadata", b"_bbox_metadata", "_description", b"_description", "_has_batch_dim", b"_has_batch_dim", "_image_metadata", b"_image_metadata", "_labels_file", b"_labels_file", "_quantization_parameters", b"_quantization_parameters", "_value_range", b"_value_range", "bbox_metadata", b"bbox_metadata", "description", b"description", "has_batch_dim", b"has_batch_dim", "image_metadata", b"image_metadata", "labels_file", b"labels_file", "quantization_parameters", b"quantization_parameters", "value_range", b"value_range"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_bbox_metadata", b"_bbox_metadata", "_description", b"_description", "_has_batch_dim", b"_has_batch_dim", "_image_metadata", b"_image_metadata", "_labels_file", b"_labels_file", "_quantization_parameters", b"_quantization_parameters", "_value_range", b"_value_range", "bbox_metadata", b"bbox_metadata", "description", b"description", "dtype", b"dtype", "has_batch_dim", b"has_batch_dim", "image_metadata", b"image_metadata", "io_type", b"io_type", "labels_file", b"labels_file", "name", b"name", "quantization_parameters", b"quantization_parameters", "shape", b"shape", "softmax_applied", b"softmax_applied", "value_range", b"value_range"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_bbox_metadata", b"_bbox_metadata"]) -> typing.Literal["bbox_metadata"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_description", b"_description"]) -> typing.Literal["description"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_has_batch_dim", b"_has_batch_dim"]) -> typing.Literal["has_batch_dim"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_image_metadata", b"_image_metadata"]) -> typing.Literal["image_metadata"] | None: ...
     @typing.overload

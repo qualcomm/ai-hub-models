@@ -196,6 +196,10 @@ class TensorSpec(BaseQAIHMConfig):
 
         When `apply_runtime_channel_reordering` True, the compiled model will
         exclude those transposes and use runtime-native channel ordering instead.
+    has_batch_dim
+        Whether dim 0 is the batch. Set False for an input whose leading dim is
+        something else (e.g. a class or proposal count); on-device executors then
+        send it whole instead of splitting it with the batch.
     """
 
     shape: tuple[int, ...] = ()
@@ -210,6 +214,7 @@ class TensorSpec(BaseQAIHMConfig):
     softmax_applied: bool = False
     labels_file: str | None = None
     apply_runtime_channel_reordering: bool = Field(default=False, exclude=True)
+    has_batch_dim: bool = True
 
     @classmethod
     def from_workbench_spec(
@@ -308,6 +313,8 @@ class TensorSpec(BaseQAIHMConfig):
             bbox_metadata=bbox_metadata,
             softmax_applied=self.softmax_applied,
             labels_file=self.labels_file,
+            # Absent means True, so only the exceptions are written out.
+            has_batch_dim=None if self.has_batch_dim else False,
         )
 
     @classmethod
@@ -326,6 +333,8 @@ class TensorSpec(BaseQAIHMConfig):
             kwargs["description"] = proto.description
         if proto.HasField("labels_file"):
             kwargs["labels_file"] = proto.labels_file
+        if proto.HasField("has_batch_dim"):
+            kwargs["has_batch_dim"] = proto.has_batch_dim
         if proto.io_type in _PROTO_TO_IO_TYPE:
             kwargs["io_type"] = IoType(_PROTO_TO_IO_TYPE[proto.io_type])
         if proto.HasField("image_metadata"):

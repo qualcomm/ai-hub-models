@@ -92,11 +92,13 @@ class YoloWorldTextEncoder(BaseModel):
         num_classes: int = 80,
         context_length: int = CLIP_CONTEXT_LENGTH,
     ) -> InputSpec:
+        # Dim 0 is the class count, not a batch.
         return {
             "tokens": TensorSpec(
                 shape=(num_classes, context_length),
                 dtype="int32",
                 io_type=IoType.TENSOR,
+                has_batch_dim=False,
             )
         }
 

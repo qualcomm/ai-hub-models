@@ -79,7 +79,12 @@ def concatenate_action_modalities(
 
 
 def get_vit_input_spec(num_patches: int, patch_dim: int) -> InputSpec:
-    return {"pixel_values": TensorSpec(shape=(num_patches, patch_dim), dtype="float32")}
+    # Patches of one sample's images, packed along dim 0; there is no batch dim.
+    return {
+        "pixel_values": TensorSpec(
+            shape=(num_patches, patch_dim), dtype="float32", has_batch_dim=False
+        )
+    }
 
 
 def get_llm_input_spec(
@@ -103,8 +108,11 @@ def get_llm_input_spec(
         )
         spec.update(
             {
+                # One sample's visual tokens, packed along dim 0.
                 f"deepstack_{i}": TensorSpec(
-                    shape=(num_vis_tokens, hidden_size), dtype="float32"
+                    shape=(num_vis_tokens, hidden_size),
+                    dtype="float32",
+                    has_batch_dim=False,
                 )
                 for i in range(num_deepstack)
             }

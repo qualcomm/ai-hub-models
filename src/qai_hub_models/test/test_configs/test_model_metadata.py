@@ -360,6 +360,56 @@ def test_merge_input_metadata_tensor_unbounded() -> None:
     assert tensor_spec.value_range == (float("-inf"), float("inf"))
 
 
+def test_merge_input_metadata_has_batch_dim() -> None:
+    """An input without a batch dim keeps that flag; the others keep the default."""
+    file_metadata = ModelFileMetadata(
+        inputs={
+            "tokens": TensorSpec(shape=(80, 77), dtype="int32"),
+            "image": TensorSpec(shape=(1, 3, 8, 8), dtype="float32"),
+        },
+        outputs={"output": TensorSpec(shape=(1, 512), dtype="float32")},
+    )
+    input_spec: InputSpec = {
+        "tokens": TensorSpec(shape=(80, 77), dtype="int32", has_batch_dim=False),
+        "image": TensorSpec(shape=(1, 3, 8, 8), dtype="float32"),
+    }
+
+    merge_input_metadata(file_metadata, input_spec, DEFAULT_RUNTIME)
+
+    assert not file_metadata.inputs["tokens"].has_batch_dim
+    assert file_metadata.inputs["image"].has_batch_dim
+
+
+def test_has_batch_dim_roundtrips_through_metadata_yaml(tmp_path: Path) -> None:
+    metadata = ModelMetadata(
+        model_id=DEFAULT_MODEL_ID,
+        model_name=DEFAULT_MODEL_NAME,
+        runtime=DEFAULT_RUNTIME,
+        precision=DEFAULT_PRECISION,
+        tool_versions=DEFAULT_TOOL_VERSIONS,
+        model_files={
+            "m.onnx": ModelFileMetadata(
+                inputs={
+                    "tokens": TensorSpec(
+                        shape=(80, 77), dtype="int32", has_batch_dim=False
+                    ),
+                    "image": TensorSpec(shape=(1, 3, 8, 8), dtype="float32"),
+                },
+                outputs={"output": TensorSpec(shape=(1, 512), dtype="float32")},
+            )
+        },
+    )
+    path = tmp_path / "metadata.yaml"
+
+    metadata.to_yaml(path)
+    loaded = ModelMetadata.from_yaml(path)
+
+    inputs = loaded.model_files["m.onnx"].inputs
+    assert not inputs["tokens"].has_batch_dim
+    assert inputs["image"].has_batch_dim
+    assert path.read_text().count("has_batch_dim") == 1
+
+
 def test_merge_input_metadata_no_metadata() -> None:
     """Test that plain tuple InputSpec entries don't affect metadata."""
     file_metadata = ModelFileMetadata(

@@ -460,10 +460,12 @@ class Detectron2PanopticROIHead(Detectron2):
                 dtype="float32",
                 io_type=IoType.TENSOR,
             ),
+            # Dim 0 is the proposal count, not a batch.
             "proposals": TensorSpec(
                 shape=(num_proposals, 4),
                 dtype="float32",
                 io_type=IoType.TENSOR,
+                has_batch_dim=False,
             ),
         }
 

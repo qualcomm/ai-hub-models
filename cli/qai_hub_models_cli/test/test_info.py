@@ -243,7 +243,13 @@ def test_format_model_io_answers_how_to_call_the_model() -> None:
         io_type=IoType.IO_TYPE_BBOX,
         bbox_metadata=BboxMetadata(bbox_format=BboxFormat.BBOX_FORMAT_XYXY),
     )
-    specs = [image, scores, boxes]
+    tokens = TensorSpec(
+        name="tokens",
+        shape=[80, 77],
+        dtype=DType.DTYPE_INT32,
+        has_batch_dim=False,
+    )
+    specs = [image, scores, boxes, tokens]
     # A new TensorSpec field must be set here, so this test forces it to be
     # rendered (and asserted) rather than silently dropped from the table.
     assert {f.name for s in specs for f, _ in s.ListFields()} == {
@@ -253,7 +259,7 @@ def test_format_model_io_answers_how_to_call_the_model() -> None:
         model_files=[
             ModelFileMetadata(
                 filename="detector.tflite",
-                inputs=[image, TensorSpec(name="mask", shape=[1, 640, 640])],
+                inputs=[image, TensorSpec(name="mask", shape=[1, 640, 640]), tokens],
                 outputs=[scores, boxes],
             )
         ],
@@ -264,8 +270,10 @@ def test_format_model_io_answers_how_to_call_the_model() -> None:
         output = format_model_io(metadata)
     rows = {
         name: next(line for line in output.splitlines() if f"| {name} " in line)
-        for name in ("image", "mask", "scores", "boxes")
+        for name in ("image", "mask", "scores", "boxes", "tokens")
     }
+    assert "no batch dim" in rows["tokens"]
+    assert "no batch dim" not in rows["image"]
     assert "[1, 640, 640, 3]" in rows["image"]
     assert "uint8" in rows["image"]
     assert "[0, 255]" in rows["image"]

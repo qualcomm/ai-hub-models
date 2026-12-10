@@ -709,6 +709,8 @@ def merge_input_metadata(
             target_spec.description = spec.description
         if spec.value_range != (float("-inf"), float("inf")):
             target_spec.value_range = spec.value_range
+        if not spec.has_batch_dim:
+            target_spec.has_batch_dim = False
 
 
 def merge_output_metadata(

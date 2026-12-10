@@ -224,6 +224,8 @@ def _format_description(spec: TensorSpec) -> str:
         notes.append("softmax applied")
     if spec.HasField("labels_file"):
         notes.append("labels")
+    if spec.HasField("has_batch_dim") and not spec.has_batch_dim:
+        notes.append("no batch dim")
     return ", ".join(notes)
 
 
