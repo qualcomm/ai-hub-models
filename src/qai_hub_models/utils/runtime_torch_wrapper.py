@@ -239,8 +239,8 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
             input_details = self.inputs[input_name]
 
             if isinstance(input_val, torch.Tensor):
-                # tensor.numpy() creates a np array that shares memory with the torch tensor
-                input_val = input_val.numpy()
+                # For a CPU tensor, numpy() shares memory with the torch tensor.
+                input_val = input_val.detach().cpu().numpy()
             else:
                 input_val = np.asarray(input_val)
 
@@ -330,30 +330,27 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
                 f"Expected {len(self.outputs)} outputs, but got {len(outputs)} outputs."
             )
 
-        if self.dequantize_model_output:
-            processed_outputs: list[NDArray] = []
-            for output, (output_name, output_details) in zip(
-                outputs, self.outputs.items(), strict=False
+        processed_outputs: list[NDArray] = []
+        for output, (output_name, output_details) in zip(
+            outputs, self.outputs.items(), strict=True
+        ):
+            if (
+                output_details.qdq_params is not None
+                and output_name in self.dequantize_model_output
             ):
-                if (
-                    output_details.qdq_params is not None
-                    and output_name in self.dequantize_model_output
-                ):
-                    output = (
-                        (
-                            output.astype(np.int32)
-                            - np.int32(output_details.qdq_params.zero_point)
-                        )
-                        * np.float64(output_details.qdq_params.scale)
-                    ).astype(np.float32)
+                output = (
+                    (
+                        output.astype(np.int32)
+                        - np.int32(output_details.qdq_params.zero_point)
+                    )
+                    * np.float64(output_details.qdq_params.scale)
+                ).astype(np.float32)
 
-                if output_name in self.convert_outputs_to_channel_first:
-                    output = transpose_channel_last_to_first_np(output)
+            if output_name in self.convert_outputs_to_channel_first:
+                output = transpose_channel_last_to_first_np(output)
 
-                processed_outputs.append(output)
-            return processed_outputs
-
-        return list(outputs)
+            processed_outputs.append(output)
+        return processed_outputs
 
 
 T = TypeVar("T")
