@@ -9,9 +9,11 @@ from collections.abc import Mapping, Sequence
 from os import PathLike
 from typing import Literal
 
-from numpy.typing import ArrayLike, NDArray
-
-from qai_hub_models.utils.runtime_torch_wrapper import RuntimeTorchWrapper
+from qai_hub_models.utils.runtime_torch_wrapper import (
+    Array,
+    RuntimeTorchWrapper,
+    as_numpy,
+)
 from qai_hub_models.utils.tflite.helpers import (
     Delegate,
     Interpreter,
@@ -85,19 +87,16 @@ class TFLiteInterpreterTorchWrapper(RuntimeTorchWrapper[TFLiteModelIODetails]):
         )
         self.interpreter.allocate_tensors()  # required to run the model; no-op if this was run already
 
-    def run(
-        self, inputs: Sequence[ArrayLike] | Mapping[str, ArrayLike]
-    ) -> list[NDArray]:
-        for input_details, value in zip(
-            self.inputs.values(), self._prepare_inputs(inputs).values(), strict=False
-        ):
-            self.interpreter.set_tensor(input_details.graph_tensor_index, value)
+    def _run(self, inputs: Mapping[str, Array]) -> list[Array]:
+        for name, input_details in self.inputs.items():
+            self.interpreter.set_tensor(
+                input_details.graph_tensor_index, as_numpy(inputs[name])
+            )
         self.interpreter.invoke()
-        session_outputs: list[NDArray] = [
+        return [
             self.interpreter.get_tensor(output_details.graph_tensor_index)
             for output_details in self.outputs.values()
         ]
-        return self._process_outputs(session_outputs)
 
 
 class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):

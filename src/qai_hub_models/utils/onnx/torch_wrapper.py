@@ -21,7 +21,7 @@ from typing import Any, Literal, cast
 
 import onnx
 import onnxruntime
-from numpy.typing import ArrayLike, NDArray
+from numpy.typing import NDArray
 
 from qai_hub_models.utils.asset_loaders import extract_zip_file
 from qai_hub_models.utils.onnx.helpers import (
@@ -29,8 +29,10 @@ from qai_hub_models.utils.onnx.helpers import (
     onnx_model_is_precompiled_qairt,
 )
 from qai_hub_models.utils.runtime_torch_wrapper import (
+    Array,
     ModelIODetails,
     RuntimeTorchWrapper,
+    as_numpy,
 )
 
 ONNXRUNTIME_ENV_CHECKED: bool = False
@@ -559,14 +561,9 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
             convert_outputs_to_channel_first,
         )
 
-    def run(
-        self, inputs: Sequence[ArrayLike] | Mapping[str, ArrayLike]
-    ) -> list[NDArray]:
-        session_inputs = self._prepare_inputs(inputs)
-        session_outputs = cast(
-            Sequence[NDArray], self.session.run(None, session_inputs)
-        )
-        return self._process_outputs(session_outputs)
+    def _run(self, inputs: Mapping[str, Array]) -> Sequence[Array]:
+        feed = {name: as_numpy(value) for name, value in inputs.items()}
+        return cast(Sequence[NDArray], self.session.run(None, feed))
 
 
 class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):

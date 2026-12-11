@@ -73,34 +73,38 @@ def transpose_channel_last_to_first_input_specs(
     return out
 
 
-def transpose_channel_first_to_last_np(array: np.ndarray) -> np.ndarray:
+def channel_first_to_last_order(num_dims: int) -> list[int]:
+    """The permutation that moves the channel dim last, for a rank-3, 4 or 5 tensor."""
     # Channel dimension is assumed to be the second index (i.e., shape[1])
     # if the tensor is rank 4 or 5 and the first index (i.e., shape[0])
     # if the tensor is rank 3
-    num_dims = len(array.shape)
-    transpose_order = list(range(num_dims))
-
     assert num_dims <= 5 and num_dims >= 3, (
         "Channel transpose tensors must be rank-3, 4, or 5."
     )
-
+    order = list(range(num_dims))
     if num_dims < 5:
-        transpose_order.append(transpose_order.pop(-3))
+        order.append(order.pop(-3))
     else:
-        transpose_order.append(transpose_order.pop(1))
-    return np.transpose(array, transpose_order)
+        order.append(order.pop(1))
+    return order
+
+
+def channel_last_to_first_order(num_dims: int) -> list[int]:
+    """The permutation that moves the channel dim back to first, for rank 3, 4 or 5."""
+    assert num_dims <= 5 and num_dims >= 3, (
+        "Channel transpose tensors must be rank-3, 4, or 5."
+    )
+    order = list(range(num_dims))
+    if num_dims < 5:
+        order.insert(-2, order.pop(-1))
+    else:
+        order.insert(1, order.pop(-1))
+    return order
+
+
+def transpose_channel_first_to_last_np(array: np.ndarray) -> np.ndarray:
+    return np.transpose(array, channel_first_to_last_order(array.ndim))
 
 
 def transpose_channel_last_to_first_np(array: np.ndarray) -> np.ndarray:
-    num_dims = len(array.shape)
-    transpose_order = list(range(num_dims))
-
-    assert num_dims <= 5 and num_dims >= 3, (
-        "Channel transpose tensors must be rank-3, 4, or 5."
-    )
-
-    if num_dims < 5:
-        transpose_order.insert(-2, transpose_order.pop(-1))
-    else:
-        transpose_order.insert(1, transpose_order.pop(-1))
-    return np.transpose(array, transpose_order)
+    return np.transpose(array, channel_last_to_first_order(array.ndim))
