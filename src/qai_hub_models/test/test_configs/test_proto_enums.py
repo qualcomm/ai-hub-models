@@ -70,6 +70,8 @@ _ALL_PRECISIONS = [
     Precision.mxfp4,
     Precision.q8_0,
     Precision.q4_0,
+    Precision.q4_k_m,
+    Precision.ud_iq4_nl,
     Precision.mixed,
     Precision.mixed_with_float,
 ]

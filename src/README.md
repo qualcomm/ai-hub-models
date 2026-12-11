@@ -224,7 +224,6 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [Llama-v3.1-8B-Instruct](https://aihub.qualcomm.com/models/llama_v3_1_8b_instruct) | `qai_hub_models.models.llama_v3_1_8b_instruct` |
 | [Llama-v3.2-1B-Instruct](https://aihub.qualcomm.com/models/llama_v3_2_1b_instruct) | `qai_hub_models.models.llama_v3_2_1b_instruct` |
 | [Llama-v3.2-3B-Instruct](https://aihub.qualcomm.com/models/llama_v3_2_3b_instruct) | `qai_hub_models.models.llama_v3_2_3b_instruct` |
-| [Llama-v3.2-3B-Instruct-SSD](https://aihub.qualcomm.com/models/llama_v3_2_3b_instruct_ssd) | `qai_hub_models.models.llama_v3_2_3b_instruct_ssd` |
 | [Llama3-TAIDE-LX-8B-Chat-Alpha1](https://aihub.qualcomm.com/models/llama_v3_taide_8b_chat) | `qai_hub_models.models.llama_v3_taide_8b_chat` |
 | [Ministral-3-3B-Instruct-2512](https://aihub.qualcomm.com/models/ministral_3_3b_instruct_2512) | `qai_hub_models.models.ministral_3_3b_instruct_2512` |
 | [Mistral-7B-Instruct-v0.3](https://aihub.qualcomm.com/models/mistral_7b_instruct_v0_3) | `qai_hub_models.models.mistral_7b_instruct_v0_3` |

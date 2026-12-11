@@ -1,4 +1,8 @@
 description: Llama 3 is a family of LLMs. The model is quantized to w4a16 (4-bit weights and 16-bit activations) and part of the model is quantized to w8a16 (8-bit weights and 16-bit activations) making it suitable for on-device deployment. This variant uses Self Speculative Decoding (SSD), inference acceleration solution that achieves on-target speed up with guaranteed output accuracy identical to the base model. Choose this variant over llama_v3_2_3b_instruct for faster token generation on supported devices.
+disabled_paths:
+- issue: https://github.com/qcom-ai-hub/tetracode/issues/22803 (QAIRT 2.52 HTP rejects the native-KV HMX layout on parts 2 and 3; context binary generation fails with exit code 15)
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
 domain: MODEL_DOMAIN_GENERATIVE_AI
 has_multi_graph: true
 headline: State-of-the-art large language model useful on a variety of language understanding and generation tasks, with Self Speculative Decoding offering faster token rates.
