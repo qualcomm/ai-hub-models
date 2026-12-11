@@ -47,10 +47,15 @@ class ModelFileMetadata(google.protobuf.message.Message):
     OUTPUTS_FIELD_NUMBER: builtins.int
     COMPONENT_NAME_FIELD_NUMBER: builtins.int
     DEPENDENCY_FILES_FIELD_NUMBER: builtins.int
+    SIZE_BYTES_FIELD_NUMBER: builtins.int
     filename: builtins.str
     component_name: builtins.str
     """Name of the model component this file belongs to (e.g., "text_encoder").
     For single-component models this is the model name.
+    """
+    size_bytes: builtins.int
+    """Bytes on disk of this file plus its dependency_files. Unset for assets
+    exported before v0.69.0.
     """
     @property
     def inputs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[shared.tensor_spec_pb2.TensorSpec]: ...
@@ -73,8 +78,11 @@ class ModelFileMetadata(google.protobuf.message.Message):
         outputs: collections.abc.Iterable[shared.tensor_spec_pb2.TensorSpec] | None = ...,
         component_name: builtins.str = ...,
         dependency_files: collections.abc.Iterable[global___SupplementaryFileMetadata] | None = ...,
+        size_bytes: builtins.int | None = ...,
     ) -> None: ...
-    def ClearField(self, field_name: typing.Literal["component_name", b"component_name", "dependency_files", b"dependency_files", "filename", b"filename", "inputs", b"inputs", "outputs", b"outputs"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_size_bytes", b"_size_bytes", "size_bytes", b"size_bytes"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_size_bytes", b"_size_bytes", "component_name", b"component_name", "dependency_files", b"dependency_files", "filename", b"filename", "inputs", b"inputs", "outputs", b"outputs", "size_bytes", b"size_bytes"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing.Literal["_size_bytes", b"_size_bytes"]) -> typing.Literal["size_bytes"] | None: ...
 
 global___ModelFileMetadata = ModelFileMetadata
 
@@ -359,6 +367,7 @@ class ModelMetadata(google.protobuf.message.Message):
     CHIPSET_ATTRIBUTES_FIELD_NUMBER: builtins.int
     TOKENIZER_FIELD_NUMBER: builtins.int
     USE_CASE_FIELD_NUMBER: builtins.int
+    TOTAL_FILE_SIZE_BYTES_FIELD_NUMBER: builtins.int
     aihm_version: builtins.str
     model_id: builtins.str
     model_name: builtins.str
@@ -367,6 +376,10 @@ class ModelMetadata(google.protobuf.message.Message):
     precision: shared.precision_pb2.Precision.ValueType
     use_case: model_manifest_pb2.ModelUseCase.ValueType
     """The model's use case (e.g. text generation, object detection)."""
+    total_file_size_bytes: builtins.int
+    """Bytes on disk of every model file, dependency file and supplementary file
+    in this export. Unset for assets exported before v0.69.0.
+    """
     @property
     def tool_versions(self) -> shared.tool_versions_pb2.ToolVersions: ...
     @property
@@ -408,14 +421,17 @@ class ModelMetadata(google.protobuf.message.Message):
         chipset_attributes: platform_pb2.ChipsetInfo | None = ...,
         tokenizer: global___TokenizerMetadata | None = ...,
         use_case: model_manifest_pb2.ModelUseCase.ValueType = ...,
+        total_file_size_bytes: builtins.int | None = ...,
     ) -> None: ...
-    def HasField(self, field_name: typing.Literal["_chipset_attributes", b"_chipset_attributes", "_genie", b"_genie", "_tokenizer", b"_tokenizer", "chipset_attributes", b"chipset_attributes", "genie", b"genie", "tokenizer", b"tokenizer", "tool_versions", b"tool_versions"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["_chipset_attributes", b"_chipset_attributes", "_genie", b"_genie", "_tokenizer", b"_tokenizer", "aihm_version", b"aihm_version", "chipset_attributes", b"chipset_attributes", "genie", b"genie", "model_files", b"model_files", "model_id", b"model_id", "model_name", b"model_name", "precision", b"precision", "runtime", b"runtime", "supplementary_files", b"supplementary_files", "tokenizer", b"tokenizer", "tool_versions", b"tool_versions", "use_case", b"use_case"]) -> None: ...
+    def HasField(self, field_name: typing.Literal["_chipset_attributes", b"_chipset_attributes", "_genie", b"_genie", "_tokenizer", b"_tokenizer", "_total_file_size_bytes", b"_total_file_size_bytes", "chipset_attributes", b"chipset_attributes", "genie", b"genie", "tokenizer", b"tokenizer", "tool_versions", b"tool_versions", "total_file_size_bytes", b"total_file_size_bytes"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing.Literal["_chipset_attributes", b"_chipset_attributes", "_genie", b"_genie", "_tokenizer", b"_tokenizer", "_total_file_size_bytes", b"_total_file_size_bytes", "aihm_version", b"aihm_version", "chipset_attributes", b"chipset_attributes", "genie", b"genie", "model_files", b"model_files", "model_id", b"model_id", "model_name", b"model_name", "precision", b"precision", "runtime", b"runtime", "supplementary_files", b"supplementary_files", "tokenizer", b"tokenizer", "tool_versions", b"tool_versions", "total_file_size_bytes", b"total_file_size_bytes", "use_case", b"use_case"]) -> None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_chipset_attributes", b"_chipset_attributes"]) -> typing.Literal["chipset_attributes"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_genie", b"_genie"]) -> typing.Literal["genie"] | None: ...
     @typing.overload
     def WhichOneof(self, oneof_group: typing.Literal["_tokenizer", b"_tokenizer"]) -> typing.Literal["tokenizer"] | None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing.Literal["_total_file_size_bytes", b"_total_file_size_bytes"]) -> typing.Literal["total_file_size_bytes"] | None: ...
 
 global___ModelMetadata = ModelMetadata

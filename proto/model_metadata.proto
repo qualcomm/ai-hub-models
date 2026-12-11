@@ -40,6 +40,10 @@ message ModelFileMetadata {
   // Paths are relative to the export directory. WARNING: each file must keep
   // its location relative to the model file, or the model will fail to load.
   repeated SupplementaryFileMetadata dependency_files = 5;
+
+  // Bytes on disk of this file plus its dependency_files. Unset for assets
+  // exported before v0.69.0.
+  optional int64 size_bytes = 6;
 }
 
 message SupplementaryFileMetadata {
@@ -157,4 +161,8 @@ message ModelMetadata {
 
   // The model's use case (e.g. text generation, object detection).
   ModelUseCase use_case = 12;
+
+  // Bytes on disk of every model file, dependency file and supplementary file
+  // in this export. Unset for assets exported before v0.69.0.
+  optional int64 total_file_size_bytes = 13;
 }

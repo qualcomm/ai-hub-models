@@ -164,6 +164,7 @@ def test_metadata_json_roundtrip() -> None:
     file_metadata = ModelFileMetadata(
         inputs={"image": TensorSpec(shape=(1, 3, 224, 224), dtype="float32")},
         outputs={"logits": TensorSpec(shape=(1, 1000), dtype="float32")},
+        size_bytes=102_760_448,
     )
     model_metadata = ModelMetadata(
         model_id=DEFAULT_MODEL_ID,
@@ -172,6 +173,7 @@ def test_metadata_json_roundtrip() -> None:
         precision=DEFAULT_PRECISION,
         tool_versions=DEFAULT_TOOL_VERSIONS,
         model_files={"ResNet50": file_metadata},
+        total_file_size_bytes=102_760_999,
     )
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -191,6 +193,9 @@ def test_metadata_json_roundtrip() -> None:
         assert list(proto.model_files[0].inputs[0].shape) == [1, 3, 224, 224]
         assert proto.model_files[0].outputs[0].name == "logits"
         assert list(proto.model_files[0].outputs[0].shape) == [1, 1000]
+        # The website reads this to show the model size.
+        assert proto.model_files[0].size_bytes == 102_760_448
+        assert proto.total_file_size_bytes == 102_760_999
 
 
 def test_metadata_with_quantization_roundtrip() -> None:

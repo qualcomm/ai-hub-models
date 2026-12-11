@@ -69,12 +69,15 @@ class ModelFileMetadata(BaseQAIHMConfig):
         description. Each file must keep its location relative to the model file or loading fails.
     component_name
         Name of the model component this file belongs to.
+    size_bytes
+        Bytes on disk of this file plus its dependency files.
     """
 
     inputs: dict[str, TensorSpec]
     outputs: dict[str, TensorSpec]
     dependency_files: dict[str, str] = {}
     component_name: str = ""
+    size_bytes: int | None = None
 
     @classmethod
     def from_hub_model(cls, hub_model: hub.Model) -> ModelFileMetadata:
@@ -164,6 +167,7 @@ class ModelFileMetadata(BaseQAIHMConfig):
                 for filename, description in self.dependency_files.items()
             ],
             component_name=self.component_name,
+            size_bytes=self.size_bytes,
         )
 
     @classmethod
@@ -178,6 +182,7 @@ class ModelFileMetadata(BaseQAIHMConfig):
                 f.filename: f.description for f in proto.dependency_files
             },
             component_name=proto.component_name,
+            size_bytes=proto.size_bytes if proto.HasField("size_bytes") else None,
         )
 
 
@@ -533,6 +538,8 @@ class ModelMetadata(BaseQAIHMConfig):
     use_case
         The model's use case (e.g. text generation, object detection). Sourced
         from info.yaml.
+    total_file_size_bytes
+        Bytes on disk of every model, dependency and supplementary file in the export.
     """
 
     model_id: str = ""
@@ -546,6 +553,7 @@ class ModelMetadata(BaseQAIHMConfig):
     chipset_attributes: ChipsetAttributes | None = None
     tokenizer: TokenizerMetadata | None = None
     use_case: MODEL_USE_CASE | None = None
+    total_file_size_bytes: int | None = None
 
     def to_json(self, path: str | os.PathLike, **kwargs: Any) -> None:  # type: ignore[override]
         """Write this metadata to ``path`` as the JSON form of a ``ModelMetadata`` proto."""
@@ -598,6 +606,11 @@ class ModelMetadata(BaseQAIHMConfig):
                 else None
             ),
             use_case=use_case_from_proto(proto.use_case) if proto.use_case else None,
+            total_file_size_bytes=(
+                proto.total_file_size_bytes
+                if proto.HasField("total_file_size_bytes")
+                else None
+            ),
         )
 
     def to_proto(self, aihm_version: str) -> model_metadata_pb2.ModelMetadata:
@@ -626,6 +639,7 @@ class ModelMetadata(BaseQAIHMConfig):
             else None,
             tokenizer=self.tokenizer.to_proto() if self.tokenizer else None,
             use_case=use_case_to_proto(self.use_case) if self.use_case else 0,
+            total_file_size_bytes=self.total_file_size_bytes,
         )
 
 

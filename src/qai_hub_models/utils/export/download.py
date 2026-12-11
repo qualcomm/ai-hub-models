@@ -40,6 +40,23 @@ from qai_hub_models.utils.onnx.helpers import (
 from qai_hub_models.utils.path_helpers import get_next_free_path
 
 
+def _size_on_disk(
+    bundle_dir: Path, model_file_name: str, dependency_files: dict[str, str]
+) -> int:
+    return sum(
+        (bundle_dir / name).stat().st_size
+        for name in (model_file_name, *dependency_files)
+    )
+
+
+def _total_size_on_disk(bundle_dir: Path, metadata: ModelMetadata) -> int:
+    # A set, so a dependency shared by several model files is counted once.
+    names = {*metadata.model_files, *metadata.supplementary_files}
+    for file_metadata in metadata.model_files.values():
+        names.update(file_metadata.dependency_files)
+    return sum((bundle_dir / name).stat().st_size for name in names)
+
+
 def download_model_bundle(
     output_dir: os.PathLike | str,
     model: BaseModel,
@@ -77,6 +94,9 @@ def download_model_bundle(
         file_metadata = ModelFileMetadata.from_hub_model(target_model)
         file_metadata.dependency_files = dependency_files
         file_metadata.component_name = model_display_name
+        file_metadata.size_bytes = _size_on_disk(
+            dst_path, model_file_name, dependency_files
+        )
         merge_input_metadata(file_metadata, model.get_input_spec(), runtime)
         merge_output_metadata(file_metadata, model.get_output_spec(), runtime)
         model_metadata = ModelMetadata(
@@ -95,6 +115,9 @@ def download_model_bundle(
         )
 
         model.write_supplementary_files(dst_path, model_metadata)
+        model_metadata.total_file_size_bytes = _total_size_on_disk(
+            dst_path, model_metadata
+        )
         model_metadata.to_json(dst_path / "metadata.json")
 
         if zip_assets:
@@ -180,6 +203,9 @@ def download_collection_model_bundle(
             file_metadata = ModelFileMetadata.from_hub_model(target_model)
             file_metadata.dependency_files = dependency_files
             file_metadata.component_name = component_name
+            file_metadata.size_bytes = _size_on_disk(
+                dst_path, model_file_name, dependency_files
+            )
             merge_input_metadata(
                 file_metadata,
                 model.get_component_input_spec(component_name),
@@ -207,6 +233,9 @@ def download_collection_model_bundle(
             use_case=use_case,
         )
         model.write_supplementary_files(dst_path, model_metadata)
+        model_metadata.total_file_size_bytes = _total_size_on_disk(
+            dst_path, model_metadata
+        )
         model_metadata.to_json(dst_path / "metadata.json")
 
         if zip_assets:
@@ -262,6 +291,7 @@ def download_multi_graph_collection_model_bundle(
 
             file_metadata = ModelFileMetadata.from_hub_model(target_model)
             file_metadata.component_name = component_name
+            file_metadata.size_bytes = _size_on_disk(dst_path, model_file_name, {})
             for graph_spec in all_input_specs.by_component(component_name).values():
                 if hasattr(model, "remap_metadata_input_spec"):
                     remapped_spec = model.remap_metadata_input_spec(
@@ -289,6 +319,9 @@ def download_multi_graph_collection_model_bundle(
             use_case=use_case,
         )
         model.write_supplementary_files(dst_path, model_metadata)
+        model_metadata.total_file_size_bytes = _total_size_on_disk(
+            dst_path, model_metadata
+        )
         model_metadata.to_json(dst_path / "metadata.json")
 
         if zip_assets:
@@ -338,6 +371,7 @@ def download_multi_graph_model_bundle(
 
         file_metadata = ModelFileMetadata.from_hub_model(target_model)
         file_metadata.component_name = model_display_name
+        file_metadata.size_bytes = _size_on_disk(dst_path, model_file_name, {})
         for graph_spec in all_input_specs.values():
             merge_input_metadata(file_metadata, graph_spec, runtime)
 
@@ -356,6 +390,9 @@ def download_multi_graph_model_bundle(
             use_case=use_case,
         )
         model.write_supplementary_files(dst_path, model_metadata)
+        model_metadata.total_file_size_bytes = _total_size_on_disk(
+            dst_path, model_metadata
+        )
         model_metadata.to_json(dst_path / "metadata.json")
 
         if zip_assets:
