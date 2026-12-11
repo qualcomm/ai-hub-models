@@ -1,0 +1,51 @@
+description: Qwen3-Embedding-0.6B is a 0.6B-parameter text embedding model that produces
+  high-quality 1024-dimensional embeddings for retrieval, semantic similarity, and
+  classification tasks.
+domain: MODEL_DOMAIN_MULTIMODAL
+headline: Text embeddings from Qwen3 for retrieval and semantic similarity.
+id: qwen3_embedding_0_6b
+license_type: MODEL_LICENSE_APACHE_2_0
+license_url: https://huggingface.co/datasets/choosealicense/licenses/blob/main/markdown/apache-2.0.md
+model_type_llm: true
+name: Qwen3-Embedding-0.6B
+orchestrator_runtimes:
+- RUNTIME_GENIEX_LLAMACPP
+research_paper: https://arxiv.org/abs/2506.05176
+research_paper_title: 'Qwen3 Embedding: Advancing Text Embedding and Reranking Through
+  Foundation Models'
+runtime_technical_details:
+- runtime: RUNTIME_GENIEX_LLAMACPP
+  technical_details:
+  - key: Model Size
+    string_value: 0.64 GB
+  - key: Quantization Type
+    string_value: Q8_0 (GGUF)
+  - key: Supported Input Modalities
+    string_value: text
+  - key: Supported Output Modalities
+    string_value: embedding
+  - key: model_infer_id
+    string_value: Qwen/Qwen3-Embedding-0.6B-GGUF
+skip_example_usage: true
+source_repo: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+supported_precisions:
+- PRECISION_Q8_0
+tags:
+- MODEL_TAG_LLM
+- MODEL_TAG_GENERATIVE_AI
+technical_details:
+- key: Embedding dimension
+  string_value: '1024'
+- key: Pooling strategy
+  string_value: Last-token pooling with L2 normalization
+- key: Number of layers
+  string_value: '28'
+- key: Attention heads
+  string_value: 16 (8 KV heads, GQA)
+- key: Head dimension
+  string_value: '128'
+- key: Prefill Rate
+  string_value: Rate of prompt processing in tokens per second. An embedding is produced from a single prompt pass, so there is no decode phase.
+- key: Supported languages
+  string_value: 100+ natural and programming languages, with multilingual, cross-lingual and code retrieval support (per the upstream model card)
+use_case: MODEL_USE_CASE_TEXT_GENERATION
