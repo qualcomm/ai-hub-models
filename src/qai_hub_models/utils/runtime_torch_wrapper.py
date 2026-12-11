@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, cached_property
 from typing import Any, Generic, Literal, TypeAlias, TypeVar, cast
 
 import numpy as np
@@ -154,6 +154,19 @@ def concat_samples(samples: Sequence[Sequence[Array]]) -> InferenceOutput:
     return outputs[0] if len(outputs) == 1 else tuple(outputs)
 
 
+def _split_batch(
+    value: torch.Tensor | np.ndarray, batch_size: int
+) -> list[torch.Tensor | np.ndarray]:
+    """Split [B, ...] into B / batch_size arrays, each [batch_size, ...]."""
+    if value.shape[0] % batch_size:
+        raise ValueError(
+            f"A batch of {value.shape[0]} can't be split into batches of {batch_size}."
+        )
+    if isinstance(value, np.ndarray):
+        return list(np.split(value, value.shape[0] // batch_size))
+    return list(torch.split(value, batch_size))
+
+
 class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]):
     """
     A wrapper for an on-device runtime that provides a Torch-like inference interface.
@@ -163,6 +176,11 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
 
     The class will also automatically quantize and dequantize model I/O, to make it easier to
     drop the model into floating point-based pipelines even if model I/O is quantized.
+
+    Inputs are channel-first tensors whose dim 0 is the batch. With `split_batch=True`
+    they are split along dim 0 into batches of the model's batch size (see
+    `model_batch_size`), each is prepared and run, and the outputs are concatenated
+    back along dim 0. By default inputs are sent whole as one model batch.
 
     Subclasses implement `_run()`, which runs one prepared model batch. Those that can
     run many model batches at once (e.g. one inference job for all of them) override
@@ -177,6 +195,8 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
     ) -> None:
         """
         Parameters
@@ -213,6 +233,24 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
 
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
+
+        split_batch
+            If True, tensor / ndarray inputs of shape [B, ...] are split along dim 0
+            into batches of the model's batch size, like a torch module taking a batch,
+            and the outputs are concatenated back along dim 0. B must be a multiple of
+            the model's batch size. If the model's batch size is variable, inputs are
+            sent whole. If False (the default), every input is sent whole as one model
+            batch.
+
+        unbatched_inputs
+            Names of inputs with no batch dim. Each is sent whole and shared by every
+            model batch instead of being split, and its leading dim is not used to find
+            the model's batch size. Ignored if `split_batch` is False.
+
+        Raises
+        ------
+        ValueError
+            If `unbatched_inputs` names an input the model doesn't have.
         """
         self.inputs = inputs
         self.outputs = outputs
@@ -237,6 +275,17 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
         self.channel_last_output: list[str] = list(
             convert_outputs_to_channel_first or []
         )
+        self._check_input_names("unbatched_inputs", unbatched_inputs)
+        self._split_batch = split_batch
+        self._unbatched_inputs = frozenset(unbatched_inputs)
+
+    @property
+    def split_batch(self) -> bool:
+        return self._split_batch
+
+    @property
+    def unbatched_inputs(self) -> frozenset[str]:
+        return self._unbatched_inputs
 
     def get_input_spec(self) -> InputSpec:
         """
@@ -310,14 +359,82 @@ class RuntimeTorchWrapper(ABC, ExecutableModelProtocol, Generic[ModelIODetailsT]
     def _prepare_model_batches(
         self, args: tuple[Any, ...], kwargs: dict[str, Any]
     ) -> list[Mapping[str, Array]]:
-        """Name the inputs and prepare them for the runtime as one model batch."""
+        """Split the inputs into model batches and prepare each for the runtime."""
+        return [
+            self._prepare_inputs(batch)
+            for batch in self._to_model_batches(args, kwargs)
+        ]
+
+    def _to_model_batches(
+        self, args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> list[dict[str, ArrayLike]]:
+        """Name the inputs and split them into batches of the model's batch size."""
         if len(args) > len(self.inputs):
             raise ValueError(
                 f"Expected {len(self.inputs)} inputs {list(self.inputs)}, "
                 f"got {len(args)}."
             )
         named = kwargs_to_dict(self.inputs.keys(), *args, **kwargs)
-        return [self._prepare_inputs(named)]
+        batch_size = self.model_batch_size if self.split_batch else None
+        if batch_size is None:
+            return [named]
+        split: dict[str, list[Any]] = {}
+        whole: dict[str, Any] = {}
+        for name, value in named.items():
+            if name in self.unbatched_inputs:
+                whole[name] = value
+            else:
+                if not isinstance(value, (torch.Tensor, np.ndarray)):
+                    value = np.asarray(value)
+                split[name] = _split_batch(value, batch_size)
+        counts = {len(batches) for batches in split.values()}
+        if len(counts) > 1:
+            raise ValueError(
+                f"Inputs split into inconsistent numbers of model batches: "
+                f"{sorted(counts)}."
+            )
+        num_batches = counts.pop() if counts else 1
+        return [
+            {**whole, **{name: batches[i] for name, batches in split.items()}}
+            for i in range(num_batches)
+        ]
+
+    def _check_input_names(self, arg: str, names: Collection[str]) -> None:
+        if unknown := set(names) - set(self.inputs):
+            raise ValueError(
+                f"{arg} names {sorted(unknown)} are not model inputs "
+                f"{list(self.inputs)}."
+            )
+
+    @cached_property
+    def model_batch_size(self) -> int | None:
+        """
+        The model's batch size: the fixed leading dim shared by its batched inputs.
+
+        Returns
+        -------
+        int | None
+            The batch size, or None if the model takes a variable batch.
+
+        Raises
+        ------
+        ValueError
+            If the batched inputs have different fixed leading dims.
+        """
+        dims: dict[str, int] = {}
+        for name, details in self.inputs.items():
+            dim = details.shape[0] if details.shape else None
+            # Dynamic dims are recorded as strings, None, 0 or -1.
+            if name not in self.unbatched_inputs and isinstance(dim, int) and dim > 0:
+                dims[name] = dim
+        sizes = set(dims.values())
+        if len(sizes) > 1:
+            raise ValueError(
+                f"The model's batched inputs have different leading dims {dims}, so "
+                "its batch size is ambiguous. Pass inputs that have no batch dim in "
+                "`unbatched_inputs`, or set `split_batch=False`."
+            )
+        return sizes.pop() if sizes else None
 
     @abstractmethod
     def _run(self, inputs: Mapping[str, Array]) -> Sequence[Array]:

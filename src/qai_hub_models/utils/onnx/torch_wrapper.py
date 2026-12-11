@@ -12,7 +12,7 @@ import logging
 import os
 import platform
 from abc import abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, fields
 from enum import Enum
 from os import PathLike
@@ -498,6 +498,8 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
         use_io_binding: bool | None = None,
     ) -> None:
         """
@@ -547,6 +549,12 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
 
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+
         use_io_binding
             Whether to run the session with io-bound tensors, which stay on the
             session's device, instead of through numpy.
@@ -574,6 +582,8 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
 
     def _run(self, inputs: Mapping[str, Array]) -> Sequence[Array]:
@@ -603,6 +613,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
     ) -> None:
         """
         Create a wrapper for an ONNX model that uses torch-like I/O for the forward call.
@@ -642,6 +654,12 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
 
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
+
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
         """
         for ep in execution_providers:
             # Verify the environment is set up correctly for QNN.
@@ -720,6 +738,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
 
     @classmethod
@@ -732,6 +752,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
     ) -> OnnxModelTorchWrapper:
         """
         Create an executable ONNX model that runs on the Qualcomm NPU via the QNN Execution Provider.
@@ -773,6 +795,12 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
 
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+
         Returns
         -------
         OnnxModelTorchWrapper
@@ -788,6 +816,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
 
     @classmethod
@@ -799,6 +829,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
     ) -> OnnxModelTorchWrapper:
         """
         Create an executable ONNX model that runs on the CPU.
@@ -837,6 +869,12 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
 
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+
         Returns
         -------
         OnnxModelTorchWrapper
@@ -851,6 +889,8 @@ class OnnxModelTorchWrapper(OnnxSessionTorchWrapper):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
 
     @classmethod

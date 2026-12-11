@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from os import PathLike
 from typing import Literal
 
@@ -41,6 +41,8 @@ class TFLiteInterpreterTorchWrapper(RuntimeTorchWrapper[TFLiteModelIODetails]):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
     ) -> None:
         """
         Create a wrapper for an TF Lite interpreter that uses torch-like I/O for the forward call.
@@ -74,6 +76,12 @@ class TFLiteInterpreterTorchWrapper(RuntimeTorchWrapper[TFLiteModelIODetails]):
 
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
+
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
         """
         self.interpreter = interpreter
         inputs, outputs = extract_io_types_from_tflite_model(interpreter)
@@ -84,6 +92,8 @@ class TFLiteInterpreterTorchWrapper(RuntimeTorchWrapper[TFLiteModelIODetails]):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
         self.interpreter.allocate_tensors()  # required to run the model; no-op if this was run already
 
@@ -118,6 +128,8 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
         num_threads: int | None = None,
     ) -> None:
         """
@@ -170,6 +182,12 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
 
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+
         num_threads
             Sets the number of threads used by the interpreter and available to CPU kernels.
             If not set, the interpreter will use an implementation-dependent default number of threads.
@@ -200,6 +218,8 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
         )
 
     @classmethod
@@ -210,6 +230,8 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        split_batch: bool = False,
+        unbatched_inputs: Collection[str] = (),
         num_threads: int | None = None,
     ) -> TFLiteModelTorchWrapper:
         """
@@ -245,6 +267,12 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
 
+        split_batch
+            See `RuntimeTorchWrapper`.
+
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+
         num_threads
             Sets the number of threads used by the interpreter and available to CPU kernels.
             If not set, the interpreter will use an implementation-dependent default number of threads.
@@ -262,5 +290,7 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
             dequantize_model_output,
             convert_inputs_to_channel_last,
             convert_outputs_to_channel_first,
+            split_batch,
+            unbatched_inputs,
             num_threads,
         )
