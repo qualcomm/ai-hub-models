@@ -32,7 +32,9 @@ from packaging.version import parse as parse_version
 from typing_extensions import Self
 
 from qai_hub_models.utils.runtime_torch_wrapper import (
+    Array,
     ModelIODetails,
+    as_numpy,
     kwargs_to_dict,
 )
 
@@ -470,82 +472,199 @@ def _resolve_output_shapes(
     return output_shapes
 
 
-def _numpy_inference(
-    session: onnxruntime.InferenceSession,
-    inputs: dict[str, torch.Tensor],
-    target_device: torch.device | str,
-) -> torch.Tensor | Collection[torch.Tensor]:
-    """Run inference by moving inputs/outputs through numpy on the host."""
-    np_inputs = {k: v.cpu().detach().numpy() for k, v in inputs.items()}
-    output_np = session.run(None, np_inputs)
-    output_tensors = [torch.from_numpy(out).to(target_device) for out in output_np]
-
-    if len(output_tensors) == 1:
-        return output_tensors[0]
-    return output_tensors
+# How many sets of input shapes a runner remembers the output shapes of.
+_OUTPUT_SHAPE_CACHE_SIZE = 32
 
 
-def _iobinding_inference(
-    session: onnxruntime.InferenceSession,
-    inputs: dict[str, torch.Tensor],
-) -> torch.Tensor | Collection[torch.Tensor]:
-    """Run inference on a CUDA session via io-binding, keeping data on-device.
+class IOBindingRunner:
+    """Run an ONNX session with torch tensors io-bound on the session's device.
 
-    Avoids the GPU->host->GPU numpy round-trip by binding torch CUDA tensors
-    directly to ONNX Runtime. Falls back to :func:`_numpy_inference` when the
-    output shapes can't be resolved or an I/O dtype isn't representable in torch.
+    Binds the tensors directly to ONNX Runtime and allocates the outputs as
+    tensors on the same device, avoiding the round-trip through numpy on the
+    host. Everything that depends only on the session is worked out once, when
+    the runner is created. Each run falls back to numpy when the output shapes
+    can't be resolved or an I/O dtype isn't representable in torch.
     """
-    cuda_options = session.get_provider_options().get("CUDAExecutionProvider", {})
-    device_id = int(cuda_options.get("device_id", "0"))
-    torch_device = torch.device(f"cuda:{device_id}")
 
-    output_shapes = _resolve_output_shapes(session, inputs)
-    if output_shapes is None:
-        return _numpy_inference(session, inputs, torch_device)
-
-    binding = session.io_binding()
-
-    # Keep python references to bound tensors alive for the duration of the run.
-    bound_inputs: list[torch.Tensor] = []
-    for name, tensor in inputs.items():
-        if tensor.dtype not in TORCH_TO_NP_DTYPE:
-            return _numpy_inference(session, inputs, torch_device)
-        tensor = tensor.to(torch_device).contiguous()
-        bound_inputs.append(tensor)
-        binding.bind_input(
-            name=name,
-            device_type="cuda",
-            device_id=device_id,
-            element_type=TORCH_TO_NP_DTYPE[tensor.dtype],
-            shape=tuple(tensor.shape),
-            buffer_ptr=tensor.data_ptr(),
+    def __init__(self, session: onnxruntime.InferenceSession) -> None:
+        """
+        Parameters
+        ----------
+        session
+            The ONNX Runtime session. Its CUDA device is used if it runs on the
+            CUDA provider, otherwise the CPU.
+        """
+        self.session = session
+        # The address of the CUDA stream the session was created to run on, if any.
+        self._ort_stream: int | None = None
+        if "CUDAExecutionProvider" in session.get_providers():
+            options = session.get_provider_options()["CUDAExecutionProvider"]
+            self.device = torch.device("cuda", int(options.get("device_id", 0)))
+            stream = options.get("user_compute_stream")
+            self._ort_stream = int(stream) if stream else None
+        else:
+            self.device = torch.device("cpu")
+        self._device_id = self.device.index or 0
+        outputs = session.get_outputs()
+        self._output_names = [meta.name for meta in outputs]
+        self._output_dtypes = [ORT_TENSOR_STR_TO_NP_TYPE.get(m.type) for m in outputs]
+        self._dynamic_outputs = any(
+            not all(isinstance(dim, int) for dim in meta.shape) for meta in outputs
+        )
+        self._shape_cache: dict[
+            tuple[tuple[str, tuple[int, ...]], ...], list[tuple[int, ...]] | None
+        ] = {}
+        self._static_output_shapes = (
+            []
+            if self._dynamic_outputs
+            else [tuple(int(dim) for dim in meta.shape) for meta in outputs]
+        )
+        io_dtypes = [
+            ORT_TENSOR_STR_TO_NP_TYPE.get(m.type)
+            for m in [*session.get_inputs(), *outputs]
+        ]
+        self._dtypes_supported = all(
+            d is not None and np.dtype(d) in NP_TO_TORCH_DTYPE for d in io_dtypes
         )
 
-    output_tensors: list[torch.Tensor] = []
-    for meta, shape in zip(session.get_outputs(), output_shapes, strict=False):
-        np_dtype = ORT_TENSOR_STR_TO_NP_TYPE.get(meta.type)
-        if np_dtype is None or np.dtype(np_dtype) not in NP_TO_TORCH_DTYPE:
-            return _numpy_inference(session, inputs, torch_device)
-        tensor = torch.empty(
-            shape, dtype=NP_TO_TORCH_DTYPE[np.dtype(np_dtype)], device=torch_device
-        )
-        output_tensors.append(tensor)
-        binding.bind_output(
-            name=meta.name,
-            device_type="cuda",
-            device_id=device_id,
-            element_type=np_dtype,
-            shape=shape,
-            buffer_ptr=tensor.data_ptr(),
-        )
+    def __call__(self, inputs: Mapping[str, Array]) -> list[torch.Tensor]:
+        """
+        Run the session.
 
-    torch.cuda.synchronize()
-    session.run_with_iobinding(binding)
-    torch.cuda.synchronize()
+        Parameters
+        ----------
+        inputs
+            `{input name: array}`, as numpy arrays or torch tensors.
 
-    if len(output_tensors) == 1:
-        return output_tensors[0]
-    return output_tensors
+        Returns
+        -------
+        list[torch.Tensor]
+            The outputs, in the session's output order, on the session's device.
+        """
+        if not self._dtypes_supported:
+            return self.run_through_numpy(self.session, inputs, self.device)
+        tensors = {name: torch.as_tensor(value) for name, value in inputs.items()}
+        output_shapes = self._static_output_shapes
+        if self._dynamic_outputs:
+            resolved = self._output_shapes_for(tensors)
+            if resolved is None:
+                return self.run_through_numpy(self.session, inputs, self.device)
+            output_shapes = resolved
+
+        binding = self.session.io_binding()
+        # Keep python references to bound tensors alive for the duration of the run.
+        bound_inputs: list[torch.Tensor] = []
+        for name, tensor in tensors.items():
+            tensor = tensor.to(self.device).contiguous()
+            bound_inputs.append(tensor)
+            binding.bind_input(
+                name=name,
+                device_type=self.device.type,
+                device_id=self._device_id,
+                element_type=TORCH_TO_NP_DTYPE[tensor.dtype],
+                shape=tuple(tensor.shape),
+                buffer_ptr=tensor.data_ptr(),
+            )
+
+        output_tensors: list[torch.Tensor] = []
+        for name, np_dtype, shape in zip(
+            self._output_names, self._output_dtypes, output_shapes, strict=True
+        ):
+            assert np_dtype is not None
+            tensor = torch.empty(
+                shape,
+                dtype=NP_TO_TORCH_DTYPE[np.dtype(np_dtype)],
+                device=self.device,
+            )
+            output_tensors.append(tensor)
+            binding.bind_output(
+                name=name,
+                device_type=self.device.type,
+                device_id=self._device_id,
+                element_type=np_dtype,
+                shape=shape,
+                buffer_ptr=tensor.data_ptr(),
+            )
+
+        self._sync_stream()
+        self.session.run_with_iobinding(binding)
+        # ORT synchronizes its execution providers at the end of a run, so the outputs are ready.
+        return output_tensors
+
+    def _sync_stream(self) -> None:
+        """
+        Wait for torch's pending work on the inputs, which ORT's stream doesn't know about.
+
+        Not needed if the session was created on torch's current stream, where
+        everything is ordered already.
+        """
+        if self.device.type != "cuda":
+            return
+        stream = torch.cuda.current_stream(self.device)
+        # ORT reads stream 0 as "not set", so only a nonzero stream can be shared.
+        if stream.cuda_stream == 0 or stream.cuda_stream != self._ort_stream:
+            stream.synchronize()
+
+    def _output_shapes_for(
+        self, tensors: dict[str, torch.Tensor]
+    ) -> list[tuple[int, ...]] | None:
+        """The output shapes for these inputs, remembered for each set of input shapes."""
+        key = tuple((name, tuple(t.shape)) for name, t in tensors.items())
+        if key not in self._shape_cache:
+            if len(self._shape_cache) >= _OUTPUT_SHAPE_CACHE_SIZE:
+                del self._shape_cache[next(iter(self._shape_cache))]
+            self._shape_cache[key] = _resolve_output_shapes(self.session, tensors)
+        return self._shape_cache[key]
+
+    @staticmethod
+    def run_through_numpy(
+        session: onnxruntime.InferenceSession,
+        inputs: Mapping[str, Array],
+        device: torch.device | str,
+    ) -> list[torch.Tensor]:
+        """
+        Run the session on numpy inputs and return its outputs as torch tensors.
+
+        Parameters
+        ----------
+        session
+            The ONNX Runtime session.
+        inputs
+            `{input name: array}`, as numpy arrays or torch tensors.
+        device
+            The device to move the outputs to.
+
+        Returns
+        -------
+        list[torch.Tensor]
+            The outputs, in the session's output order, on `device`.
+        """
+        feed = {name: as_numpy(value) for name, value in inputs.items()}
+        return [torch.from_numpy(out).to(device) for out in session.run(None, feed)]
+
+    @staticmethod
+    def make_recommended_runner(
+        session: onnxruntime.InferenceSession,
+    ) -> IOBindingRunner | None:
+        """
+        Create a runner for the session, if io-binding is recommended for it.
+
+        Parameters
+        ----------
+        session
+            The ONNX Runtime session.
+
+        Returns
+        -------
+        IOBindingRunner | None
+            A runner for a CUDA session. None for any other session, which is
+            best run through numpy.
+        """
+        # On the CPU numpy shares memory with the tensors, so io-binding saves
+        # nothing and costs ~10us per call. It only pays off on the GPU.
+        if "CUDAExecutionProvider" not in session.get_providers():
+            return None
+        return IOBindingRunner(session)
 
 
 def mock_torch_onnx_inference(
@@ -555,18 +674,19 @@ def mock_torch_onnx_inference(
 ) -> torch.Tensor | Collection[torch.Tensor]:
     """Run an ONNX InferenceSession with a torch-like calling convention.
 
-    On a CUDA session this uses io-binding to keep tensors on-device (with a
-    numpy fallback when output shapes/dtypes can't be resolved); on a CPU
-    session it runs through numpy. The interface is unchanged: pass torch
-    tensors positionally or by name, get torch tensor(s) back.
+    Pass torch tensors positionally or by name, get torch tensor(s) back. The
+    session is run with the IOBindingRunner recommended for it, if any, and
+    through numpy otherwise. Callers that run a session repeatedly should hold
+    an IOBindingRunner instead.
     """
     input_names = [inp.name for inp in session.get_inputs()]
     inputs = kwargs_to_dict(input_names, *args, **kwargs)
-
-    if "CUDAExecutionProvider" in session.get_providers():
-        return _iobinding_inference(session, inputs)
-
-    return _numpy_inference(session, inputs, "cpu")
+    runner = IOBindingRunner.make_recommended_runner(session)
+    if runner is not None:
+        outputs = runner(inputs)
+    else:
+        outputs = IOBindingRunner.run_through_numpy(session, inputs, "cpu")
+    return outputs[0] if len(outputs) == 1 else outputs
 
 
 # Initializer proto definition: https://github.com/onnx/onnx/blob/main/onnx/onnx.proto#L499

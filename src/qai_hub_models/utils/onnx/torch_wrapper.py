@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 
 from qai_hub_models.utils.asset_loaders import extract_zip_file
 from qai_hub_models.utils.onnx.helpers import (
+    IOBindingRunner,
     extract_io_types_from_onnx_model,
     onnx_model_is_precompiled_qairt,
 )
@@ -497,6 +498,7 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
         dequantize_model_output: Sequence[str] | Literal["ALL"] | None = "ALL",
         convert_inputs_to_channel_last: Sequence[str] | None = None,
         convert_outputs_to_channel_first: Sequence[str] | None = None,
+        use_io_binding: bool | None = None,
     ) -> None:
         """
         Create a wrapper for an ONNX session that uses torch-like I/O for the forward call.
@@ -544,8 +546,21 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
 
         convert_outputs_to_channel_first
             Applies a NHWC -> NCHW conversion to model outputs in this list before returning them to the user.
+
+        use_io_binding
+            Whether to run the session with io-bound tensors, which stay on the
+            session's device, instead of through numpy.
+
+            - If True: io-binding is always used
+            - If False: the session is always run through numpy
+            - If None: io-binding is used only when it is faster than `onnx_session.run`
         """
         self.session = session
+        if use_io_binding is None:
+            self._runner = IOBindingRunner.make_recommended_runner(session)
+        else:
+            self._runner = IOBindingRunner(session) if use_io_binding else None
+        self.use_io_binding = self._runner is not None
         if not inputs or not outputs:
             gen_inputs, gen_outputs = extract_io_types_from_onnx_model(
                 session,
@@ -562,6 +577,8 @@ class OnnxSessionTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
         )
 
     def _run(self, inputs: Mapping[str, Array]) -> Sequence[Array]:
+        if self._runner is not None:
+            return self._runner(inputs)
         feed = {name: as_numpy(value) for name, value in inputs.items()}
         return cast(Sequence[NDArray], self.session.run(None, feed))
 
