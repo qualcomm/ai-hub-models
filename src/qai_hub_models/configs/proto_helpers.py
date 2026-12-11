@@ -125,6 +125,7 @@ _LICENSE_TO_PROTO: dict[str, int] = {
     MODEL_LICENSE.LFM1_0.value: model_manifest_pb2.MODEL_LICENSE_LFM1_0,
     MODEL_LICENSE.AIMET_MODEL_ZOO.value: model_manifest_pb2.MODEL_LICENSE_AIMET_MODEL_ZOO,
     MODEL_LICENSE.SAM3.value: model_manifest_pb2.MODEL_LICENSE_SAM3,
+    MODEL_LICENSE.NVIDIA_OPEN_MODEL.value: model_manifest_pb2.MODEL_LICENSE_NVIDIA_OPEN_MODEL,
 }
 
 

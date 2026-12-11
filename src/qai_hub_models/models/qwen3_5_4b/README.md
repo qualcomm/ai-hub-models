@@ -23,60 +23,14 @@ qai-hub-models info Qwen3.5-4B
 # Print performance and accuracy metrics
 qai-hub-models perf Qwen3.5-4B
 qai-hub-models numerics Qwen3.5-4B
-
-# Download a ready-to-deploy asset
-qai-hub-models fetch Qwen3.5-4B --runtime genie --precision w4a16
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.
 
-## Setup
-### 1. Install the package
-Install the base package, then use the `qai-hub-models` CLI to install this
-recipe's dependencies:
-```bash
-# NOTE: 3.11 <= PYTHON_VERSION < 3.14 is supported.
-pip install qai-hub-models
-qai-hub-models install qwen3_5_4b
-```
+## Deploying Qwen3.5-4B on-device
 
-### 2. Configure Qualcomm® AI Hub Workbench
-Sign-in to [Qualcomm® AI Hub Workbench](https://workbench.aihub.qualcomm.com/) with your
-Qualcomm® ID. Once signed in navigate to `Account -> Settings -> API Token`.
+Follow the [GenieX quickstart](https://geniex.aihub.qualcomm.com/en/get-started/quickstart) to install GenieX and deploy the model on a target device.
 
-With this API token, you can configure your client to run models on the cloud
-hosted devices.
-```bash
-qai-hub configure --api_token API_TOKEN
-```
-Navigate to [docs](https://workbench.aihub.qualcomm.com/docs/) for more information.
-
-## Run CLI Demo
-Run the following simple CLI demo to verify the model is working end to end:
-
-```bash
-qai-hub-models demo qwen3_5_4b
-```
-More details on the CLI tool can be found with the `--help` option. See
-[demo.py](demo.py) for sample usage of the model including pre/post processing
-scripts. Please refer to our [general instructions on using
-models](../../../#getting-started) for more usage instructions.
-
-## Export for on-device deployment
-To run the model on Qualcomm® devices, you must export the model for use with an edge runtime such as
-TensorFlow Lite, ONNX Runtime, or Qualcomm AI Engine Direct.
-Export the pre-quantized model (published on AI Hub) for on-device deployment:
-```bash
-qai-hub-models export qwen3_5_4b --checkpoint DEFAULT_W4A16
-```
-`--checkpoint` also accepts `DEFAULT` (the model's default precision).
-
-Optionally, quantize your own variant first and export the resulting checkpoint:
-```bash
-python -m qai_hub_models.models.qwen3_5_4b.quantize --precision w4a16 --output-dir ./quantized_checkpoint
-qai-hub-models export qwen3_5_4b --checkpoint ./quantized_checkpoint
-```
-Additional options are documented with the `--help` option.
 
 ## License
 * The license for the original implementation of Qwen3.5-4B can be found

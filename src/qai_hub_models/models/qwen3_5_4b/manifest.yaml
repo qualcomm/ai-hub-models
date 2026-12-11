@@ -2,32 +2,40 @@ description: Qwen3.5 is the latest multilingual language model series from Aliba
 domain: MODEL_DOMAIN_GENERATIVE_AI
 headline: 4B parameter model from the Qwen3.5 series for on-device inference.
 id: qwen3_5_4b
-is_aimet: true
-is_collection_model: true
 license_type: MODEL_LICENSE_APACHE_2_0
 license_url: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
 model_type_llm: true
 name: Qwen3.5-4B
-only_allow_orchestrator_runtimes: true
 orchestrator_runtimes:
-- RUNTIME_GENIE
-python_version_greater_than_or_equal_to: '3.11'
-python_version_greater_than_or_equal_to_reason: onnxruntime 1.31.0 has no Python 3.10 wheels
-requires_aot_prepare: true
+- RUNTIME_GENIEX_LLAMACPP
 research_paper: https://qwen.ai/blog?id=qwen3.5
 research_paper_title: 'Qwen3.5: Towards Native Multimodal Agents'
-separate_quantize_script: true
+runtime_technical_details:
+- runtime: RUNTIME_GENIEX_LLAMACPP
+  technical_details:
+  - key: Model Size
+    string_value: 2.58 GB
+  - key: Quantization Type
+    string_value: Q4_0 (GGUF)
+  - key: Supported Input Modalities
+    string_value: image, text
+  - key: Supported Output Modalities
+    string_value: text
+  - key: model_infer_id
+    string_value: unsloth/Qwen3.5-4B-GGUF
+skip_example_usage: true
 source_repo: https://huggingface.co/Qwen/Qwen3.5-4B
 supported_precisions:
-- PRECISION_W4A16
+- PRECISION_Q4_0
 tags:
 - MODEL_TAG_LLM
+- MODEL_TAG_VLM
 - MODEL_TAG_GENERATIVE_AI
 technical_details:
 - key: Model architecture
   string_value: Hybrid of Gated DeltaNet linear attention and gated full attention (every 4th layer), with SwiGLU MLPs.
+- key: Response Rate
+  string_value: Rate of response generation after the first response token.
 - key: Supported languages
   string_value: 100+ languages and dialects
-templates:
-- qwen3_5
 use_case: MODEL_USE_CASE_TEXT_GENERATION

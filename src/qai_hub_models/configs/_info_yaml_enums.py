@@ -118,6 +118,7 @@ class MODEL_LICENSE(Enum):
     GEMMA = "gemma"
     LFM1_0 = "lfm1.0"
     SAM3 = "sam3"
+    NVIDIA_OPEN_MODEL = "nvidia-open-model"
 
     @property
     def is_copyleft(self) -> bool:
@@ -191,6 +192,8 @@ class MODEL_LICENSE(Enum):
             return "https://www.liquid.ai/lfm-license"
         if self == MODEL_LICENSE.SAM3:
             return "https://github.com/facebookresearch/sam3/blob/main/LICENSE"
+        if self == MODEL_LICENSE.NVIDIA_OPEN_MODEL:
+            return "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license"
         return None
 
 

@@ -1,0 +1,170 @@
+performance_metrics:
+- component: Qwen3.5-9B
+  device: Dragonwing IQ-9075 EVK
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 36.218794
+    tokens_per_second: 6.821873
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 38.302325
+    tokens_per_second: 8.641479
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 31.084247
+    tokens_per_second: 3.829512
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 32.842986
+    tokens_per_second: 4.092552
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 363.650427
+    tokens_per_second: 6.410978
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 358.333637
+    tokens_per_second: 6.569928
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.12.2
+- component: Qwen3.5-9B
+  device: Dragonwing IQ-X7181
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 96.861284
+    tokens_per_second: 7.810972
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 147.129819
+    tokens_per_second: 17.915283
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 127.200373
+    tokens_per_second: 7.355769
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 131.423359
+    tokens_per_second: 9.26481
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 476.749739
+    tokens_per_second: 9.569223
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 470.626877
+    tokens_per_second: 9.964936
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.12.2
+- component: Qwen3.5-9B
+  device: Samsung Galaxy S26
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 43.684196
+    tokens_per_second: 8.349145
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 52.358619
+    tokens_per_second: 10.591296
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 103.084427
+    tokens_per_second: 9.592525
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 136.79067
+    tokens_per_second: 10.771954
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 878.153541
+    tokens_per_second: 12.542313
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 864.763586
+    tokens_per_second: 12.931674
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.12.2
+- component: Qwen3.5-9B
+  device: Snapdragon X Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 96.861284
+    tokens_per_second: 7.810972
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 147.129819
+    tokens_per_second: 17.915283
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 127.200373
+    tokens_per_second: 7.355769
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 131.423359
+    tokens_per_second: 9.26481
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 476.749739
+    tokens_per_second: 9.569223
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 470.626877
+    tokens_per_second: 9.964936
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.12.2
+- component: Qwen3.5-9B
+  device: Snapdragon X2 Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 257.298861
+    tokens_per_second: 18.492503
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 236.876195
+    tokens_per_second: 19.943333
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 241.388872
+    tokens_per_second: 14.136712
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 263.833027
+    tokens_per_second: 17.126915
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1231.49881
+    tokens_per_second: 18.5862
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1197.02987
+    tokens_per_second: 18.776706
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.12.2
+supported_chipsets:
+- qualcomm-snapdragon-8-elite-gen5-for-galaxy
+- qualcomm-snapdragon-x2-elite
+- qualcomm-snapdragon-x-elite
+- qualcomm-snapdragon-x-plus-8-core
+- qualcomm-qcs7181
+- qualcomm-qcs9075
+supported_devices:
+- Samsung Galaxy S26
+- Snapdragon X Elite CRD
+- Dragonwing IQ-X7181
+- Snapdragon X2 Elite CRD
+- Dragonwing IQ-9075 EVK
+- Snapdragon X Plus 8-Core CRD
