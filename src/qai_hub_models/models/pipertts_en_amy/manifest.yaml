@@ -15,8 +15,8 @@ orchestrator_runtimes:
 - RUNTIME_VOICE_AI
 pre_pip_install_commands:
 - command: pip install git+https://github.com/rhasspy/piper.git#subdirectory=src/python --no-deps
-python_version_less_than: '3.12'
-python_version_less_than_reason: piper-phonemize is prebuilt on 3.11 and 3.10 only
+python_version_less_than: '3.13'
+python_version_less_than_reason: piper-phonemize-cross 1.2.1 (latest) has no Python 3.13 wheels
 readme_install_system_deps: |
   #### Linux
   ```bash
@@ -26,6 +26,9 @@ requires_aot_prepare: true
 research_paper: https://github.com/rhasspy/piper
 research_paper_title: PiperTTS High-quality Multi-lingual Multi-accent Text-to-Speech
 source_repo: https://github.com/rhasspy/piper
+supported_precisions:
+- PRECISION_W8A16
+- PRECISION_FLOAT
 tags:
 - MODEL_TAG_REAL_TIME
 technical_details:
@@ -35,16 +38,28 @@ technical_details:
   string_value: rhasspy/piper-checkpoints (en_US/amy/medium)
 - key: Model size (charsiu_decoder) (float)
   string_value: 21.9 MB
+- key: Model size (charsiu_decoder) (w8a16)
+  string_value: 6.01 MB
 - key: Model size (charsiu_encoder) (float)
-  string_value: 57.7 MB
+  string_value: 57.6 MB
+- key: Model size (charsiu_encoder) (w8a16)
+  string_value: 15.6 MB
 - key: Model size (decoder) (float)
-  string_value: 6.43 MB
+  string_value: 6.41 MB
+- key: Model size (decoder) (w8a16)
+  string_value: 1.74 MB
 - key: Model size (encoder) (float)
-  string_value: 28.9 MB
+  string_value: 28.8 MB
+- key: Model size (encoder) (w8a16)
+  string_value: 8.01 MB
 - key: Model size (flow) (float)
-  string_value: 28.4 MB
+  string_value: 28.3 MB
+- key: Model size (flow) (w8a16)
+  string_value: 8.04 MB
 - key: Model size (sdp) (float)
-  string_value: 2.50 MB
+  string_value: 2.39 MB
+- key: Model size (sdp) (w8a16)
+  string_value: 1.06 MB
 templates:
 - pipertts
 use_case: MODEL_USE_CASE_AUDIO_GENERATION

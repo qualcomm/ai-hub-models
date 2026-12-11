@@ -22,7 +22,7 @@ qai-hub-models perf PiperTTS-EN-Amy
 qai-hub-models numerics PiperTTS-EN-Amy
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch PiperTTS-EN-Amy --runtime voice_ai --precision float
+qai-hub-models fetch PiperTTS-EN-Amy --runtime voice_ai --precision w8a16
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.
@@ -38,7 +38,7 @@ sudo apt install libportaudio2
 Install the base package, then use the `qai-hub-models` CLI to install this
 recipe's dependencies:
 ```bash
-# NOTE: 3.10 <= PYTHON_VERSION < 3.12 is supported.
+# NOTE: 3.10 <= PYTHON_VERSION < 3.13 is supported.
 pip install qai-hub-models
 qai-hub-models install pipertts_en_amy
 ```

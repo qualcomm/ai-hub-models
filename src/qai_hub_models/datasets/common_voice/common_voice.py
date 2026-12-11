@@ -35,6 +35,7 @@ class CommonVoiceText(BaseDataset):
         lang: TTSLanguage | str | Path = "EN",
         split: DatasetSplit = DatasetSplit.TRAIN,
         input_spec: InputSpec | None = None,
+        repeat: bool = True,
     ) -> None:
         lang = LANG_CODE_MAP[lang] if isinstance(lang, TTSLanguage) else str(lang)
         self.common_voice_text = CachedWebDatasetAsset.from_asset_store(
@@ -46,6 +47,9 @@ class CommonVoiceText(BaseDataset):
 
         df = pd.read_csv(self.dataset_path, sep="\t", quoting=csv.QUOTE_NONE)
         texts_list = df["sentence"].head(n=self.default_samples_per_job()).tolist()
+        if not repeat:
+            self.texts_list = texts_list
+            return
         examples = []
         random_sample = 4
         random.seed(42)

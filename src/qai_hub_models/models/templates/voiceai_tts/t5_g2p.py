@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
 from collections.abc import Iterable
+from typing import cast
 
 import torch
 from torch import Tensor
@@ -226,7 +227,7 @@ class T5Decoder(BaseModel):
 
         hidden_states = self.final_layer_norm(hidden_states)
 
-        logits = self.model.lm_head(hidden_states)  # type: ignore[operator]
+        logits = cast(Module, self.model.lm_head)(hidden_states)
         return logits, *present_key_values
 
     def get_input_spec(self) -> InputSpec:

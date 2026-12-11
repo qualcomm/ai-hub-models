@@ -18,9 +18,11 @@ diffable copy, hence the file-level annotation exemption.
 
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn.functional as F
-from piper_train.vits import transforms
+from piper_train.vits import modules, transforms
 from piper_train.vits.transforms import (
     DEFAULT_MIN_BIN_HEIGHT,
     DEFAULT_MIN_BIN_WIDTH,
@@ -148,3 +150,48 @@ def rational_quadratic_spline_no_assert(
 def patch_rational_quadratic_spline() -> None:
     """Route piper_train's spline through the assert-free copy above."""
     transforms.rational_quadratic_spline = rational_quadratic_spline_no_assert
+
+
+def conv_flow_reverse(
+    flow: modules.ConvFlow,
+    x: torch.Tensor,
+    x_mask: torch.Tensor,
+    g: torch.Tensor,
+) -> torch.Tensor:
+    """Reverse spline on [-tail_bound, tail_bound], with identity linear tails."""
+    # ConvFlow.forward in the installed Piper revision:
+    # https://github.com/rhasspy/piper/blob/73c04d81d5590ecc46e522de3601ce7fb29fc2be/src/python/piper_train/vits/modules.py#L496-L527
+    x0, x1 = torch.split(x, [flow.half_channels] * 2, dim=1)
+    h = flow.pre(x0)
+    h = flow.convs(h, x_mask, g=g)
+    h = flow.proj(h) * x_mask
+
+    batch_size, channels, sequence_length = x0.shape
+    h = h.reshape(batch_size, channels, -1, sequence_length).permute(0, 1, 3, 2)
+    unnormalized_widths = h[..., : flow.num_bins] / math.sqrt(flow.filter_channels)
+    unnormalized_heights = h[..., flow.num_bins : 2 * flow.num_bins] / math.sqrt(
+        flow.filter_channels
+    )
+    unnormalized_derivatives = h[..., 2 * flow.num_bins :]
+
+    # Match upstream linear-tail padding. torch.cat avoids the in-place end
+    # assignments that export as ScatterND.
+    tail_derivative = math.log(math.exp(1 - DEFAULT_MIN_DERIVATIVE) - 1)
+    edge = torch.full_like(unnormalized_derivatives[..., :1], tail_derivative)
+    unnormalized_derivatives = torch.cat([edge, unnormalized_derivatives, edge], dim=-1)
+
+    tail_bound = flow.tail_bound
+    # Both branches of torch.where are evaluated; keep the spline gather in bounds.
+    spline_x1, _ = rational_quadratic_spline_no_assert(
+        x1.clamp(min=-tail_bound, max=tail_bound),
+        unnormalized_widths,
+        unnormalized_heights,
+        unnormalized_derivatives,
+        inverse=True,
+        left=-tail_bound,
+        right=tail_bound,
+        bottom=-tail_bound,
+        top=tail_bound,
+    )
+    x1 = torch.where((x1 >= -tail_bound) & (x1 <= tail_bound), spline_x1, x1)
+    return torch.cat([x0, x1], dim=1) * x_mask

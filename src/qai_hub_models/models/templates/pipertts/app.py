@@ -5,8 +5,10 @@
 import atexit
 import functools
 import os
+import random
 import sys
 import tempfile
+from collections.abc import Sized
 from pathlib import Path
 
 import numpy as np
@@ -28,12 +30,8 @@ from qai_hub_models.models.templates.pipertts.model import (
     MAX_DEC_SEQ_LEN,
     MAX_SEQ_LEN,
     SAMPLE_RATE,
-    SDP,
     UPSAMPLE_FACTOR,
     UPSAMPLED_MAX_SEQ_LEN,
-    Decoder,
-    Encoder,
-    Flow,
     PiperTTS,
 )
 from qai_hub_models.models.templates.voiceai_tts.app_utils import (
@@ -42,6 +40,7 @@ from qai_hub_models.models.templates.voiceai_tts.app_utils import (
     calibrate_charsiu_encoder,
     generate_path,
 )
+from qai_hub_models.protocols import ExecutableModelProtocol
 from qai_hub_models.utils.base_app import CollectionAppQuantizeProtocol
 from qai_hub_models.utils.evaluate.helpers import sample_dataset
 from qai_hub_models.utils.input_spec import InputSpec, get_batch_size
@@ -60,6 +59,79 @@ LANGUAGE_MAP_ph = {
     TTSLanguage.CHINESE: "cmn",
 }  # for phonemize
 
+EncoderCallable = ExecutableModelProtocol[tuple[Tensor, Tensor, Tensor, Tensor]]
+SDPCallable = ExecutableModelProtocol[tuple[Tensor, Tensor]]
+TensorCallable = ExecutableModelProtocol[Tensor]
+CALIBRATION_LENGTH_SCALE_BISECTION_STEPS = 12
+MIN_CALIBRATION_LENGTH_SCALE = 0.5
+CALIBRATION_LENGTH_BUCKETS = ((32, 128), (129, 320), (321, MAX_SEQ_LEN))
+CALIBRATION_SAMPLES_PER_FULL_LENGTH = 25
+# Requests whole-sentence repetition past MAX_SEQ_LEN, then truncation to full length.
+FULL_LENGTH_TARGET = MAX_SEQ_LEN + 1
+PIPER_CALIBRATION_COMPONENTS = ("encoder", "sdp", "flow", "decoder")
+
+
+def calibration_schedule(num_samples: int) -> list[tuple[int, float]]:
+    """Balance targets, pairing 2.0 with short text and low scales with full length."""
+    if num_samples <= 0:
+        raise ValueError("PiperTTS calibration requires at least one sample.")
+    generator = random.Random(42)
+    targets = [
+        generator.randint(
+            *CALIBRATION_LENGTH_BUCKETS[index % len(CALIBRATION_LENGTH_BUCKETS)]
+        )
+        for index in range(num_samples)
+    ]
+    scales = np.geomspace(MIN_CALIBRATION_LENGTH_SCALE, 2.0, num=num_samples).tolist()
+    random.Random(43).shuffle(scales)
+    maximum_index = scales.index(max(scales))
+    targets[0], targets[maximum_index] = targets[maximum_index], targets[0]
+    full_length_count = num_samples // CALIBRATION_SAMPLES_PER_FULL_LENGTH
+    full_length_indices = [
+        index
+        for index, target in enumerate(targets)
+        if target >= CALIBRATION_LENGTH_BUCKETS[2][0]
+    ][:full_length_count]
+    for index, scale in zip(
+        full_length_indices, sorted(scales)[:full_length_count], strict=True
+    ):
+        scale_index = scales.index(scale)
+        scales[index], scales[scale_index] = scales[scale_index], scales[index]
+        targets[index] = FULL_LENGTH_TARGET
+    return list(zip(targets, scales, strict=True))
+
+
+def calibration_phonemes(
+    text: str, language: TTSLanguage, target_length: int
+) -> tuple[list[int], int]:
+    """Repeat within a budget, or exceed MAX_SEQ_LEN for a full-length sample."""
+    ids = phonemize_text(text, LANGUAGE_MAP_ph[language])
+    if not ids:
+        raise ValueError("PiperTTS calibration text has no phonemes.")
+    if target_length >= FULL_LENGTH_TARGET:
+        repeat_count = MAX_SEQ_LEN // len(ids) + 1
+        while True:
+            previous_length = len(ids)
+            ids = phonemize_text(
+                " ".join([text] * repeat_count), LANGUAGE_MAP_ph[language]
+            )
+            if len(ids) > MAX_SEQ_LEN:
+                return ids, repeat_count
+            if len(ids) <= previous_length:
+                raise ValueError(
+                    "Repeating this text cannot produce a full-length calibration sample."
+                )
+            repeat_count += 1
+    repeat_count = max(1, min(target_length, MAX_SEQ_LEN) // len(ids))
+    while repeat_count > 1:
+        ids = phonemize_text(" ".join([text] * repeat_count), LANGUAGE_MAP_ph[language])
+        if len(ids) <= min(target_length, MAX_SEQ_LEN):
+            break
+        repeat_count -= 1
+    if repeat_count == 1:
+        ids = phonemize_text(text, LANGUAGE_MAP_ph[language])
+    return ids, repeat_count
+
 
 def noise_scale_for_language(language: TTSLanguage) -> float:
     return (
@@ -68,18 +140,26 @@ def noise_scale_for_language(language: TTSLanguage) -> float:
 
 
 def run_encoder_sdp(
-    encoder: Encoder,
-    sdp: SDP,
+    encoder: EncoderCallable,
+    sdp: SDPCallable,
     phoneme_ids: list[int],
+    length_scale: float = DEFAULT_LENGTH_SCALE,
+    noise_scale_w: float = DEFAULT_NOISE_SCALE_W,
 ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
     x, x_lengths = prepare_input(phoneme_ids)
     x_encoded, m_p, logs_p, x_mask = encoder(x, x_lengths)
     y_lengths, w_ceil = sdp(
         x_encoded,
         x_mask,
-        torch.tensor([DEFAULT_LENGTH_SCALE], dtype=torch.float32),
-        torch.tensor([DEFAULT_NOISE_SCALE_W], dtype=torch.float32),
+        torch.tensor([length_scale], dtype=torch.float32),
+        torch.tensor([noise_scale_w], dtype=torch.float32),
     )
+    return align_sdp_outputs(m_p, logs_p, x_mask, y_lengths, w_ceil)
+
+
+def align_sdp_outputs(
+    m_p: Tensor, logs_p: Tensor, x_mask: Tensor, y_lengths: Tensor, w_ceil: Tensor
+) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
     y_mask = torch.unsqueeze(
         torch.arange(UPSAMPLED_MAX_SEQ_LEN) < y_lengths.unsqueeze(dim=-1), dim=1
     ).to(torch.float32)
@@ -89,8 +169,90 @@ def run_encoder_sdp(
     return m_p, logs_p, y_mask, attn_squeezed, y_lengths
 
 
+def fit_calibration_duration(
+    sdp: SDPCallable,
+    x_encoded: Tensor,
+    x_mask: Tensor,
+    requested_length_scale: float,
+) -> tuple[float, Tensor, Tensor]:
+    """Return a fitting scale and its cached SDP outputs."""
+
+    def run_sdp(length_scale: float) -> tuple[Tensor, Tensor]:
+        return sdp(
+            x_encoded,
+            x_mask,
+            torch.tensor([length_scale], dtype=torch.float32),
+            torch.tensor([DEFAULT_NOISE_SCALE_W], dtype=torch.float32),
+        )
+
+    outputs = run_sdp(requested_length_scale)
+    if int(outputs[0].max()) <= UPSAMPLED_MAX_SEQ_LEN:
+        return requested_length_scale, *outputs
+
+    low_outputs = run_sdp(MIN_CALIBRATION_LENGTH_SCALE)
+    if int(low_outputs[0].max()) > UPSAMPLED_MAX_SEQ_LEN:
+        raise ValueError(
+            f"PiperTTS calibration sample with {int(x_mask.sum())} phonemes exceeds "
+            f"Flow's fixed output length ({UPSAMPLED_MAX_SEQ_LEN}) even at "
+            f"length_scale={MIN_CALIBRATION_LENGTH_SCALE}."
+        )
+
+    low = MIN_CALIBRATION_LENGTH_SCALE
+    high = requested_length_scale
+    for _ in range(CALIBRATION_LENGTH_SCALE_BISECTION_STEPS):
+        midpoint = (low + high) / 2
+        outputs = run_sdp(midpoint)
+        if int(outputs[0].max()) <= UPSAMPLED_MAX_SEQ_LEN:
+            low = midpoint
+            low_outputs = outputs
+        else:
+            high = midpoint
+    return low, *low_outputs
+
+
+@torch.no_grad()
+def prepare_calibration_inputs(
+    encoder: EncoderCallable,
+    sdp: SDPCallable,
+    phoneme_ids: list[int],
+    requested_length_scale: float,
+) -> tuple[tuple[Tensor, Tensor, Tensor, Tensor], float, Tensor, Tensor]:
+    """Encode the same phonemes the Encoder calibrates on, then fit durations to Flow."""
+    x, x_lengths = prepare_input(phoneme_ids)
+    encoded = encoder(x, x_lengths)
+    duration = fit_calibration_duration(
+        sdp, encoded[0], encoded[3], requested_length_scale
+    )
+    return encoded, *duration
+
+
+def make_flow_sample_inputs(
+    encoder: EncoderCallable, sdp: SDPCallable, language: TTSLanguage
+) -> dict[str, list[np.ndarray]]:
+    """Capture real Encoder/SDP outputs for a repeatable Flow numerical comparison."""
+    phoneme_ids = phonemize_text(DEFAULT_TEXTS[language], LANGUAGE_MAP_ph[language])
+    with torch.no_grad():
+        x, x_lengths = prepare_input(phoneme_ids)
+        x_encoded, m_p, logs_p, x_mask = encoder(x, x_lengths)
+        _, y_lengths, w_ceil = fit_calibration_duration(
+            sdp, x_encoded, x_mask, DEFAULT_LENGTH_SCALE
+        )
+        m_p, logs_p, y_mask, attention, _ = align_sdp_outputs(
+            m_p, logs_p, x_mask, y_lengths, w_ceil
+        )
+    return {
+        "m_p": [m_p.detach().cpu().numpy().copy()],
+        "logs_p": [logs_p.detach().cpu().numpy().copy()],
+        "y_mask": [y_mask.detach().cpu().numpy().copy()],
+        "attn_squeezed": [attention.detach().cpu().numpy().copy()],
+        "noise_scale": [
+            np.array([noise_scale_for_language(language)], dtype=np.float32)
+        ],
+    }
+
+
 def run_flow(
-    flow: Flow,
+    flow: TensorCallable,
     m_p: Tensor,
     logs_p: Tensor,
     y_mask: Tensor,
@@ -103,11 +265,8 @@ def run_flow(
     return flow(m_p, logs_p, y_mask, attn_squeezed, noise_scale_pt)
 
 
-def decode_chunks(
-    decoder: Decoder,
-    z: Tensor,
-    y_lengths: Tensor,
-) -> Tensor:
+def decoder_windows(z: Tensor, y_lengths: Tensor) -> list[Tensor]:
+    """Decoder input windows, shared by inference and calibration."""
     z_buf = torch.zeros(
         [z.shape[0], z.shape[1], MAX_DEC_SEQ_LEN + 2 * DEC_SEQ_OVERLAP],
         dtype=torch.float32,
@@ -115,26 +274,37 @@ def decode_chunks(
     z_buf[:, :, : (MAX_DEC_SEQ_LEN + DEC_SEQ_OVERLAP)] = z[
         :, :, : (MAX_DEC_SEQ_LEN + DEC_SEQ_OVERLAP)
     ]
-    audio_chunk = decoder(z_buf)
-    audio = audio_chunk.squeeze()[: MAX_DEC_SEQ_LEN * UPSAMPLE_FACTOR]
+    windows = [z_buf]
     total_dec_seq_len = MAX_DEC_SEQ_LEN
     while total_dec_seq_len < min(
         int(y_lengths[0]), z.shape[2] - MAX_DEC_SEQ_LEN - DEC_SEQ_OVERLAP
     ):
-        z_buf = z[
-            :,
-            :,
-            total_dec_seq_len - DEC_SEQ_OVERLAP : total_dec_seq_len
-            + MAX_DEC_SEQ_LEN
-            + DEC_SEQ_OVERLAP,
-        ]
-        audio_chunk = decoder(z_buf)
-        audio_chunk = audio_chunk.squeeze()[
+        windows.append(
+            z[
+                :,
+                :,
+                total_dec_seq_len - DEC_SEQ_OVERLAP : total_dec_seq_len
+                + MAX_DEC_SEQ_LEN
+                + DEC_SEQ_OVERLAP,
+            ]
+        )
+        total_dec_seq_len += MAX_DEC_SEQ_LEN
+    return windows
+
+
+def decode_chunks(
+    decoder: TensorCallable,
+    z: Tensor,
+    y_lengths: Tensor,
+) -> Tensor:
+    first, *rest = decoder_windows(z, y_lengths)
+    audio = decoder(first).squeeze()[: MAX_DEC_SEQ_LEN * UPSAMPLE_FACTOR]
+    for window in rest:
+        audio_chunk = decoder(window).squeeze()[
             DEC_SEQ_OVERLAP * UPSAMPLE_FACTOR : (MAX_DEC_SEQ_LEN + DEC_SEQ_OVERLAP)
             * UPSAMPLE_FACTOR
         ]
         audio = torch.cat([audio, audio_chunk])
-        total_dec_seq_len += MAX_DEC_SEQ_LEN
     return audio
 
 
@@ -202,7 +372,7 @@ def phonemize_text(text: str, language: str = "en-us") -> list[int]:
     list[int]
     """
     datapath = _get_espeak_ng_datapath()
-    phonemes = piper_phonemize.phonemize_espeak(text, language, datapath)
+    phonemes = piper_phonemize.phonemize_espeak(text, language.lower(), datapath)
 
     flat_phonemes = []
     for phoneme in phonemes:
@@ -241,13 +411,24 @@ def prepare_input(phoneme_ids: list[int]) -> tuple[Tensor, Tensor]:
 class PiperTTSApp(CollectionAppQuantizeProtocol):
     def __init__(
         self,
-        encoder: Encoder,
-        sdp: SDP,
-        flow: Flow,
-        decoder: Decoder,
-        language: TTSLanguage,
+        encoder: EncoderCallable | PiperTTS,
+        sdp: SDPCallable | None = None,
+        flow: TensorCallable | None = None,
+        decoder: TensorCallable | None = None,
+        language: TTSLanguage | None = None,
     ) -> None:
         super().__init__()
+        if isinstance(encoder, PiperTTS):
+            model = encoder
+            encoder = model.encoder
+            sdp = model.sdp
+            flow = model.flow
+            decoder = model.decoder
+            language = model.get_language()
+        if sdp is None or flow is None or decoder is None or language is None:
+            raise ValueError(
+                "PiperTTSApp requires all PiperTTS components and a language."
+            )
         self.encoder = encoder
         self.sdp = sdp
         self.flow = flow
@@ -287,6 +468,7 @@ class PiperTTSApp(CollectionAppQuantizeProtocol):
         return output_path
 
     @classmethod
+    @torch.no_grad()
     def get_calibration_data(
         cls,
         collection_model: PiperTTS,
@@ -294,6 +476,10 @@ class PiperTTSApp(CollectionAppQuantizeProtocol):
         input_specs: dict[str, InputSpec] | None = None,
         num_samples: int | None = None,
     ) -> DatasetEntries:
+        """Materialize tensors; -1 uses all texts (CommonVoiceText currently caps at 100).
+
+        Decoder calibration may emit multiple chunks per text.
+        """
         assert hasattr(collection_model, "get_language") and callable(
             collection_model.get_language
         )
@@ -319,9 +505,17 @@ class PiperTTSApp(CollectionAppQuantizeProtocol):
             calibration_dataset_cls,
             DatasetSplit.TRAIN,
             lang=language_,
+            repeat=component_name not in PIPER_CALIBRATION_COMPONENTS,
         )
         num_samples = num_samples or dataset.default_samples_per_job()
+        if num_samples == -1:
+            num_samples = len(dataset)
         num_samples = (int(num_samples) // batch_size) * batch_size
+        torch_dataset = sample_dataset(dataset, num_samples)
+        assert isinstance(torch_dataset, Sized)
+        num_samples = len(torch_dataset)
+        if num_samples == 0:
+            raise ValueError("PiperTTS calibration requires at least one sample.")
         if component_name == "sdp":
             speed = 1.0 / model.scale  # type: ignore[operator, unused-ignore]
             print(
@@ -331,37 +525,39 @@ class PiperTTSApp(CollectionAppQuantizeProtocol):
             print(
                 f"\nLoading \033[38;5;206m{num_samples}\033[0m calibration samples for \033[38;5;206m{language_} {component_name}\033[0m component."
             )
-        torch_dataset = sample_dataset(dataset, num_samples)
         dataloader = DataLoader(torch_dataset, batch_size=batch_size)
+        schedule = calibration_schedule(num_samples)
 
         inputs: list[list[torch.Tensor | np.ndarray]] = [[] for _ in input_spec]
-        for text, _ in dataloader:
+        for sample_index, (text, _) in enumerate(dataloader):
             if isinstance(text, tuple | list):
                 text = text[0]  # batch_size is 1
+            target_length, length_scale = schedule[sample_index]
+            if component_name in PIPER_CALIBRATION_COMPONENTS:
+                phoneme_ids, _ = calibration_phonemes(text, language_, target_length)
             if component_name == "encoder":
-                phoneme_ids = phonemize_text(text, LANGUAGE_MAP_ph[language_].lower())
                 x, x_lengths = prepare_input(phoneme_ids)
+            elif component_name in ("sdp", "flow", "decoder"):
+                encoded, length_scale, y_lengths, w_ceil = prepare_calibration_inputs(
+                    encoder_fpm, sdp_fpm, phoneme_ids, length_scale
+                )
+                x_encoded, m_p, logs_p, x_mask = encoded
+                if component_name in ("flow", "decoder"):
+                    m_p, logs_p, y_mask, attn_squeezed, y_lengths = align_sdp_outputs(
+                        m_p, logs_p, x_mask, y_lengths, w_ceil
+                    )
+            if component_name == "encoder":
                 inputs[0].append(x)
                 inputs[1].append(x_lengths)
 
             elif component_name == "sdp":
-                phoneme_ids = phonemize_text(text, LANGUAGE_MAP_ph[language_].lower())
-                x, x_lengths = prepare_input(phoneme_ids)
-                x_encoded, m_p, logs_p, x_mask = encoder_fpm(x, x_lengths)
-
                 inputs[0].append(x_encoded)
                 inputs[1].append(x_mask)
-                inputs[2].append(
-                    torch.tensor((DEFAULT_LENGTH_SCALE,), dtype=torch.float32)
-                )
+                inputs[2].append(torch.tensor((length_scale,), dtype=torch.float32))
                 inputs[3].append(
                     torch.tensor((DEFAULT_NOISE_SCALE_W,), dtype=torch.float32)
                 )
             elif component_name == "flow":
-                phoneme_ids = phonemize_text(text, LANGUAGE_MAP_ph[language_].lower())
-                m_p, logs_p, y_mask, attn_squeezed, y_lengths = run_encoder_sdp(
-                    encoder_fpm, sdp_fpm, phoneme_ids
-                )
                 inputs[0].append(m_p.to(torch.float32))
                 inputs[1].append(logs_p.to(torch.float32))
                 inputs[2].append(y_mask)
@@ -369,34 +565,8 @@ class PiperTTSApp(CollectionAppQuantizeProtocol):
                 inputs[4].append(torch.tensor([noise_scale], dtype=torch.float32))
 
             elif component_name == "decoder":
-                phoneme_ids = phonemize_text(text, LANGUAGE_MAP_ph[language_].lower())
-                m_p, logs_p, y_mask, attn_squeezed, y_lengths = run_encoder_sdp(
-                    encoder_fpm, sdp_fpm, phoneme_ids
-                )
                 z = run_flow(flow_fpm, m_p, logs_p, y_mask, attn_squeezed, noise_scale)
-
-                z_buf = torch.zeros(
-                    [z.shape[0], z.shape[1], MAX_DEC_SEQ_LEN + 2 * DEC_SEQ_OVERLAP],
-                    dtype=torch.float32,
-                )
-                z_buf[:, :, : (MAX_DEC_SEQ_LEN + DEC_SEQ_OVERLAP)] = z[
-                    :, :, : (MAX_DEC_SEQ_LEN + DEC_SEQ_OVERLAP)
-                ]
-                inputs[0].append(z_buf)
-
-                total_dec_seq_len = MAX_DEC_SEQ_LEN
-                while total_dec_seq_len < min(
-                    int(y_lengths[0]), z.shape[2] - MAX_DEC_SEQ_LEN - DEC_SEQ_OVERLAP
-                ):
-                    z_buf = z[
-                        :,
-                        :,
-                        total_dec_seq_len - DEC_SEQ_OVERLAP : total_dec_seq_len
-                        + MAX_DEC_SEQ_LEN
-                        + DEC_SEQ_OVERLAP,
-                    ]
-                    inputs[0].append(z_buf)
-                    total_dec_seq_len += MAX_DEC_SEQ_LEN
+                inputs[0].extend(decoder_windows(z, y_lengths))
 
             elif component_name == "charsiu_encoder":
                 calibrate_charsiu_encoder(text, tokenizer, inputs)

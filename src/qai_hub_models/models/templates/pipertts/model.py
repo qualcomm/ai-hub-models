@@ -4,9 +4,12 @@
 # ---------------------------------------------------------------------
 import os
 from functools import lru_cache
+from typing import cast
 
+import numpy as np
 import torch
 from huggingface_hub import hf_hub_download
+from piper_train.vits import modules
 from piper_train.vits.lightning import VitsModel
 from piper_train.vits.models import SynthesizerTrn
 from qai_hub.client import Device
@@ -15,11 +18,13 @@ from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,
+    SampleInputsType,
     TargetRuntime,
 )
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.datasets.common_voice import CommonVoiceText, TTSLanguage
 from qai_hub_models.models.templates.pipertts.model_patch import (
+    conv_flow_reverse,
     patch_rational_quadratic_spline,
 )
 from qai_hub_models.models.templates.pipertts.pipertts_metadata_json import (
@@ -32,7 +37,7 @@ from qai_hub_models.models.templates.voiceai_tts.t5_g2p import (
     T5Decoder,
     T5Encoder,
 )
-from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
+from qai_hub_models.utils.asset_loaders import CachedWebModelAsset, load_numpy
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_dataset import BaseDataset
 from qai_hub_models.utils.base_model import BaseModel
@@ -67,6 +72,10 @@ VOICE_SPEED = {
     "thorsten": 1.075,
     "amy": 1.0,
 }
+# Real Encoder/SDP outputs for each recipe's DEFAULT_TEXTS (app.make_flow_sample_inputs).
+# Bump the version when checkpoints, VOICE_SPEED or Flow's input spec change.
+FLOW_SAMPLE_ASSET_VERSION = 1
+FLOW_SAMPLE_INPUTS_FILENAME = "flow_sample_inputs.npz"
 
 
 @lru_cache(maxsize=1)
@@ -225,7 +234,10 @@ class SDP(BaseModel):
             flows = [*flows[:-2], flows[-1]]  # remove flows[-2] for speed
 
             for flow in flows:
-                z = flow(z, x_mask, g=dp_x, reverse=True)
+                if isinstance(flow, modules.ConvFlow):
+                    z = conv_flow_reverse(flow, z, x_mask, dp_x)
+                else:
+                    z = flow(z, x_mask, g=dp_x, reverse=True)
             z0, _ = torch.split(z, [1, 1], 1)
 
             logw = z0
@@ -270,13 +282,15 @@ class SDP(BaseModel):
 
 
 class Flow(BaseModel):
-    def __init__(self, gen: SynthesizerTrn) -> None:
+    def __init__(self, gen: SynthesizerTrn, model_id: str) -> None:
         super().__init__()
         self.flow = gen.flow
         hidden_channels = gen.hidden_channels
         self.register_buffer(
             "fixed_noise", torch.randn(1, hidden_channels, UPSAMPLED_MAX_SEQ_LEN) * 0.5
         )
+        self.model_id = model_id
+        self._validation_inputs: dict[str, np.ndarray] | None = None
 
     def forward(
         self,
@@ -307,7 +321,7 @@ class Flow(BaseModel):
         """
         m_p = torch.matmul(m_p, attn_squeezed.transpose(1, 2))
         logs_p = torch.matmul(logs_p, attn_squeezed.transpose(1, 2))
-        z_p = m_p + self.fixed_noise * torch.exp(logs_p) * noise_scale  # type: ignore [operator]
+        z_p = m_p + cast(Tensor, self.fixed_noise) * torch.exp(logs_p) * noise_scale
         return self.flow(z_p, y_mask, g=None, reverse=True)
 
     def get_input_spec(self) -> InputSpec:
@@ -329,14 +343,43 @@ class Flow(BaseModel):
             "noise_scale": TensorSpec(shape=(1,), dtype="float32"),
         }
 
+    def _sample_inputs_impl(
+        self, input_spec: InputSpec | None = None
+    ) -> SampleInputsType:
+        """Load this recipe's saved real Encoder/SDP outputs on first use."""
+        if self._validation_inputs is None:
+            self._validation_inputs = self._load_validation_inputs()
+        return {name: [array.copy()] for name, array in self._validation_inputs.items()}
+
+    def _load_validation_inputs(self) -> dict[str, np.ndarray]:
+        asset = CachedWebModelAsset.from_asset_store(
+            self.model_id, FLOW_SAMPLE_ASSET_VERSION, FLOW_SAMPLE_INPUTS_FILENAME
+        )
+        data = load_numpy(asset)
+        inputs: dict[str, np.ndarray] = {}
+        for name, (shape, dtype) in self.get_input_spec().items():
+            array = np.array(data[name])
+            if array.shape != tuple(shape) or array.dtype != np.dtype(dtype):
+                raise ValueError(
+                    f"{FLOW_SAMPLE_INPUTS_FILENAME} for {self.model_id}: '{name}' is "
+                    f"{array.dtype}{array.shape}, expected {dtype}{tuple(shape)}."
+                )
+            if not np.isfinite(array).all():
+                raise ValueError(
+                    f"{FLOW_SAMPLE_INPUTS_FILENAME} for {self.model_id}: '{name}' "
+                    "contains non-finite values."
+                )
+            inputs[name] = array
+        return inputs
+
     def get_output_spec(self) -> OutputSpec:
         return {
             "z": TensorSpec(),
         }
 
     @classmethod
-    def from_pretrained(cls) -> Self:
-        return cls(get_model(PiperTTS.get_voice_id()))
+    def from_pretrained(cls, voice_id: str, model_id: str) -> Self:
+        return cls(get_model(voice_id), model_id)
 
     @property
     def context_graph_name(self) -> str:
@@ -446,6 +489,11 @@ class PiperTTS(WorkbenchModelCollection):
         )
 
     @classmethod
+    def get_model_id(cls) -> str:
+        """Recipe folder name, following each recipe's MODEL_ID convention."""
+        return cls.__module__.split(".")[-2]
+
+    @classmethod
     def get_metadata_name_suffix(cls) -> str:
         return ""
 
@@ -455,7 +503,7 @@ class PiperTTS(WorkbenchModelCollection):
         return cls(
             Encoder(model_g),
             SDP(model_g, VOICE_SPEED[cls.get_voice_id()]),
-            Flow(model_g),
+            Flow(model_g, cls.get_model_id()),
             Decoder(model_g),
             T5Encoder.from_pretrained(),
             T5Decoder.from_pretrained(),

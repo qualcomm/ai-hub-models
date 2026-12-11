@@ -22,7 +22,7 @@ qai-hub-models perf PiperTTS-IT
 qai-hub-models numerics PiperTTS-IT
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch PiperTTS-IT --runtime voice_ai --precision float
+qai-hub-models fetch PiperTTS-IT --runtime voice_ai --precision w8a16
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.
