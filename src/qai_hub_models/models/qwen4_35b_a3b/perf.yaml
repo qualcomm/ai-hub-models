@@ -1,0 +1,34 @@
+performance_metrics:
+- component: Qwen4-35B-A3B
+  device: Snapdragon X Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 71.566706
+    tokens_per_second: 18.134005
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 73.409522
+    tokens_per_second: 21.360115
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 79.046917
+    tokens_per_second: 8.597107
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 81.671857
+    tokens_per_second: 6.494161
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 140.944277
+    tokens_per_second: 8.644728
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 119.609699
+    tokens_per_second: 8.889627
+  precision: PRECISION_Q4_K_M
+  runtime: RUNTIME_GENIEX_LLAMACPP
+supported_chipsets:
+- qualcomm-snapdragon-x-elite
+supported_devices:
+- Snapdragon X Elite CRD

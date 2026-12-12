@@ -129,6 +129,7 @@ def test_precision_parse_serialize() -> None:
     assert str(Precision.w8a8_mixed_fp16) == "w8a8_mixed_fp16"
     assert str(Precision.w8a16_mixed_fp16) == "w8a16_mixed_fp16"
     assert str(Precision.mxfp4) == "mxfp4"
+    assert str(Precision.q4_k_m) == "q4_k_m"
 
     # Standard precisions parsing
     assert Precision.parse("float") == Precision.float
@@ -146,6 +147,7 @@ def test_precision_parse_serialize() -> None:
     assert Precision.parse("w8a16_mixed_fp16") == Precision.w8a16_mixed_fp16
     assert Precision.parse("a16w8_mixed_fp16") == Precision.w8a16_mixed_fp16
     assert Precision.parse("mxfp4") == Precision.mxfp4
+    assert Precision.parse("q4_k_m") == Precision.q4_k_m
 
     assert Precision.parse("w4") == Precision(QuantizeDtype.INT4, None)
     assert str(Precision.parse("w4")) == "w4"
@@ -181,7 +183,13 @@ def test_precision_pydantic_roundtrip() -> None:
         precision: Precision
 
     # Test standard precisions
-    for prec in [Precision.float, Precision.w8a8, Precision.w8a16, Precision.mxfp4]:
+    for prec in [
+        Precision.float,
+        Precision.w8a8,
+        Precision.w8a16,
+        Precision.mxfp4,
+        Precision.q4_k_m,
+    ]:
         config = PrecisionConfig(precision=prec)
         roundtripped = PrecisionConfig.model_validate_json(config.model_dump_json())
         assert roundtripped.precision == prec, f"Roundtrip failed for {prec}"

@@ -134,6 +134,11 @@ def _llamacpp_assets(model_id: str) -> dict[Precision, str]:
     }
 
 
+def _quant_tag(precision: Precision) -> str:
+    # GenieX lists Unsloth "UD-<quant>" folders under the bare quant name.
+    return str(precision).removeprefix("ud_")
+
+
 def _candidate_model_ids(filter_models: str | None) -> list[str]:
     if filter_models and filter_models.lower() != "all":
         return [m.strip() for m in filter_models.split(",") if m.strip()]
@@ -727,7 +732,7 @@ def _iter_work(
                             device_token,
                             llamacpp_urls[precision],
                             LLAMACPP_CONTEXT_LENGTHS,
-                            str(precision),
+                            _quant_tag(precision),
                         )
 
 

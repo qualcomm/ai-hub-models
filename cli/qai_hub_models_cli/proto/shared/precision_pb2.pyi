@@ -63,8 +63,6 @@ class _PrecisionEnumTypeWrapper(google.protobuf.internal.enum_type_wrapper._Enum
     """Component with multiple precisions, at least one float layer"""
     PRECISION_Q4_K_M: _Precision.ValueType  # 16
     """GGUF format"""
-    PRECISION_UD_IQ4_NL: _Precision.ValueType  # 17
-    """GGUF format (Unsloth Dynamic IQ4_NL)"""
 
 class Precision(_Precision, metaclass=_PrecisionEnumTypeWrapper): ...
 
@@ -101,6 +99,4 @@ PRECISION_MIXED_WITH_FLOAT: Precision.ValueType  # 15
 """Component with multiple precisions, at least one float layer"""
 PRECISION_Q4_K_M: Precision.ValueType  # 16
 """GGUF format"""
-PRECISION_UD_IQ4_NL: Precision.ValueType  # 17
-"""GGUF format (Unsloth Dynamic IQ4_NL)"""
 global___Precision = Precision

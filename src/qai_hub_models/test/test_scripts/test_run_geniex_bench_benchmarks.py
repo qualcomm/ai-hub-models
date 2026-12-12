@@ -9,10 +9,26 @@ from unittest import mock
 
 import pytest
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.scorecard.device import cs_x_elite
 from qai_hub_models.scripts import run_geniex_bench_benchmarks as mod
-from qai_hub_models.utils.llm.geniex.jobs import GenieXBenchMetrics
+from qai_hub_models.utils.llm.geniex.jobs import GenieXBenchMetrics, _build_matrix_rows
+
+
+def test_qwen4_q4_k_m_llamacpp_asset() -> None:
+    assets = mod._llamacpp_assets("qwen4_35b_a3b")
+    assert set(assets) == {Precision.q4_k_m}
+    url = assets[Precision.q4_k_m]
+    assert url == (
+        "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/"
+        "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
+    )
+    assert TargetRuntime.GENIEX_LLAMACPP.supports_precision(Precision.q4_k_m)
+    rows, bundles = _build_matrix_rows(
+        [("qwen4_35b_a3b", url)], "llama_cpp", "npu", mod._quant_tag(Precision.q4_k_m)
+    )
+    assert rows == ["qwen4_35b_a3b|llama_cpp|npu|unsloth/Qwen4-35B-A3B-GGUF:q4_k_m||"]
+    assert bundles == {}
 
 
 def _metric(plugin: str) -> GenieXBenchMetrics:

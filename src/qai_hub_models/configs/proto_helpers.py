@@ -34,7 +34,6 @@ _PRECISION_TO_PROTO: dict[str, int] = {
     "q8_0": precision_pb2.PRECISION_Q8_0,
     "q4_0": precision_pb2.PRECISION_Q4_0,
     "q4_k_m": precision_pb2.PRECISION_Q4_K_M,
-    "ud_iq4_nl": precision_pb2.PRECISION_UD_IQ4_NL,
     "mixed": precision_pb2.PRECISION_MIXED,
     "mixed_with_float": precision_pb2.PRECISION_MIXED_WITH_FLOAT,
 }

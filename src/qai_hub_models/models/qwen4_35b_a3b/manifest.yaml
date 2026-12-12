@@ -1,0 +1,55 @@
+description: Qwen4-35B-A3B is a multimodal mixture-of-experts language model from Alibaba Cloud with 35 billion total parameters and 3 billion active parameters. It combines Gated DeltaNet linear attention with sparse attention, supports text and image input with text output, and has a native context window of 1,048,576 tokens. This model card uses the Unsloth Dynamic UD-Q4_K_M GGUF conversion for GenieX llama.cpp.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S25 (Family)
+  - Samsung Galaxy S26 (Family)
+  - Snapdragon 8 Elite Gen 6 QRD
+  - Snapdragon 8 Elite Extreme Gen 6 QRD
+  - Snapdragon X2 Elite CRD
+  - SA8775P ADP
+  - Arduino VENTUNO Q
+  - Dragonwing IQ-9075 EVK
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22861
+  precision: PRECISION_Q4_K_M
+  runtime: RUNTIME_GENIEX_LLAMACPP
+domain: MODEL_DOMAIN_GENERATIVE_AI
+headline: Multimodal mixture-of-experts model from Alibaba Cloud with 3B active parameters for agentic and long-context tasks.
+id: qwen4_35b_a3b
+license_type: MODEL_LICENSE_APACHE_2_0
+license_url: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+model_type_llm: true
+name: Qwen4-35B-A3B
+orchestrator_runtimes:
+- RUNTIME_GENIEX_LLAMACPP
+runtime_technical_details:
+- runtime: RUNTIME_GENIEX_LLAMACPP
+  technical_details:
+  - key: Model Size
+    string_value: 35.2 GB (GGUF, 2 shards)
+  - key: Quantization Type
+    string_value: Q4_K_M (GGUF, Unsloth Dynamic)
+  - key: Supported Input Modalities
+    string_value: image, text
+  - key: Supported Output Modalities
+    string_value: text
+  - key: model_infer_id
+    string_value: unsloth/Qwen4-35B-A3B-GGUF
+skip_example_usage: true
+source_repo: https://huggingface.co/Qwen/Qwen4-35B-A3B
+supported_precisions:
+- PRECISION_Q4_K_M
+tags:
+- MODEL_TAG_LLM
+- MODEL_TAG_VLM
+- MODEL_TAG_GENERATIVE_AI
+- MODEL_TAG_MOE
+technical_details:
+- key: Context length
+  string_value: 1M tokens (1,048,576)
+- key: Model architecture
+  string_value: Hybrid Gated DeltaNet linear attention and sparse attention with Mixture-of-Experts (MoE) layers and a vision encoder.
+- key: Number of experts
+  string_value: 256 (8 routed + 1 shared active per token)
+- key: Number of parameters
+  string_value: 35B total, 3B active
+use_case: MODEL_USE_CASE_TEXT_GENERATION

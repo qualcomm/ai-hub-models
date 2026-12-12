@@ -716,7 +716,6 @@ class TargetRuntime(Enum):
                 Precision.q8_0,
                 Precision.q4_0,
                 Precision.q4_k_m,
-                Precision.ud_iq4_nl,
             ]
 
         assert_never(self)
@@ -843,7 +842,6 @@ class Precision:
     q8_0: Precision
     q4_0: Precision
     q4_k_m: Precision
-    ud_iq4_nl: Precision
 
     # Component model with parts that each have a different precision.
     mixed: Precision  # No component has floating point layers.
@@ -957,8 +955,6 @@ class Precision:
             return Precision.q4_0
         if string == "q4_k_m":
             return Precision.q4_k_m
-        if string == "ud_iq4_nl":
-            return Precision.ud_iq4_nl
         if string == "mixed":
             return Precision.mixed
         if string == "mixed_with_float":
@@ -1151,7 +1147,6 @@ Precision.mxfp4 = Precision(None, None, _custom_name="mxfp4")
 Precision.q8_0 = Precision(None, None, _custom_name="q8_0")
 Precision.q4_0 = Precision(None, None, _custom_name="q4_0")
 Precision.q4_k_m = Precision(None, None, _custom_name="q4_k_m")
-Precision.ud_iq4_nl = Precision(None, None, _custom_name="ud_iq4_nl")
 Precision.mixed = Precision(None, None, _custom_name="mixed")
 Precision.mixed_with_float = Precision(None, None, _custom_name="mixed_with_float")
 
