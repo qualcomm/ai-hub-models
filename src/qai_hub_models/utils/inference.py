@@ -6,14 +6,16 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping, ValuesView
+from collections.abc import Collection, Mapping, ValuesView
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import qai_hub as hub
 import torch
-from qai_hub.public_rest_api import DatasetEntries
+from numpy.typing import ArrayLike
+from qai_hub.public_rest_api import DatasetEntries, IOSpec
+from qai_hub.public_rest_api import TensorSpec as HubTensorSpec
 
 from qai_hub_models import TargetRuntime
 from qai_hub_models.protocols import ExecutableModelProtocol
@@ -25,8 +27,15 @@ from qai_hub_models.utils.input_spec import (
 )
 from qai_hub_models.utils.qai_hub_helpers import (
     _AIHUB_NAME,
+    CompileOptions,
     make_hub_dataset_entries,
     parse_compile_options,
+)
+from qai_hub_models.utils.runtime_torch_wrapper import (
+    Array,
+    InferenceOutput,
+    ModelIODetails,
+    RuntimeTorchWrapper,
 )
 from qai_hub_models.utils.transpose_channel import (
     transpose_channel_last_to_first,
@@ -537,6 +546,217 @@ class BatchedInferenceJobModel:
 
     def __call__(self, *args: torch.Tensor) -> torch.Tensor | tuple[torch.Tensor, ...]:
         return self.model(*[unbatch(t) for t in args])
+
+
+def _graph_tensors(io_spec: IOSpec) -> list[HubTensorSpec]:
+    """Tensors of the model's graph. Multi-graph models are not supported."""
+    if len(io_spec) > 1:
+        raise NotImplementedError(
+            f"Models with multiple graphs are not supported; got {list(io_spec)}."
+        )
+    return next(iter(io_spec.values()), [])
+
+
+def _io_details(tensor: HubTensorSpec) -> ModelIODetails:
+    return ModelIODetails(tuple(tensor.shape or ()), np.dtype(tensor.dtype), None)
+
+
+def _compile_options(model: hub.Model) -> CompileOptions:
+    """Options of the compile job that produced the model, if there is one."""
+    compile_job = originating_compile_job(model)
+    return parse_compile_options(compile_job) if compile_job else CompileOptions()
+
+
+class InferenceJobTorchWrapper(RuntimeTorchWrapper[ModelIODetails]):
+    """
+    Behaves like a pytorch model, except that calling it runs an inference job on
+    hub and returns its torch outputs. Intended to be passed as an input to app.py
+    to run an app on-device.
+
+    Batch splitting and channel-order conversion come from `RuntimeTorchWrapper`. All
+    samples of a batch are submitted as one inference job.
+    """
+
+    def __init__(
+        self,
+        model: hub.Model,
+        device: hub.Device,
+        *,
+        inference_options: str = "",
+        split_batch: bool = True,
+        unbatched_inputs: Collection[str] = (),
+        channel_last_input: list[str] | None = None,
+        channel_last_output: list[str] | None = None,
+        input_names: list[str] | None = None,
+    ) -> None:
+        """
+        Parameters
+        ----------
+        model
+            Model stored in hub that will be used to run inference.
+        device
+            Device on which to execute inference.
+        inference_options
+            Options to pass to the inference job.
+        split_batch
+            See `RuntimeTorchWrapper`.
+        unbatched_inputs
+            See `RuntimeTorchWrapper`.
+        channel_last_input
+            Names of the inputs the compiled model takes in channel-last layout.
+            Taken from the Workbench compile options if None; pass an empty list to
+            force none.
+        channel_last_output
+            Names of the outputs the compiled model returns in channel-last layout.
+            Taken from the Workbench compile options if None; pass an empty list to
+            force none.
+        input_names
+            Input names to use, in order. Defaults to the model's input spec.
+
+        Raises
+        ------
+        ValueError
+            If the model has no inputs, or if `input_names`, `unbatched_inputs` or
+            `channel_last_input` names an input the model doesn't have.
+        """
+        self.model = model
+        self.device = device
+        self.inference_options = inference_options
+
+        input_tensors = {t.name: t for t in _graph_tensors(model.input_spec)}
+        names = input_names or list(input_tensors)
+        if not names:
+            raise ValueError(f"Model {model.model_id} has no inputs.")
+        if unknown := set(names) - set(input_tensors):
+            raise ValueError(
+                f"input_names {sorted(unknown)} are not model inputs "
+                f"{list(input_tensors)}."
+            )
+        compile_options = _compile_options(model)
+        super().__init__(
+            inputs={name: _io_details(input_tensors[name]) for name in names},
+            outputs={t.name: _io_details(t) for t in _graph_tensors(model.output_spec)},
+            # Inference jobs convert quantized I/O themselves.
+            quantize_user_input=None,
+            dequantize_model_output=None,
+            convert_inputs_to_channel_last=(
+                compile_options.channel_last_input
+                if channel_last_input is None
+                else channel_last_input
+            ),
+            convert_outputs_to_channel_first=(
+                compile_options.channel_last_output
+                if channel_last_output is None
+                else channel_last_output
+            ),
+            split_batch=split_batch,
+            unbatched_inputs=unbatched_inputs,
+        )
+        self._check_input_names("channel_last_input", self.channel_last_input)
+
+    @property
+    def target_runtime(self) -> TargetRuntime:
+        return TargetRuntime.from_hub_model_type(self.model.model_type)
+
+    def forward(self, *args: ArrayLike, **kwargs: ArrayLike) -> InferenceOutput:
+        """
+        Run the model as one inference job for all model batches and wait for it.
+
+        Parameters
+        ----------
+        *args
+            Ordered model inputs, in the same order as self.inputs.
+        **kwargs
+            Keyword model inputs.
+
+        Returns
+        -------
+        InferenceOutput
+            One tensor per output, or a tuple of them if there are several.
+        """
+        return self._submit_batches(args, kwargs).wait()
+
+    def _run(self, inputs: Mapping[str, Array]) -> list[Array]:
+        raise NotImplementedError(
+            "An inference job runs all model batches of a call at once. Call the model "
+            "or `forward()` instead."
+        )
+
+    def submit_dataset(self, dataset: hub.Dataset) -> AsyncInferenceJobResult:
+        """
+        Submit one inference job on a Hub dataset that already holds the model batches.
+
+        Parameters
+        ----------
+        dataset
+            One entry per model batch, in the compiled model's layout.
+
+        Returns
+        -------
+        AsyncInferenceJobResult
+            The submitted job; call `wait()` for its outputs.
+        """
+        inference_job = hub.submit_inference_job(
+            model=self.model,
+            inputs=dataset,
+            device=self.device,
+            name=f"{self.model.name}_demo_inference",
+            options=self.inference_options,
+        )
+        assert isinstance(inference_job, hub.InferenceJob)
+        return AsyncInferenceJobResult(
+            inference_job,
+            self.target_runtime,
+            self.channel_last_output,
+            self.output_names,
+        )
+
+    def _submit_batches(
+        self, args: tuple[Any, ...], kwargs: dict[str, Any]
+    ) -> AsyncInferenceJobResult:
+        """
+        Split the inputs into model batches and submit them all as one inference job.
+
+        Dtypes are left to the inference job, which also quantizes the inputs of
+        quantized-I/O models, so the inputs aren't prepared the way other runtimes'
+        are. Inputs are made channel-last here, once for the whole dataset.
+        """
+        batches = self._to_model_batches(args, kwargs)
+        entries = make_hub_dataset_entries(
+            tuple(
+                [
+                    value
+                    if isinstance(value, (torch.Tensor, np.ndarray))
+                    else np.asarray(value)
+                    for value in (batch[name] for batch in batches)
+                ]
+                for name in self.inputs
+            ),
+            self.input_names,
+            self.channel_last_input,
+        )
+        return self.submit_dataset(hub.upload_dataset(entries))
+
+
+class AsyncInferenceJobTorchWrapper(InferenceJobTorchWrapper):
+    """
+    Behaves like a pytorch model, except that calling it submits an inference job
+    on hub and returns an `AsyncInferenceJobResult`. `wait()` on that result returns
+    the outputs in the same format as the PyTorch model.
+    """
+
+    # Returns the pending job instead of waiting, so the return type deliberately
+    # differs from the synchronous `RuntimeTorchWrapper`; the arguments match, which
+    # lets this satisfy `ExecutableModelProtocol`.
+    def __call__(  # type: ignore[override]
+        self, *args: ArrayLike, **kwargs: ArrayLike
+    ) -> AsyncInferenceJobResult:
+        return self.forward(*args, **kwargs)
+
+    def forward(  # type: ignore[override]
+        self, *args: ArrayLike, **kwargs: ArrayLike
+    ) -> AsyncInferenceJobResult:
+        return self._submit_batches(args, kwargs)
 
 
 def compiled_graph_input_names(model: ExecutableModelProtocol) -> list[str] | None:
