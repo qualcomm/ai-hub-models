@@ -31,6 +31,18 @@ def test_qwen4_q4_k_m_llamacpp_asset() -> None:
     assert bundles == {}
 
 
+@pytest.mark.parametrize(
+    ("model_id", "skipped"),
+    [
+        ("qwen3_embedding_0_6b", True),
+        ("qwen3_asr_0_6b", True),
+        ("qwen3_5_4b", False),
+    ],
+)
+def test_skips_device_eval(model_id: str, skipped: bool) -> None:
+    assert mod._skips_device_eval(model_id) is skipped
+
+
 def _metric(plugin: str) -> GenieXBenchMetrics:
     return GenieXBenchMetrics(
         cell_id=f"m-{plugin}-npu-c512",

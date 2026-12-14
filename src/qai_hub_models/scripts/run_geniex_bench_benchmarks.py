@@ -87,6 +87,7 @@ ALL_GENIEX_DEVICES = (
     "cs_8_elite_gen_6",
     "cs_8_elite_extreme_gen_6",
 )
+NO_DEVICE_EVAL_MODELS = frozenset({"qwen3_embedding_0_6b"})
 LLAMACPP_DEVICE_ALIASES = ("cpu", "gpu", "npu")
 LLAMACPP_CONTEXT_LENGTHS = [512, 4096]
 # eval_only rows are successful eval-only runs (perf disabled), not failures.
@@ -830,7 +831,10 @@ def _resolve_eval_items(args: argparse.Namespace) -> list[DeviceEvalItem] | None
 
 
 def _skips_device_eval(model_id: str) -> bool:
-    # The device-eval datasets are text prompts, which ASR models (audio in) can't answer.
+    # The eval prompts are text, which ASR models (audio in) and embedding models
+    # (vectors out) can't answer.
+    if model_id in NO_DEVICE_EVAL_MODELS:
+        return True
     return (
         QAIHMModelManifest.from_model(model_id).use_case
         == MODEL_USE_CASE.SPEECH_RECOGNITION
