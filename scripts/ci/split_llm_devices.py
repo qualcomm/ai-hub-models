@@ -34,6 +34,8 @@ ALL_GENIEX_DEVICES = (
     "cs_9075",
     "cs_8_elite",
     "cs_8_elite_gen_5",
+    "cs_8_elite_gen_6",
+    "cs_8_elite_extreme_gen_6",
 )
 
 # Superseded by the Samsung Galaxy S25/S26 (AWS) devices above; no longer part

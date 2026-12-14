@@ -84,6 +84,8 @@ ALL_GENIEX_DEVICES = (
     "cs_9075",
     "cs_8_elite",
     "cs_8_elite_gen_5",
+    "cs_8_elite_gen_6",
+    "cs_8_elite_extreme_gen_6",
 )
 LLAMACPP_DEVICE_ALIASES = ("cpu", "gpu", "npu")
 LLAMACPP_CONTEXT_LENGTHS = [512, 4096]
