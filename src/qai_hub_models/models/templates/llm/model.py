@@ -1420,15 +1420,12 @@ class LLMPartBase:
         return None
 
     def get_graph_output_spec(self, graph_name: str) -> OutputSpec:
-        """Output names for this Part, sanitized for the on-device runtime.
+        """Output names for this Part, exactly as named in the split ONNX model.
 
-        All graphs of a Part share the same outputs, read from the split ONNX
-        model at runtime.
+        Workbench applies ``--output_names`` literally, so a sanitized name would
+        rename a Part's output and no longer match the next Part's input.
         """
-        return {
-            name.replace("/", "_").replace(".", "_"): TensorSpec()
-            for name in self._get_onnx_output_names()
-        }
+        return {name: TensorSpec() for name in self._get_onnx_output_names()}
 
 
 class QuantizeFullTypeW8A16PartMixin:
