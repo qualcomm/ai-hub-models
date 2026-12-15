@@ -1,6 +1,3 @@
-> [!WARNING]
-> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
-
 # [Cosmos-Reason2-2B: 2B parameter reasoning vision-language model from NVIDIA for on-device inference](https://aihub.qualcomm.com/models/cosmos_reason2_2b)
 
 Cosmos-Reason2 is a reasoning vision-language model from NVIDIA for physical AI, built on Qwen3-VL. It understands images and video and reasons about space, time, and physics.

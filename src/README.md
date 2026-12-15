@@ -203,6 +203,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | **Text Generation**
 | [Albert-Base-V2-Hf](https://aihub.qualcomm.com/models/albert_base_v2_hf) | `qai_hub_models.models.albert_base_v2_hf` |
 | [Bert-Base-Uncased-Hf](https://aihub.qualcomm.com/models/bert_base_uncased_hf) | `qai_hub_models.models.bert_base_uncased_hf` |
+| [Cosmos-Reason2-2B](https://aihub.qualcomm.com/models/cosmos_reason2_2b) | `qai_hub_models.models.cosmos_reason2_2b` |
 | [Distil-Bert-Base-Uncased-Hf](https://aihub.qualcomm.com/models/distil_bert_base_uncased_hf) | `qai_hub_models.models.distil_bert_base_uncased_hf` |
 | [Electra-Bert-Base-Discrim-Google](https://aihub.qualcomm.com/models/electra_bert_base_discrim_google) | `qai_hub_models.models.electra_bert_base_discrim_google` |
 | [Falcon3-7B-Instruct](https://aihub.qualcomm.com/models/falcon_v3_7b_instruct) | `qai_hub_models.models.falcon_v3_7b_instruct` |
@@ -244,6 +245,8 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [Qwen3-VL-8B-Instruct](https://aihub.qualcomm.com/models/qwen3_vl_8b_instruct) | `qai_hub_models.models.qwen3_vl_8b_instruct` |
 | [Qwen3.5-0.8B](https://aihub.qualcomm.com/models/qwen3_5_0_8b) | `qai_hub_models.models.qwen3_5_0_8b` |
 | [Qwen3.5-2B](https://aihub.qualcomm.com/models/qwen3_5_2b) | `qai_hub_models.models.qwen3_5_2b` |
+| [Qwen3.5-4B](https://aihub.qualcomm.com/models/qwen3_5_4b) | `qai_hub_models.models.qwen3_5_4b` |
+| [Qwen3.5-9B](https://aihub.qualcomm.com/models/qwen3_5_9b) | `qai_hub_models.models.qwen3_5_9b` |
 | [Qwen4-35B-A3B](https://aihub.qualcomm.com/models/qwen4_35b_a3b) | `qai_hub_models.models.qwen4_35b_a3b` |
 | [SmolLM2-1.7B-Instruct](https://aihub.qualcomm.com/models/smollm2_1_7b_it) | `qai_hub_models.models.smollm2_1_7b_it` |
 | [SmolVLM2-2.2B-Instruct](https://aihub.qualcomm.com/models/smolvlm2_2_2b_instruct) | `qai_hub_models.models.smolvlm2_2_2b_instruct` |
