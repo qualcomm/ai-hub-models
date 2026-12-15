@@ -11,6 +11,7 @@ from abc import abstractmethod
 from functools import lru_cache
 from typing import TypeVar, cast
 
+import onnx_ir
 from aimet_onnx.common.defs import QuantScheme
 from aimet_onnx.cross_layer_equalization import equalize_model
 from aimet_onnx.quantsim import QuantizationSimModel, load_encodings_to_sim
@@ -229,6 +230,16 @@ QuantizableComponentT = TypeVar(
 )
 
 
+def _retie_concat_quantizers(sim: QuantizationSimModel) -> None:
+    """Re-tie Concat quantizers after the MatMul 8-bit overrides, then rebuild the session."""
+    # aimet-onnx 2.46 ties on an onnx_ir copy and needs the result synced back into sim.model.
+    ir_model = onnx_ir.from_proto(sim.model.model)
+    sim._tie_quantizers_for_op_types(["Concat"], ir_model)  # pylint: disable=protected-access
+    sim._sync_quant_info(ir_model)  # pylint: disable=protected-access
+    sim._reset_model(onnx_ir.to_proto(ir_model))  # pylint: disable=protected-access
+    sim._rebuild_session()  # pylint: disable=protected-access
+
+
 def quantize_component(
     quantizable_cls: type[QuantizableComponentT],
     fp_collection: OpusMT,
@@ -297,8 +308,7 @@ def quantize_component(
         config_file="default",
     )
     _set_matmul_second_input_to_8b(sim)
-    sim._tie_quantizers_for_op_types(["Concat"])  # pylint: disable=protected-access
-    sim._rebuild_session()  # pylint: disable=protected-access
+    _retie_concat_quantizers(sim)
     exceptions_path = os.path.join(os.path.dirname(__file__), "exceptions.json")
     mixed_precision_cfg = ManualQuantsimMixedPrecisionConfig(exceptions_path)
     mixed_precision_cfg.apply_exceptions(sim)
@@ -365,8 +375,7 @@ def load_or_quantize_component(
         )
         # load_encodings_to_sim func requires sim to be the same as quantizing from scratch
         _set_matmul_second_input_to_8b(sim)
-        sim._tie_quantizers_for_op_types(["Concat"])  # pylint: disable=protected-access
-        sim._rebuild_session()  # pylint: disable=protected-access
+        _retie_concat_quantizers(sim)
         exceptions_path = os.path.join(os.path.dirname(__file__), "exceptions.json")
         mixed_precision_cfg = ManualQuantsimMixedPrecisionConfig(exceptions_path)
         mixed_precision_cfg.apply_exceptions(sim)
