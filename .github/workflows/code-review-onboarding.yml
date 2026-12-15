@@ -116,7 +116,7 @@ jobs:
       fail-fast: false
       matrix:
         agent: ${{ fromJSON(needs.setup.outputs.lenses) }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     secrets: inherit
     with:
       agent_name: "${{ matrix.agent }}"
@@ -139,7 +139,7 @@ jobs:
     name: aggregate
     needs: [setup, review]
     if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.mode == 'review' }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     secrets: inherit
     with:
       agent_name: "review-aggregator"
@@ -164,7 +164,7 @@ jobs:
     name: rereview
     needs: setup
     if: ${{ needs.setup.outputs.mode == 'rereview' }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     secrets: inherit
     with:
       agent_name: "review-rereview"

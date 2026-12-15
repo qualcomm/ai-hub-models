@@ -162,7 +162,7 @@ jobs:
     name: Breeze Agent — Classify Threads
     needs: [scrape-questions]
     if: ${{ needs.scrape-questions.outputs.question_count != '0' }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     secrets: inherit
     with:
       agent_name: "customer-questions-remind"

@@ -346,7 +346,7 @@ jobs:
       name: AI Nightly Failure Analysis
       needs: [generate_test_summary, notify_failure]
       if: ${{ failure() && github.event_name == 'schedule' }}
-      uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+      uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
       secrets: inherit
       with:
         agent_name: "nightly-analyst"

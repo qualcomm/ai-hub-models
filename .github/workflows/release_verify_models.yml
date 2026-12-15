@@ -125,7 +125,7 @@ jobs:
     name: Breeze - Release Models Context
     needs: [check]
     if: ${{ github.event_name == 'workflow_dispatch' && needs.check.outputs.slack_ts != '' }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     # The external reusable workflow needs credentials we can't enumerate; every
     # Breeze caller in this repo passes them this way.
     secrets: inherit

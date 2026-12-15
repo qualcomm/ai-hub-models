@@ -732,7 +732,7 @@ jobs:
     name: AI Scorecard Regression Analysis
     needs: [aggregate_scorecard_results]
     if: ${{ !cancelled() && needs.aggregate_scorecard_results.outputs.regression_issue_url != '' }}
-    uses: qcom-eng-Nimbus/custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
+    uses: qcom-eng-Nimbus/nimbus-custom-templates/.github/workflows/breeze-agent-reusable.yaml@main
     secrets: inherit
     with:
       agent_name: "scorecard-analysis"
