@@ -1,0 +1,36 @@
+performance_metrics:
+- component: Cosmos-Reason2-2B
+  device: Samsung Galaxy S26
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 133.76146
+    tokens_per_second: 12.789339
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 281.538343
+    tokens_per_second: 44.227667
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 443.520047
+    tokens_per_second: 27.271335
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 741.544653
+    tokens_per_second: 42.130694
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 4487.296924
+    tokens_per_second: 26.384941
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 6193.648285
+    tokens_per_second: 49.373459
+  precision: PRECISION_Q4_K_M
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.13.0
+supported_chipsets:
+- qualcomm-snapdragon-8-elite-gen5-for-galaxy
+supported_devices:
+- Samsung Galaxy S26
