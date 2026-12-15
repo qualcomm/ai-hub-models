@@ -1,0 +1,37 @@
+Qualcomm patches for the Datadog/toto checkout pinned in models/toto_2_0/manifest.yaml.
+WHY: the pinned toto2 model imports NotRequired from typing, which Python 3.10 lacks.
+WHAT: moves NotRequired to typing_extensions inside Qualcomm modification markers, and
+adds package __init__ files so dd_unit_scaling and toto2 import as packages.
+
+diff --git a/dd_unit_scaling/__init__.py b/dd_unit_scaling/__init__.py
+new file mode 100644
+index 0000000..b307eed
+--- /dev/null
++++ b/dd_unit_scaling/__init__.py
+@@ -0,0 +1,2 @@
++from .dd_unit_scaling import *
++from .dd_unit_scaling import functional, optim
+diff --git a/toto2/__init__.py b/toto2/__init__.py
+new file mode 100644
+index 0000000..87b79d1
+--- /dev/null
++++ b/toto2/__init__.py
+@@ -0,0 +1,2 @@
++from .toto2 import Toto2GluonTSModel, Toto2Model
++from .toto2 import Toto2GluonTSModelConfig, Toto2ModelConfig
+diff --git a/toto2/toto2/model.py b/toto2/toto2/model.py
+index 2abf6e7..36ae07d 100644
+--- a/toto2/toto2/model.py
++++ b/toto2/toto2/model.py
+@@ -15,7 +15,10 @@ import json
+ import math
+ import warnings
+ from pathlib import Path
+-from typing import Any, Callable, NamedTuple, NotRequired, Optional, TypedDict
++# Begin Qualcomm modification
++from typing import Any, Callable, NamedTuple, Optional, TypedDict
++from typing_extensions import NotRequired
++# End Qualcomm modification
+
+ import dd_unit_scaling as uu
+ import numpy as np

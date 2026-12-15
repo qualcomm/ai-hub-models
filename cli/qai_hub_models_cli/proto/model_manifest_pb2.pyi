@@ -107,6 +107,7 @@ class _ModelDomainEnumTypeWrapper(google.protobuf.internal.enum_type_wrapper._En
     MODEL_DOMAIN_MULTIMODAL: _ModelDomain.ValueType  # 2
     MODEL_DOMAIN_AUDIO: _ModelDomain.ValueType  # 3
     MODEL_DOMAIN_GENERATIVE_AI: _ModelDomain.ValueType  # 4
+    MODEL_DOMAIN_TIME_SERIES: _ModelDomain.ValueType  # 5
 
 class ModelDomain(_ModelDomain, metaclass=_ModelDomainEnumTypeWrapper): ...
 
@@ -115,6 +116,7 @@ MODEL_DOMAIN_COMPUTER_VISION: ModelDomain.ValueType  # 1
 MODEL_DOMAIN_MULTIMODAL: ModelDomain.ValueType  # 2
 MODEL_DOMAIN_AUDIO: ModelDomain.ValueType  # 3
 MODEL_DOMAIN_GENERATIVE_AI: ModelDomain.ValueType  # 4
+MODEL_DOMAIN_TIME_SERIES: ModelDomain.ValueType  # 5
 global___ModelDomain = ModelDomain
 
 class _ModelTag:
@@ -205,6 +207,8 @@ class _ModelUseCaseEnumTypeWrapper(google.protobuf.internal.enum_type_wrapper._E
     MODEL_USE_CASE_VIDEO_OBJECT_TRACKING: _ModelUseCase.ValueType  # 19
     MODEL_USE_CASE_TEXT_GENERATION: _ModelUseCase.ValueType  # 20
     """LLM"""
+    MODEL_USE_CASE_TIME_SERIES_FORECASTING: _ModelUseCase.ValueType  # 23
+    """Time series"""
 
 class ModelUseCase(_ModelUseCase, metaclass=_ModelUseCaseEnumTypeWrapper): ...
 
@@ -236,6 +240,8 @@ MODEL_USE_CASE_VIDEO_GENERATION: ModelUseCase.ValueType  # 18
 MODEL_USE_CASE_VIDEO_OBJECT_TRACKING: ModelUseCase.ValueType  # 19
 MODEL_USE_CASE_TEXT_GENERATION: ModelUseCase.ValueType  # 20
 """LLM"""
+MODEL_USE_CASE_TIME_SERIES_FORECASTING: ModelUseCase.ValueType  # 23
+"""Time series"""
 global___ModelUseCase = ModelUseCase
 
 @typing.final

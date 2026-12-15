@@ -1,0 +1,56 @@
+default_device: Dragonwing IQ-9075 EVK
+description: Toto 2.0 is a time-series foundation model for probabilistic multivariate forecasting.
+disabled_paths:
+- precision: PRECISION_W8A8
+  runtime: RUNTIME_TFLITE
+  scorecard_accuracy_failure: On-device CRPS 5.784 vs torch float 0.467 (MASE 10.00 vs 0.78) on 224 samples
+- precision: PRECISION_W8A16
+  runtime: RUNTIME_TFLITE
+  scorecard_failure: "Compile fails on TF-Lite: QuantizeLinear 'QcQuantizeOp_scaled_target_q' cannot have output dtype 'uint16' (compile job jgdm3j4kg)"
+domain: MODEL_DOMAIN_TIME_SERIES
+external_repos:
+- commit_sha: db5372806bad0300c556729239d117e84255b77c
+  name: toto
+  patches_filename: toto_patches.diff
+  repo_url: https://github.com/Datadog/toto.git
+has_on_target_demo: true
+headline: Probabilistic time-series foundation model for on-device forecasting.
+id: toto_2_0
+license_type: MODEL_LICENSE_APACHE_2_0
+license_url: https://github.com/Datadog/toto/blob/db5372806bad0300c556729239d117e84255b77c/LICENSE
+name: Toto-2.0
+numerics_benchmark:
+  dataset_name: boom
+  metric_name: Continuous Ranked Probability Score
+  source: Torch float reference on a custom 224-window BOOM VAL subset, not comparable to leaderboard CRPS (qai-hub-models evaluate toto_2_0)
+  unit: CRPS
+  value: 0.46706
+research_paper: https://arxiv.org/abs/2605.20119
+research_paper_title: 'Toto 2.0: Time Series Forecasting Enters the Scaling Era'
+source_repo: https://github.com/Datadog/toto/tree/db5372806bad0300c556729239d117e84255b77c/toto2
+supported_precisions:
+- PRECISION_FLOAT
+- PRECISION_W8A8
+- PRECISION_W8A16
+tags:
+- MODEL_TAG_FOUNDATION
+technical_details:
+- key: Context length
+  string_value: '512'
+- key: Model checkpoint
+  string_value: Datadog/Toto-2.0-22m
+- key: Model size (float)
+  string_value: 83.7 MB
+- key: Model size (w8a16)
+  string_value: 22.2 MB
+- key: Model size (w8a8)
+  string_value: 22.2 MB
+- key: Number of parameters
+  string_value: 21.9M
+- key: Patch size
+  string_value: '32'
+- key: Prediction length
+  string_value: '32'
+- key: Quantiles
+  string_value: 0.1 through 0.9
+use_case: MODEL_USE_CASE_TIME_SERIES_FORECASTING

@@ -203,6 +203,7 @@ class MODEL_DOMAIN(Enum):
     MULTIMODAL = "Multimodal"
     AUDIO = "Audio"
     GENERATIVE_AI = "Generative AI"
+    TIME_SERIES = "Time Series"
 
 
 @unique
@@ -269,6 +270,9 @@ class MODEL_USE_CASE(Enum):
     # LLM: 400 - 499
     TEXT_GENERATION = "Text Generation"
 
+    # Time series: 500 - 599
+    TIME_SERIES_FORECASTING = "Time Series Forecasting"
+
     def map_to_hf_pipeline_tag(self) -> str:
         """Map our usecase to pipeline-tag used by huggingface."""
         if self.name in {"IMAGE_EDITING", "SUPER_RESOLUTION"}:
@@ -332,4 +336,5 @@ MODEL_DOMAIN_USE_CASES: dict[MODEL_DOMAIN, list[MODEL_USE_CASE]] = {
         MODEL_USE_CASE.TEXT_GENERATION,
         MODEL_USE_CASE.AUDIO_GENERATION,
     ],
+    MODEL_DOMAIN.TIME_SERIES: [MODEL_USE_CASE.TIME_SERIES_FORECASTING],
 }

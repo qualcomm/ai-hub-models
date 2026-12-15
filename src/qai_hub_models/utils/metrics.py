@@ -94,6 +94,16 @@ COLORFULNESS = _register_metric(
     )
 )
 
+CONTINUOUS_RANKED_PROBABILITY_SCORE = _register_metric(
+    MetricMetadata(
+        name="Continuous Ranked Probability Score",
+        unit="CRPS",
+        description="Mean weighted quantile loss over levels 0.1-0.9, normalized by the absolute target sum (GIFT-Eval definition).",
+        range=(0.0, None),
+        higher_is_better=False,
+    )
+)
+
 DELTA_THRESHOLD_ACCURACY = _register_metric(
     MetricMetadata(
         name="Delta Threshold Accuracy",
