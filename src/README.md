@@ -245,6 +245,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [Qwen3.5-0.8B](https://aihub.qualcomm.com/models/qwen3_5_0_8b) | `qai_hub_models.models.qwen3_5_0_8b` |
 | [Qwen3.5-2B](https://aihub.qualcomm.com/models/qwen3_5_2b) | `qai_hub_models.models.qwen3_5_2b` |
 | [Qwen4-35B-A3B](https://aihub.qualcomm.com/models/qwen4_35b_a3b) | `qai_hub_models.models.qwen4_35b_a3b` |
+| [SmolLM2-1.7B-Instruct](https://aihub.qualcomm.com/models/smollm2_1_7b_it) | `qai_hub_models.models.smollm2_1_7b_it` |
 | [SmolVLM2-2.2B-Instruct](https://aihub.qualcomm.com/models/smolvlm2_2_2b_instruct) | `qai_hub_models.models.smolvlm2_2_2b_instruct` |
 
 ### Computer Vision
@@ -344,6 +345,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [SINet](https://aihub.qualcomm.com/models/sinet) | `qai_hub_models.models.sinet` |
 | [SalsaNext](https://aihub.qualcomm.com/models/salsanext) | `qai_hub_models.models.salsanext` |
 | [Segformer-Base](https://aihub.qualcomm.com/models/segformer_base) | `qai_hub_models.models.segformer_base` |
+| [Segment-Anything-Model](https://aihub.qualcomm.com/models/sam) | `qai_hub_models.models.sam` |
 | [Segment-Anything-Model-2](https://aihub.qualcomm.com/models/sam2) | `qai_hub_models.models.sam2` |
 | [Segment-Anything-Model-3](https://aihub.qualcomm.com/models/sam3) | `qai_hub_models.models.sam3` |
 | [U2Net-Segmentation](https://aihub.qualcomm.com/models/u2net_segmentation) | `qai_hub_models.models.u2net_segmentation` |
@@ -377,6 +379,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [DETR-ResNet101-DC5](https://aihub.qualcomm.com/models/detr_resnet101_dc5) | `qai_hub_models.models.detr_resnet101_dc5` |
 | [DETR-ResNet50](https://aihub.qualcomm.com/models/detr_resnet50) | `qai_hub_models.models.detr_resnet50` |
 | [DETR-ResNet50-DC5](https://aihub.qualcomm.com/models/detr_resnet50_dc5) | `qai_hub_models.models.detr_resnet50_dc5` |
+| [DeformableDETR](https://aihub.qualcomm.com/models/deformable_detr) | `qai_hub_models.models.deformable_detr` |
 | [Detectron2-Detection](https://aihub.qualcomm.com/models/detectron2_detection) | `qai_hub_models.models.detectron2_detection` |
 | [Facial-Attribute-Detection](https://aihub.qualcomm.com/models/face_attrib_net) | `qai_hub_models.models.face_attrib_net` |
 | [HRNetFace](https://aihub.qualcomm.com/models/hrnet_face) | `qai_hub_models.models.hrnet_face` |
@@ -389,6 +392,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [OWL-V2](https://aihub.qualcomm.com/models/owlv2) | `qai_hub_models.models.owlv2` |
 | [OWL-ViT](https://aihub.qualcomm.com/models/owl_vit) | `qai_hub_models.models.owl_vit` |
 | [PPE-Detection](https://aihub.qualcomm.com/models/gear_guard_net) | `qai_hub_models.models.gear_guard_net` |
+| [Person-Foot-Detection](https://aihub.qualcomm.com/models/foot_track_net) | `qai_hub_models.models.foot_track_net` |
 | [RF-DETR](https://aihub.qualcomm.com/models/rf_detr) | `qai_hub_models.models.rf_detr` |
 | [RTMDet](https://aihub.qualcomm.com/models/rtmdet) | `qai_hub_models.models.rtmdet` |
 | [ResNet34-SSD](https://aihub.qualcomm.com/models/resnet34_ssd1200) | `qai_hub_models.models.resnet34_ssd1200` |

@@ -1,6 +1,3 @@
-> [!WARNING]
-> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
-
 # [DeformableDETR: Transformer based object detector with ResNet-50 backbone](https://aihub.qualcomm.com/models/deformable_detr)
 
 Deformable DETR is a machine learning model that can detect objects (trained on COCO dataset).
@@ -25,7 +22,7 @@ qai-hub-models perf DeformableDETR
 qai-hub-models numerics DeformableDETR
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch DeformableDETR --runtime qnn_context_binary --precision float
+qai-hub-models fetch DeformableDETR --runtime onnx --precision float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

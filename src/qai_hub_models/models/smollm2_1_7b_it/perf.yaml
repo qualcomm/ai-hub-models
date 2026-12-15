@@ -1,3 +1,130 @@
+performance_metrics:
+- component: SmolLM2-1.7B-Instruct
+  device: Arduino VENTUNO Q
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1252.737997
+    tokens_per_second: 17.989858
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Dragonwing IQ-9075 EVK
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1159.755773
+    tokens_per_second: 17.038329
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Dragonwing IQ-X7181
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 281.6108093261719
+    tokens_per_second: 9.689453125
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIE
+- component: SmolLM2-1.7B-Instruct
+  device: Dragonwing IQ-X7181
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1198.885713
+    tokens_per_second: 17.886835
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Dragonwing Q-8750
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1629.934938
+    tokens_per_second: 26.474993
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Samsung Galaxy S25
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1629.934938
+    tokens_per_second: 26.474993
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Samsung Galaxy S26
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1769.995191
+    tokens_per_second: 27.832016
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Snapdragon 8 Elite Gen 6 QRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1957.141173
+    tokens_per_second: 26.635403
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Snapdragon X Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 281.6108093261719
+    tokens_per_second: 9.689453125
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIE
+- component: SmolLM2-1.7B-Instruct
+  device: Snapdragon X Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1198.885713
+    tokens_per_second: 17.886835
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
+- component: SmolLM2-1.7B-Instruct
+  device: Snapdragon X2 Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1546.175631
+    tokens_per_second: 37.095503
+  precision: PRECISION_W4A16
+  runtime: RUNTIME_GENIEX_QAIRT
+  tool_versions:
+    geniex: v0.13.0
+    qairt: 2.51.0.260929
 supported_chipsets:
 - qualcomm-snapdragon-8-elite-gen5-for-galaxy
 - qualcomm-snapdragon-8-elite-for-galaxy
@@ -5,8 +132,11 @@ supported_chipsets:
 - qualcomm-snapdragon-x-elite
 - qualcomm-snapdragon-x-plus-8-core
 - qualcomm-qcs8275
+- qualcomm-qcs5121
 - qualcomm-qcs7181
 - qualcomm-qcs8750
+- qualcomm-qcs9075
+- qualcomm-snapdragon-8-elite-gen6
 supported_devices:
 - Samsung Galaxy S25
 - Dragonwing Q-8750
@@ -16,3 +146,6 @@ supported_devices:
 - Snapdragon X Elite CRD
 - Dragonwing IQ-X7181
 - Snapdragon X Plus 8-Core CRD
+- Dragonwing IQ-X5121
+- Snapdragon 8 Elite Gen 6 QRD
+- Dragonwing IQ-9075 EVK
