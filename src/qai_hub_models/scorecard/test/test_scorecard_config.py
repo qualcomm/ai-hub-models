@@ -189,6 +189,7 @@ def test_internal_config_proto_round_trip() -> None:
         status_reason="tracked in #1",
         test_split=TestRunnerSplit.LLM,
         on_demand_only=True,
+        bench_context_lengths=[512, 32768],
         numerics_threshold_override=15.0,
         private_perf_form_factors=[FormFactor.AUTO],
         standalone_components={"vision_encoder": "Encoder"},

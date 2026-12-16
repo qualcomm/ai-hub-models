@@ -484,6 +484,13 @@ message ModelManifest {
     // explicitly requested via the 'llm_on_demand' token.
     bool on_demand_only = 20;
 
+    // Context lengths to benchmark on runtimes that choose them at run time
+    // (e.g. GenieX llama.cpp). Ignored by runtimes whose context lengths are
+    // fixed when the model is prepared (e.g. QAIRT). Empty means the
+    // benchmark script's default (512, 4096).
+    // Appears first in v0.70.0.
+    repeated int32 bench_context_lengths = 22;
+
     enum ModelStatus {
       MODEL_STATUS_UNSPECIFIED = 0;
       MODEL_STATUS_PUBLISHED = 1;

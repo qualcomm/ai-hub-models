@@ -43,6 +43,7 @@ from qai_hub_models.scorecard.envvars import (
     QAIRTVersionEnvvar,
     SpecialLLMPerfPrecisionSetting,
 )
+from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
 from qai_hub_models.utils._release_asset_helpers import (
     get_asset,
     iter_assets,
@@ -89,7 +90,7 @@ ALL_GENIEX_DEVICES = (
 )
 NO_DEVICE_EVAL_MODELS = frozenset({"qwen3_embedding_0_6b"})
 LLAMACPP_DEVICE_ALIASES = ("cpu", "gpu", "npu")
-LLAMACPP_CONTEXT_LENGTHS = [512, 4096]
+DEFAULT_LLAMACPP_CONTEXT_LENGTHS = [512, 4096]
 # eval_only rows are successful eval-only runs (perf disabled), not failures.
 OK_STATUSES = {"success", "eval_only"}
 
@@ -135,6 +136,11 @@ def _llamacpp_assets(model_id: str) -> dict[Precision, str]:
         and path == ScorecardInferencePath.GENIEX_LLAMACPP
         and asset.download_url
     }
+
+
+def _llamacpp_context_lengths(model_id: str) -> list[int]:
+    configured = QAIHMModelInternalConfig.from_model(model_id).bench_context_lengths
+    return list(configured) or list(DEFAULT_LLAMACPP_CONTEXT_LENGTHS)
 
 
 def _quant_tag(precision: Precision) -> str:
@@ -734,7 +740,7 @@ def _iter_work(
                             precision,
                             device_token,
                             llamacpp_urls[precision],
-                            LLAMACPP_CONTEXT_LENGTHS,
+                            _llamacpp_context_lengths(model_id),
                             _quant_tag(precision),
                         )
 

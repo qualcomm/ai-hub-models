@@ -124,6 +124,11 @@ class QAIHMModelInternalConfig(BaseQAIHMConfig):
     # explicitly requested via the 'llm_on_demand' token.
     on_demand_only: bool = False
 
+    # Context lengths to benchmark on runtimes that choose them at run time (e.g.
+    # GenieX llama.cpp). Not used by runtimes with prepare-time context lengths
+    # (QAIRT). Empty means the benchmark script's default.
+    bench_context_lengths: list[int] = Field(default_factory=list)
+
     # Components benchmarked standalone, mapped to their model card tab label (also the
     # component's perf.yaml key). Unlisted components are LLM backbone parts, measured
     # together end-to-end and consolidated into one tab keyed by the model name.
@@ -330,6 +335,7 @@ class QAIHMModelInternalConfig(BaseQAIHMConfig):
             numerics_threshold_override=self.numerics_threshold_override,
             global_requirements_incompatible=self.global_requirements_incompatible,
             on_demand_only=self.on_demand_only,
+            bench_context_lengths=self.bench_context_lengths,
         )
         if self.llm_details is not None:
             msg.llm_details.CopyFrom(
@@ -394,6 +400,7 @@ class QAIHMModelInternalConfig(BaseQAIHMConfig):
             ),
             global_requirements_incompatible=proto.global_requirements_incompatible,
             on_demand_only=proto.on_demand_only,
+            bench_context_lengths=list(proto.bench_context_lengths),
             llm_details=llm_details,
         )
 

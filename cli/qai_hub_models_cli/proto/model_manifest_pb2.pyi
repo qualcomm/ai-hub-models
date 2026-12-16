@@ -547,6 +547,7 @@ class ModelManifest(google.protobuf.message.Message):
         NUMERICS_THRESHOLD_OVERRIDE_FIELD_NUMBER: builtins.int
         GLOBAL_REQUIREMENTS_INCOMPATIBLE_FIELD_NUMBER: builtins.int
         ON_DEMAND_ONLY_FIELD_NUMBER: builtins.int
+        BENCH_CONTEXT_LENGTHS_FIELD_NUMBER: builtins.int
         status: global___ModelManifest.Internal.ModelStatus.ValueType
         """Whether or not the model is published on the website.
         This should be set to public unless the model has poor accuracy/perf.
@@ -617,6 +618,15 @@ class ModelManifest(google.protobuf.message.Message):
             (also the component's perf.yaml key).
             """
 
+        @property
+        def bench_context_lengths(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[builtins.int]:
+            """Context lengths to benchmark on runtimes that choose them at run time
+            (e.g. GenieX llama.cpp). Ignored by runtimes whose context lengths are
+            fixed when the model is prepared (e.g. QAIRT). Empty means the
+            benchmark script's default (512, 4096).
+            Appears first in v0.70.0.
+            """
+
         def __init__(
             self,
             *,
@@ -641,9 +651,10 @@ class ModelManifest(google.protobuf.message.Message):
             numerics_threshold_override: builtins.float | None = ...,
             global_requirements_incompatible: builtins.bool = ...,
             on_demand_only: builtins.bool = ...,
+            bench_context_lengths: collections.abc.Iterable[builtins.int] | None = ...,
         ) -> None: ...
         def HasField(self, field_name: typing.Literal["_llm_details", b"_llm_details", "_model_maker_id", b"_model_maker_id", "_numerics_threshold_override", b"_numerics_threshold_override", "_status_reason", b"_status_reason", "llm_details", b"llm_details", "model_maker_id", b"model_maker_id", "numerics_threshold_override", b"numerics_threshold_override", "status_reason", b"status_reason"]) -> builtins.bool: ...
-        def ClearField(self, field_name: typing.Literal["_llm_details", b"_llm_details", "_model_maker_id", b"_model_maker_id", "_numerics_threshold_override", b"_numerics_threshold_override", "_status_reason", b"_status_reason", "applicable_scenarios", b"applicable_scenarios", "freeze_perf_yaml", b"freeze_perf_yaml", "global_requirements_incompatible", b"global_requirements_incompatible", "has_animated_banner", b"has_animated_banner", "has_static_banner", b"has_static_banner", "imsdk_supported", b"imsdk_supported", "llm_details", b"llm_details", "model_maker_id", b"model_maker_id", "numerics_threshold_override", b"numerics_threshold_override", "on_demand_only", b"on_demand_only", "preview", b"preview", "private_perf_form_factors", b"private_perf_form_factors", "related_models", b"related_models", "skip_evaluate", b"skip_evaluate", "skip_export", b"skip_export", "skip_hub_tests_and_scorecard", b"skip_hub_tests_and_scorecard", "skip_scorecard", b"skip_scorecard", "standalone_components", b"standalone_components", "status", b"status", "status_reason", b"status_reason", "test_split", b"test_split"]) -> None: ...
+        def ClearField(self, field_name: typing.Literal["_llm_details", b"_llm_details", "_model_maker_id", b"_model_maker_id", "_numerics_threshold_override", b"_numerics_threshold_override", "_status_reason", b"_status_reason", "applicable_scenarios", b"applicable_scenarios", "bench_context_lengths", b"bench_context_lengths", "freeze_perf_yaml", b"freeze_perf_yaml", "global_requirements_incompatible", b"global_requirements_incompatible", "has_animated_banner", b"has_animated_banner", "has_static_banner", b"has_static_banner", "imsdk_supported", b"imsdk_supported", "llm_details", b"llm_details", "model_maker_id", b"model_maker_id", "numerics_threshold_override", b"numerics_threshold_override", "on_demand_only", b"on_demand_only", "preview", b"preview", "private_perf_form_factors", b"private_perf_form_factors", "related_models", b"related_models", "skip_evaluate", b"skip_evaluate", "skip_export", b"skip_export", "skip_hub_tests_and_scorecard", b"skip_hub_tests_and_scorecard", "skip_scorecard", b"skip_scorecard", "standalone_components", b"standalone_components", "status", b"status", "status_reason", b"status_reason", "test_split", b"test_split"]) -> None: ...
         @typing.overload
         def WhichOneof(self, oneof_group: typing.Literal["_llm_details", b"_llm_details"]) -> typing.Literal["llm_details"] | None: ...
         @typing.overload
