@@ -122,8 +122,8 @@ def resolve_hub_device(name: str = "", chipset: str = "", os: str = "") -> hub.D
 # -----------------------------------------------------------------------------
 
 
-def get_npu_core_count(device: hub.Device) -> int:
-    """Number of NPU (HTP) cores on a Hub device, from its ``num-htp-cores`` attribute (1 if absent)."""
+def get_htp_core_count(device: hub.Device) -> int:
+    """Number of HTP cores on a Hub device, from its ``num-htp-cores`` attribute (1 if absent)."""
     for attr in device.attributes:
         if attr.startswith("num-htp-cores:"):
             return int(attr[len("num-htp-cores:") :])
@@ -170,15 +170,15 @@ class HubDeviceAttributes:
 
     @cached_property
     def npu_count(self) -> int:
-        """The number of NPUs on this device, from the override or else Hub's ``num-htp-cores``."""
+        """The number of NPUs on this device: the registered override, else 1."""
         if self._npu_count is not None:
             return self._npu_count
         return 1
 
     @cached_property
-    def npu_core_count(self) -> int:
-        """The number of NPU (HTP) cores available on each device NPU."""
-        return get_npu_core_count(self._hub_device)
+    def htp_core_count(self) -> int:
+        """The number of HTP cores available on each device NPU."""
+        return get_htp_core_count(self._hub_device)
 
     @cached_property
     def os(self) -> OperatingSystem:

@@ -176,7 +176,7 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
             # Without a link step, the core count rides on the inference job.
             options_job = self.link_job if self.link_job is not None else inference_job
             assert options_job is not None
-            entry.metrics.npu_core_count = get_htp_num_cores(options_job.job.options)
+            entry.metrics.htp_core_count = get_htp_num_cores(options_job.job.options)
         perf.update_entry(entry, component_precision=component_precision)
 
 

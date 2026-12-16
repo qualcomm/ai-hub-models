@@ -679,7 +679,7 @@ def build_inference_options(
 
 
 def get_htp_num_cores(job_options: str) -> int:
-    """Number of NPU cores a link or inference job's options request (1 if unset)."""
+    """Number of HTP cores a link or inference job's options request (1 if unset)."""
     if match := _HTP_NUM_CORES_RE.search(job_options):
         return int(match.group(1))
     return 1
