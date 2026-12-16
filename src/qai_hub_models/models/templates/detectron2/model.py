@@ -10,14 +10,17 @@ from pathlib import Path
 from detectron2.checkpoint import DetectionCheckpointer
 from detectron2.config import get_cfg
 from detectron2.layers import ROIAlign
-from detectron2.model_zoo import get_checkpoint_url, get_config_file
 from detectron2.modeling import GeneralizedRCNN, build_model
 
+from qai_hub_models.extern.pkg_resources import patch_pkg_resources
 from qai_hub_models.models.templates.detectron2.model_patches import ROIAlign_forward
 from qai_hub_models.utils.asset_loaders import (
     CachedWebModelAsset,
 )
 from qai_hub_models.utils.base_model import BaseModel
+
+with patch_pkg_resources():
+    from detectron2.model_zoo import get_checkpoint_url, get_config_file
 
 MODEL_ID = __name__.split(".")[-2]
 MODEL_ASSET_VERSION = 2

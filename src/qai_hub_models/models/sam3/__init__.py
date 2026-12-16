@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
 
-from .app import SAM3App as App
-from .model import MODEL_ID
-from .model import SAM3 as Model
+from qai_hub_models.extern.pkg_resources import patch_pkg_resources
+
+with patch_pkg_resources():
+    from .app import SAM3App as App
+    from .model import MODEL_ID
+    from .model import SAM3 as Model
 
 __all__ = ["MODEL_ID", "App", "Model"]

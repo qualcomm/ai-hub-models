@@ -8,9 +8,6 @@ hydra-core>=1.1.0,<1.4
 # explicitly because global_requirements_incompatible: true means the global
 # environment is not available in isolated installs.
 pytorch-lightning==1.2.10
-# setuptools<82 is required because deepspeech_pytorch uses pkg_resources which
-# was removed in setuptools 82.
-setuptools<82.0.0
 # torchmetrics and Levenshtein are imported transitively by deepspeech_pytorch
 # at module level and must be pinned explicitly for the same reason as above.
 torchmetrics>=0.2.0,<0.6.0
