@@ -191,6 +191,45 @@ def test_perf_llm_table_includes_compute_unit() -> None:
     assert "CPU" in table
 
 
+@pytest.mark.parametrize(
+    ("compute_unit", "recorded", "expected"),
+    [
+        # More than one core is shown next to the NPU.
+        ("NPU", 4, "NPU (4 cores)"),
+        # One core, or a count that was not recorded, is just the NPU.
+        ("NPU", 1, "NPU"),
+        ("NPU", None, "NPU"),
+        # Other compute units never show a core count.
+        ("GPU", 4, "GPU"),
+    ],
+)
+def test_perf_table_compute_unit_shows_htp_cores(
+    compute_unit: str, recorded: int | None, expected: str
+) -> None:
+    perf = ModelPerf(
+        performance_metrics=[
+            ModelPerf.PerformanceDetails(
+                precision=Precision.PRECISION_FLOAT,
+                device="Samsung Galaxy S24",
+                runtime=Runtime.RUNTIME_TFLITE,
+                metrics=ModelPerf.PerfMetrics(
+                    inference_time_milliseconds=1.0,
+                    primary_compute_unit=compute_unit,
+                    htp_core_count=recorded,
+                ),
+            ),
+        ],
+    )
+
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in format_perf_table(perf).splitlines()
+        if line.startswith("| ") and line.count("|") > 2
+    ]
+    header, record = rows
+    assert record[header.index("Compute Unit")] == expected
+
+
 def test_numerics_filter() -> None:
     filtered = filter_numerics(_numerics(), _platform(), precision="float")
     # Only the float (S24/tflite) device result survives.

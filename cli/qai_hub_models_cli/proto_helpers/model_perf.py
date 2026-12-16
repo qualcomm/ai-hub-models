@@ -204,6 +204,17 @@ def _sdk_versions_str(record: ModelPerf.PerformanceDetails) -> str:
     )
 
 
+def _compute_unit_str(metrics: ModelPerf.PerfMetrics) -> str:
+    """The primary compute unit, with the core count when an NPU used several."""
+    if (
+        metrics.primary_compute_unit == "NPU"
+        and metrics.HasField("htp_core_count")
+        and metrics.htp_core_count > 1
+    ):
+        return f"NPU ({metrics.htp_core_count} cores)"
+    return metrics.primary_compute_unit
+
+
 def format_perf_table(
     perf: ModelPerf,
     title: str | None = "Performance",
@@ -272,7 +283,7 @@ def format_perf_table(
                 _format_int_range(m.estimated_peak_memory_range_mb)
                 if m.HasField("estimated_peak_memory_range_mb")
                 else "",
-                m.primary_compute_unit,
+                _compute_unit_str(m),
                 _sdk_versions_str(r),
             ]
             rows.append(row)

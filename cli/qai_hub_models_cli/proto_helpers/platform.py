@@ -454,18 +454,37 @@ def format_devices_table(
             return world_proto_to_str(chipset.world)
         return form_factor_proto_to_str(device.form_factor)
 
+    # FP16 is shown ahead of the NPU columns, the other chipset attributes after.
+    fp16_header, *other_headers = CHIPSET_ATTRIBUTE_HEADERS
+
+    def device_row(device: DeviceInfo) -> list[str]:
+        fp16, *other_attributes = chipset_attribute_row(
+            chipsets_by_name.get(device.chipset)
+        )
+        return [
+            device_type(device),
+            device.name,
+            os_proto_to_str(device.os),
+            chipset_name(device.chipset),
+            fp16,
+            str(device.npu_count) if device.npu_count else "",
+            # Unset in releases up to 0.69.0, which had one core per NPU.
+            str(device.htp_core_count or 1),
+            *other_attributes,
+        ]
+
     return build_table(
-        ["Type", "Name", "OS", "Chipset", *CHIPSET_ATTRIBUTE_HEADERS],
         [
-            [
-                device_type(d),
-                d.name,
-                os_proto_to_str(d.os),
-                chipset_name(d.chipset),
-                *chipset_attribute_row(chipsets_by_name.get(d.chipset)),
-            ]
-            for d in devices
+            "Type",
+            "Name",
+            "OS",
+            "Chipset",
+            fp16_header,
+            "NPUs",
+            "HTP Cores",
+            *other_headers,
         ],
+        [device_row(d) for d in devices],
         wrap_column="Name",
         title=title,
     )

@@ -200,6 +200,7 @@ class DeviceInfo(google.protobuf.message.Message):
     ENABLED_IN_SCORECARD_FIELD_NUMBER: builtins.int
     AVAILABLE_IN_WORKBENCH_FIELD_NUMBER: builtins.int
     REFERENCE_CHIPSET_FIELD_NUMBER: builtins.int
+    HTP_CORE_COUNT_FIELD_NUMBER: builtins.int
     name: builtins.str
     chipset: builtins.str
     npu_count: builtins.int
@@ -211,6 +212,14 @@ class DeviceInfo(google.protobuf.message.Message):
     reference_chipset: builtins.str
     """For "similar" devices not in workbench: the chipset whose perf numbers
     are duplicated onto this device. Empty for workbench-native devices.
+    """
+    htp_core_count: builtins.int
+    """Number of HTP cores per NPU, from the workbench device's
+    `num-htp-cores` attribute. This is not the total across the device, which
+    is npu_count * htp_core_count (npu_count is the number of NPUs).
+
+    Not recorded in releases up to and including 0.69.0, where it is unset.
+    If unset, assume 1.
     """
     @property
     def os(self) -> global___OperatingSystem: ...
@@ -227,9 +236,10 @@ class DeviceInfo(google.protobuf.message.Message):
         enabled_in_scorecard: builtins.bool = ...,
         available_in_workbench: builtins.bool = ...,
         reference_chipset: builtins.str = ...,
+        htp_core_count: builtins.int = ...,
     ) -> None: ...
     def HasField(self, field_name: typing.Literal["os", b"os"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing.Literal["available_in_workbench", b"available_in_workbench", "chipset", b"chipset", "enabled_in_scorecard", b"enabled_in_scorecard", "form_factor", b"form_factor", "icon", b"icon", "name", b"name", "npu_count", b"npu_count", "os", b"os", "reference_chipset", b"reference_chipset", "vendor", b"vendor"]) -> None: ...
+    def ClearField(self, field_name: typing.Literal["available_in_workbench", b"available_in_workbench", "chipset", b"chipset", "enabled_in_scorecard", b"enabled_in_scorecard", "form_factor", b"form_factor", "htp_core_count", b"htp_core_count", "icon", b"icon", "name", b"name", "npu_count", b"npu_count", "os", b"os", "reference_chipset", b"reference_chipset", "vendor", b"vendor"]) -> None: ...
 
 global___DeviceInfo = DeviceInfo
 

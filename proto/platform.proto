@@ -98,6 +98,14 @@ message DeviceInfo {
   // For "similar" devices not in workbench: the chipset whose perf numbers
   // are duplicated onto this device. Empty for workbench-native devices.
   string reference_chipset = 10;
+
+  // Number of HTP cores per NPU, from the workbench device's
+  // `num-htp-cores` attribute. This is not the total across the device, which
+  // is npu_count * htp_core_count (npu_count is the number of NPUs).
+  //
+  // Not recorded in releases up to and including 0.69.0, where it is unset.
+  // If unset, assume 1.
+  uint32 htp_core_count = 11;
 }
 
 message ChipsetInfo {

@@ -243,6 +243,7 @@ def create_device_info(device: ScorecardDevice) -> platform_pb2.DeviceInfo:
         name=device.reference_device_name,
         chipset=device.chipset,
         npu_count=device.npu_count,
+        htp_core_count=device.htp_core_count,
         os=platform_pb2.OperatingSystem(
             ostype=_OS_TYPE_TO_PROTO[device.os.ostype.value],
             version=device.os.version,

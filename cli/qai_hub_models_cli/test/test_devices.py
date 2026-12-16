@@ -39,6 +39,7 @@ def _fake_platform() -> PlatformInfo:
                 chipset="qualcomm-snapdragon-x-elite",
                 form_factor=FormFactor.FORM_FACTOR_COMPUTE,
                 npu_count=1,
+                htp_core_count=1,
                 os=OperatingSystem(
                     ostype=OperatingSystemType.OPERATING_SYSTEM_TYPE_WINDOWS,
                     version="11",
@@ -48,6 +49,8 @@ def _fake_platform() -> PlatformInfo:
                 name="SA8255P ADP",
                 chipset="qualcomm-sa8255p",
                 form_factor=FormFactor.FORM_FACTOR_AUTO,
+                npu_count=2,
+                htp_core_count=4,
                 os=OperatingSystem(
                     ostype=OperatingSystemType.OPERATING_SYSTEM_TYPE_ANDROID,
                     version="14",
@@ -124,6 +127,32 @@ def test_devices_table(platform: None, capsys: pytest.CaptureFixture[str]) -> No
     assert "Total: 3 devices" in output
     # The CLI lists every device in the proto.
     assert "SA8255P ADP" in output
+
+
+def test_devices_table_shows_npu_and_core_counts(
+    platform: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["devices"])
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("| ") and line.count("|") > 2
+    ]
+    header, *devices = rows
+    assert header.index("NPUs") == header.index("FP16") + 1
+    counts = {
+        row[header.index("Name")]: (
+            row[header.index("NPUs")],
+            row[header.index("HTP Cores")],
+        )
+        for row in devices
+    }
+    # The S24 has no core count (as in releases up to 0.69.0), which means one.
+    assert counts == {
+        "Samsung Galaxy S24": ("1", "1"),
+        "Snapdragon X Elite CRD": ("1", "1"),
+        "SA8255P ADP": ("2", "4"),
+    }
 
 
 def test_devices_quiet(platform: None, capsys: pytest.CaptureFixture[str]) -> None:
