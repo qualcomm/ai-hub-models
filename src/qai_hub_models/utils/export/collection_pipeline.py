@@ -322,7 +322,9 @@ def export_model(
             )
         target_models = get_target_models(precompiled_onnx_compile_jobs)
 
-    inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
+    inference_opts = model.get_hub_inference_options(
+        target_runtime, device, inference_options
+    )
 
     # 5. Run on-device inference per component, which also collects profile metrics.
     inference_jobs: ComponentGroup[hub.client.InferenceJob] | None = (

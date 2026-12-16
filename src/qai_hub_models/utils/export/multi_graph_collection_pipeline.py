@@ -244,7 +244,9 @@ def export_model(
         )
     target_models = get_target_models(link_jobs)
 
-    inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
+    inference_opts = model.get_hub_inference_options(
+        target_runtime, device, inference_options
+    )
 
     # 4. Profile each (component, graph). The hub target model is selected
     # per-component (link consolidates all graphs of a component into one

@@ -219,6 +219,7 @@ class ZipformerEncoder(BaseModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
@@ -229,7 +230,7 @@ class ZipformerEncoder(BaseModel):
             other_inference_options += " --compute_unit gpu"
         other_inference_options += " --max_profiler_iterations 10"
         return super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
 
     def get_hub_compile_options(

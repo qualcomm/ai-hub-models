@@ -206,20 +206,22 @@ class WorkbenchModel(ABC, FromPretrainedProtocol, EvaluatableModelProtocol):
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         """AI Hub Workbench link options recommended for the model."""
-        return build_link_options(target_runtime, other_link_options)
+        return build_link_options(target_runtime, device, other_link_options)
 
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         """AI Hub Workbench inference options recommended for the model."""
         return build_inference_options(
-            target_runtime, context_graph_name, other_inference_options
+            target_runtime, device, context_graph_name, other_inference_options
         )
 
     def sample_inputs(

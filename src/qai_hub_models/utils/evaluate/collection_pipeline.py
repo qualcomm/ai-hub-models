@@ -273,7 +273,7 @@ def evaluate_model(
                     input_names=None,
                     device=device,
                     inference_options=collection_model.get_component_hub_inference_options(
-                        component_name, target_runtime, inference_options
+                        component_name, target_runtime, device, inference_options
                     ),
                 )
             )

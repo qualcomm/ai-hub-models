@@ -223,7 +223,9 @@ def export_model(
         )
         target_model = get_target_models(link_job)
 
-    inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
+    inference_opts = model.get_hub_inference_options(
+        target_runtime, device, inference_options
+    )
 
     # 4. Profile each graph against the linked model.
     inference_jobs: MultiGraphGroup[hub.client.InferenceJob] | None = (

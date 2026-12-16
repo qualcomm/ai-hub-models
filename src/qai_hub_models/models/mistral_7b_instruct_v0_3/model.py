@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import os
 
+from qai_hub.client import Device
+
 from qai_hub_models import TargetRuntime
 from qai_hub_models.configs.tensor_spec import TensorSpec
 from qai_hub_models.models.templates.llm.llm_helpers import get_kv_cache_names
@@ -76,11 +78,12 @@ class PromptProcessor_Part1(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options
@@ -138,11 +141,12 @@ class PromptProcessor_Part2(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options
@@ -200,11 +204,12 @@ class PromptProcessor_Part3(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options
@@ -259,11 +264,12 @@ class PromptProcessor_Part4(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options
@@ -319,11 +325,12 @@ class TokenGenerator_Part1(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options + " --qnn_options context_enable_graphs=ar1_cl4096_1_of_4"
@@ -380,11 +387,12 @@ class TokenGenerator_Part2(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options + " --qnn_options context_enable_graphs=ar1_cl4096_2_of_4"
@@ -441,11 +449,12 @@ class TokenGenerator_Part3(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options + " --qnn_options context_enable_graphs=ar1_cl4096_3_of_4"
@@ -499,11 +508,12 @@ class TokenGenerator_Part4(PrecompiledWorkbenchModel):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
         return (
             inference_options + " --qnn_options context_enable_graphs=ar1_cl4096_4_of_4"

@@ -181,24 +181,26 @@ class MultiGraphWorkbenchModel(
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         assert target_runtime.is_aot_compiled, (
             "Multi-graph models only support AOT-compiled target runtimes."
         )
-        return build_link_options(target_runtime, other_link_options)
+        return build_link_options(target_runtime, device, other_link_options)
 
     def get_graph_hub_inference_options(
         self,
         graph_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> str:
         assert target_runtime.is_aot_compiled, (
             "Multi-graph models only support AOT-compiled target runtimes."
         )
         return build_inference_options(
-            target_runtime, graph_name, other_inference_options
+            target_runtime, device, graph_name, other_inference_options
         )
 
     # -- Auto-built from per-graph getters --
@@ -251,12 +253,13 @@ class MultiGraphWorkbenchModel(
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> MultiGraphGroup[str]:
         return MultiGraphGroup(
             {
                 name: self.get_graph_hub_inference_options(
-                    name, target_runtime, other_inference_options
+                    name, target_runtime, device, other_inference_options
                 )
                 for name in self.graph_names
             }

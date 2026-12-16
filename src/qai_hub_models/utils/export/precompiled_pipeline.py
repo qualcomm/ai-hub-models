@@ -79,7 +79,9 @@ def _export_precompiled_single(
         else None
     )
 
-    inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
+    inference_opts = model.get_hub_inference_options(
+        target_runtime, device, inference_options
+    )
     inference_job: hub.client.InferenceJob | None = None
     if uploaded is not None:
         inference_job = run_inference(None, model_id, device, inference_opts, uploaded)
@@ -143,7 +145,9 @@ def _export_precompiled_collection(
                 model.get_component_target_model_path(name)
             )
 
-    inference_opts = model.get_hub_inference_options(target_runtime, inference_options)
+    inference_opts = model.get_hub_inference_options(
+        target_runtime, device, inference_options
+    )
     inference_jobs: ComponentGroup[hub.client.InferenceJob] | None = None
     if not skip_inferencing:
         inference_jobs = run_collection_inference(

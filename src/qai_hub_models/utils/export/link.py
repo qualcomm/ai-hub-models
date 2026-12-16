@@ -39,7 +39,7 @@ def run_link(
         [compiled_model],
         device=device,
         name=model_name,
-        options=model.get_hub_link_options(target_runtime, extra_options),
+        options=model.get_hub_link_options(target_runtime, device, extra_options),
     )
 
 
@@ -65,6 +65,7 @@ def run_collection_link(
             options=model.get_component_hub_link_options(
                 name,
                 target_runtime,
+                device,
                 extra_options,
             ),
         )
@@ -91,7 +92,7 @@ def run_multi_graph_link(
         list(compiled_models.values()),
         device=device,
         name=model_name,
-        options=model.get_hub_link_options(target_runtime, extra_options),
+        options=model.get_hub_link_options(target_runtime, device, extra_options),
     )
 
 
@@ -124,6 +125,7 @@ def run_multi_graph_collection_link(
             options=model.get_component_hub_link_options(
                 name,
                 target_runtime,
+                device,
                 extra_options,
             ),
         )

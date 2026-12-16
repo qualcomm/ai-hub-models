@@ -166,11 +166,13 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         """Return AI Hub link option string for a component."""
         return build_link_options(
             target_runtime,
+            device,
             other_link_options,
         )
 
@@ -179,11 +181,12 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
         component_name: str,
         graph_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> str:
         """Return AI Hub inference option string for a component graph."""
         return build_inference_options(
-            target_runtime, graph_name, other_inference_options
+            target_runtime, device, graph_name, other_inference_options
         )
 
     def get_component_graph_sample_inputs(
@@ -336,6 +339,7 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> ComponentGroup[str]:
         """Return AI Hub link options for all components."""
@@ -344,6 +348,7 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
                 component_name: self.get_component_hub_link_options(
                     component_name,
                     target_runtime,
+                    device,
                     other_link_options,
                 )
                 for component_name in self.component_names
@@ -353,6 +358,7 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> MultiGraphComponentGroup[str]:
         """Return AI Hub inference options for all component graphs."""
@@ -365,6 +371,7 @@ class MultiGraphCollectionModel(ABC, FromPretrainedProtocol):
                     component_name,
                     graph_name,
                     target_runtime,
+                    device,
                     other_inference_options,
                 )
                 for component_name, graph_name in self.all_flattened_component_graph_names
@@ -518,10 +525,11 @@ class MultiGraphWorkbenchModelCollection(
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         return self.components[component_name].get_hub_link_options(
-            target_runtime, other_link_options
+            target_runtime, device, other_link_options
         )
 
     def get_component_graph_hub_inference_options(
@@ -529,15 +537,16 @@ class MultiGraphWorkbenchModelCollection(
         component_name: str,
         graph_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> str:
         component = self.components[component_name]
         if isinstance(component, MultiGraphWorkbenchModel):
             return component.get_graph_hub_inference_options(
-                graph_name, target_runtime, other_inference_options
+                graph_name, target_runtime, device, other_inference_options
             )
         return component.get_hub_inference_options(
-            target_runtime, other_inference_options
+            target_runtime, device, other_inference_options
         )
 
     def get_component_graph_sample_inputs(

@@ -1115,7 +1115,9 @@ def inference_via_export(
         use_channel_last_format=runtime.channel_last_native_execution
     )
     inference_options = model.get_hub_inference_options(
-        scorecard_path.runtime, scorecard_path.get_inference_options(precision, device)
+        scorecard_path.runtime,
+        device.execution_device,
+        scorecard_path.get_inference_options(precision, device),
     )
     inference_output = inference_model(
         inference_inputs,

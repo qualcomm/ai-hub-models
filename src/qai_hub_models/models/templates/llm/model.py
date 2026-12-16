@@ -1794,17 +1794,20 @@ class DynamicSplitPartBase(LLMPartBase, torch.nn.Module, MultiGraphWorkbenchMode
         self,
         graph_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> str:
         if self._is_quantized:
             return self._presplit.get_hub_inference_options(
                 target_runtime=target_runtime,
+                device=device,
                 other_inference_options=other_inference_options,
                 context_graph_name=graph_name,
             )
         return super().get_graph_hub_inference_options(
             graph_name,
             target_runtime=target_runtime,
+            device=device,
             other_inference_options=other_inference_options,
         )
 
@@ -3365,10 +3368,12 @@ class LLM_AIMETOnnx(AIMETOnnxQuantizableMixin, LLMConfigEditor, BaseModel, ABC):
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         return super().get_hub_link_options(
             target_runtime,
+            device,
             other_link_options,
         )
 
@@ -3388,11 +3393,13 @@ class LLM_AIMETOnnx(AIMETOnnxQuantizableMixin, LLMConfigEditor, BaseModel, ABC):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         inference_options = super().get_hub_inference_options(
             target_runtime,
+            device,
             other_inference_options,
             context_graph_name=context_graph_name,
         )

@@ -1129,6 +1129,7 @@ class Qwen2_5_VL_7B_PartBase(LLMPartBase, torch.nn.Module, MultiGraphWorkbenchMo
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> MultiGraphGroup[str]:
         """Get inference options keyed by graph name."""
@@ -1137,12 +1138,14 @@ class Qwen2_5_VL_7B_PartBase(LLMPartBase, torch.nn.Module, MultiGraphWorkbenchMo
             for graph_name in self.graph_names:
                 out[graph_name] = self._presplit.get_hub_inference_options(
                     target_runtime=target_runtime,
+                    device=device,
                     other_inference_options=other_inference_options,
                     context_graph_name=graph_name,
                 )
             return out
         return super().get_hub_inference_options(
             target_runtime=target_runtime,
+            device=device,
             other_inference_options=other_inference_options,
         )
 

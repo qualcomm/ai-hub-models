@@ -21,6 +21,8 @@ def test_on_device_inference_uses_built_hub_options() -> None:
     model_cls.get_eval_dataset_classes.return_value = [object]
     model_cls.from_pretrained.return_value = model
 
+    device = hub.Device("fake")
+
     with (
         mock.patch.object(pipeline, "resolve_model_cls", return_value=model_cls),
         mock.patch.object(
@@ -38,7 +40,7 @@ def test_on_device_inference_uses_built_hub_options() -> None:
     ):
         pipeline.evaluate_model(
             source_dir=Path("/recipe"),
-            device=hub.Device("fake"),
+            device=device,
             target_runtime=TargetRuntime.QNN_DLC,
             dataset_cls=object,  # type: ignore[arg-type]
             hub_model_id="mabc",
@@ -46,7 +48,7 @@ def test_on_device_inference_uses_built_hub_options() -> None:
         )
 
     model.get_hub_inference_options.assert_called_once_with(
-        TargetRuntime.QNN_DLC, "--foo"
+        TargetRuntime.QNN_DLC, device, "--foo"
     )
     assert (
         on_device_model.call_args.kwargs["inference_options"] == "--qairt_version 2.50"

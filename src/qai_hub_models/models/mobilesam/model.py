@@ -14,6 +14,7 @@ from mobile_sam import sam_model_registry
 from mobile_sam.modeling.mask_decoder import MLP as SAMMaskDecoderMLP
 from mobile_sam.modeling.sam import Sam
 from mobile_sam.modeling.transformer import TwoWayAttentionBlock, TwoWayTransformer
+from qai_hub.client import Device
 from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
@@ -351,12 +352,14 @@ class MobileSAM(WorkbenchModelCollection):
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         # TODO: O=1 to work-around a tiling bug (AISW-206993)
         return super().get_component_hub_link_options(
             component_name,
             target_runtime,
+            device,
             f"{other_link_options} --qnn_options default_graph_htp_optimizations=O=1",
         )
 

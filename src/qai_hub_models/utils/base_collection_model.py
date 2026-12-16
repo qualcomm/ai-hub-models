@@ -150,11 +150,13 @@ class CollectionModel(ABC, FromPretrainedProtocol):
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         """Return AI Hub link option string for a component."""
         return build_link_options(
             target_runtime,
+            device,
             other_link_options,
         )
 
@@ -162,12 +164,13 @@ class CollectionModel(ABC, FromPretrainedProtocol):
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         """Return AI Hub inference option string for a component."""
         return build_inference_options(
-            target_runtime, context_graph_name, other_inference_options
+            target_runtime, device, context_graph_name, other_inference_options
         )
 
     def get_component_sample_inputs(
@@ -278,6 +281,7 @@ class CollectionModel(ABC, FromPretrainedProtocol):
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> ComponentGroup[str]:
         """Return AI Hub link options for all components."""
@@ -286,6 +290,7 @@ class CollectionModel(ABC, FromPretrainedProtocol):
                 name: self.get_component_hub_link_options(
                     name,
                     target_runtime,
+                    device,
                     other_link_options,
                 )
                 for name in self.component_names
@@ -295,13 +300,14 @@ class CollectionModel(ABC, FromPretrainedProtocol):
     def get_hub_inference_options(
         self,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
     ) -> ComponentGroup[str]:
         """Return AI Hub inference options for all components."""
         return ComponentGroup(
             {
                 name: self.get_component_hub_inference_options(
-                    name, target_runtime, other_inference_options
+                    name, target_runtime, device, other_inference_options
                 )
                 for name in self.component_names
             }
@@ -436,21 +442,23 @@ class WorkbenchModelCollection(
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_link_options: str = "",
     ) -> str:
         return self.components[component_name].get_hub_link_options(
-            target_runtime, other_link_options
+            target_runtime, device, other_link_options
         )
 
     def get_component_hub_inference_options(
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         return self.components[component_name].get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
 
     def get_component_sample_inputs(
@@ -556,11 +564,12 @@ class PrecompiledWorkbenchModelCollection(
         self,
         component_name: str,
         target_runtime: TargetRuntime,
+        device: Device,
         other_inference_options: str = "",
         context_graph_name: str | None = None,
     ) -> str:
         return self.components[component_name].get_hub_inference_options(
-            target_runtime, other_inference_options, context_graph_name
+            target_runtime, device, other_inference_options, context_graph_name
         )
 
     def get_component_sample_inputs(

@@ -653,6 +653,7 @@ _HTP_NUM_CORES_RE = re.compile(rf"\b{_HTP_NUM_CORES_KEY}=(\d+)")
 
 def build_link_options(
     target_runtime: TargetRuntime,
+    device: Device,
     other_link_options: str = "",
 ) -> str:
     if QAIRTVersion.HUB_FLAG not in other_link_options:
@@ -662,6 +663,7 @@ def build_link_options(
 
 def build_inference_options(
     target_runtime: TargetRuntime,
+    device: Device,
     context_graph_name: str | None = None,
     other_inference_options: str = "",
 ) -> str:

@@ -222,7 +222,7 @@ def evaluate_model(
             input_names=list(input_spec) if input_spec else None,
             device=device,
             inference_options=torch_model.get_hub_inference_options(
-                target_runtime, inference_options
+                target_runtime, device, inference_options
             ),
         )
         if not skip_device_accuracy:
