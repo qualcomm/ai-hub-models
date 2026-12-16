@@ -13,7 +13,9 @@ import numpy as np
 import torch
 from PIL import Image
 from scipy.io import loadmat
+from torchvision.datasets.coco import CocoDetection
 
+from qai_hub_models.datasets.coco.coco import CocoDatasetBase
 from qai_hub_models.models.templates.corevision.image_processing import (
     app_to_net_image_inputs,
     resize_pad,
@@ -338,4 +340,69 @@ class WiderFaceDataset(BaseDataset):
         return DatasetMetadata(
             link="https://huggingface.co/datasets/CUHK-CSE/wider_face",
             split_description="validation split",
+        )
+
+
+class CocoPeopleDataset(CocoDatasetBase):
+    """
+    COCO val2017 images with at least two people, letterboxed like WiderFaceDataset.
+
+    Calibration-only; returns no labels.
+    """
+
+    def __init__(
+        self,
+        split: DatasetSplit = DatasetSplit.TRAIN,
+        input_spec: InputSpec | None = None,
+    ) -> None:
+        if split != DatasetSplit.TRAIN:
+            raise ValueError("CocoPeopleDataset only supports TRAIN.")
+        input_spec = input_spec or {"image": TensorSpec(shape=(1, 3, 640, 640))}
+        # val2017 downloads without a license wall; train2017 would need the full set.
+        super().__init__(split=DatasetSplit.VAL, input_spec=input_spec)
+        self.input_height, self.input_width = input_spec["image"][0][-2:]
+        person_id = self.coco.getCatIds(catNms=["person"])[0]
+        self.ids = [
+            img_id
+            for img_id in self.ids
+            if len(
+                self.coco.getAnnIds(imgIds=img_id, catIds=[person_id], iscrowd=False)
+            )
+            >= 2
+        ]
+
+    def __getitem__(self, index: int) -> tuple[torch.Tensor, int]:
+        """
+        Parameters
+        ----------
+        index
+            Index of the image to retrieve.
+
+        Returns
+        -------
+        image : torch.Tensor
+            Shape (3, H, W), float32 [0, 1], RGB, letterboxed to the input size.
+        index : int
+            The image index (there is no ground truth).
+        """
+        image, _ = CocoDetection.__getitem__(self, index)
+        net_input, _, _ = resize_pad(
+            app_to_net_image_inputs(image.convert("RGB"))[1],
+            dst_size=(self.input_height, self.input_width),
+            pad_value=PAD_VALUE,
+        )
+        return net_input.squeeze(0), index
+
+    def __len__(self) -> int:
+        return len(self.ids)
+
+    @classmethod
+    def dataset_name(cls) -> str:
+        return "coco_people"
+
+    @staticmethod
+    def get_dataset_metadata() -> DatasetMetadata:
+        return DatasetMetadata(
+            link="https://cocodataset.org/",
+            split_description="val2017 images with 2+ people",
         )

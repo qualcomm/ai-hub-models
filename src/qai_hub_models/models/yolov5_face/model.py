@@ -11,7 +11,10 @@ import torch
 from torch import nn
 from typing_extensions import Self
 
-from qai_hub_models.models.yolov5_face.dataset import WiderFaceDataset
+from qai_hub_models.models.yolov5_face.dataset import (
+    CocoPeopleDataset,
+    WiderFaceDataset,
+)
 from qai_hub_models.models.yolov5_face.evaluator import (
     YoloV5FaceEvaluator,
 )
@@ -159,4 +162,4 @@ class YoloV5Face(BaseModel):
         return [WiderFaceDataset]
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
-        return WiderFaceDataset
+        return CocoPeopleDataset
