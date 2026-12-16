@@ -4,20 +4,24 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
 import numpy as np
+import onnx
+import onnxruntime
 import pytest
+import torch
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.device_eval import is_prompt_task
 from qai_hub_models.models.templates.llm.checkpoint_stub import (
     stub_llm_checkpoint_resolution,
 )
-from qai_hub_models.models.templates.llm.common import cleanup
+from qai_hub_models.models.templates.llm.common import LLMIOType, cleanup
 from qai_hub_models.models.templates.llm.evaluate import evaluate
 from qai_hub_models.models.templates.llm.grace_tasks import resolve_task_name
 from qai_hub_models.models.templates.llm.llm_helpers import log_evaluate_test_result
@@ -26,6 +30,7 @@ from qai_hub_models.models.templates.llm.model import (
     LLM_AIMETOnnx,
     LLMBase,
     LLMDynamic_AIMETOnnx,
+    get_onnx_model,
 )
 from qai_hub_models.models.templates.llm.quantize import (
     assert_realizable_precision,
@@ -65,6 +70,137 @@ __all__ = [
     "stub_llm_checkpoint_resolution",
     "submit_llm_perf_job",
 ]
+
+
+def test_full_context_dynamic_onnx_preserves_kv_cache(tmp_path: Path) -> None:
+    class TinyCachedLLM(torch.nn.Module):
+        llm_io_type = LLMIOType.genie_input_ids
+
+        def __init__(self) -> None:
+            super().__init__()
+            # get_onnx_model uses the wrapped model's device when moving the
+            # export wrapper to CPU and back.
+            self.model = torch.nn.Linear(1, 1, bias=False)
+            self.llm_config = SimpleNamespace(
+                num_hidden_layers=1,
+                to_dict=lambda: {
+                    "num_hidden_layers": 1,
+                    "hidden_size": 4,
+                    "num_key_value_heads": 1,
+                    "num_attention_heads": 1,
+                    "head_dim": 4,
+                },
+            )
+
+        def get_input_spec(
+            self,
+            llm_config: dict,
+            sequence_length: int,
+            context_length: int,
+            llm_io_type: LLMIOType = LLMIOType.genie_input_ids,
+        ) -> dict:
+            return LLMBase._get_input_spec(
+                num_hidden_layers=1,
+                sequence_length=sequence_length,
+                context_length=context_length,
+                hidden_size=4,
+                num_key_value_heads=1,
+                num_attention_heads=1,
+                head_dim=4,
+                llm_io_type=llm_io_type,
+            )
+
+        _get_output_spec = staticmethod(LLMBase._get_output_spec)
+
+        def forward(
+            self,
+            input_ids: torch.Tensor,
+            attention_mask: torch.Tensor,
+            *rest: torch.Tensor,
+        ) -> list[torch.Tensor]:
+            position_ids_cos, position_ids_sin, past_key, past_value = rest
+            new_value = torch.cat([position_ids_cos, position_ids_sin], dim=-1)
+            new_key = new_value.transpose(-1, -2)
+            full_key = torch.cat([past_key, new_key], dim=-1)
+            full_value = torch.cat([past_value, new_value], dim=-2)
+            logits = input_ids.float().unsqueeze(-1) + attention_mask[:, 0].sum(
+                dim=-1, keepdim=True
+            )
+            return [logits, full_key, full_value]
+
+    model = TinyCachedLLM().eval()
+    onnx_path = tmp_path / "model.onnx"
+    get_onnx_model(
+        model,  # type: ignore[arg-type]
+        context_length=4,
+        sequence_length=4,
+        path=str(onnx_path),
+        quiet=True,
+    )
+
+    onnx_model = onnx.load(onnx_path, load_external_data=False)
+    input_names = [value.name for value in onnx_model.graph.input]
+    output_names = [value.name for value in onnx_model.graph.output]
+    assert "past_key_0_in" in input_names
+    assert "past_value_0_in" in input_names
+    assert "past_key_0_out" in output_names
+    assert "past_value_0_out" in output_names
+    assert any(
+        node.op_type == "Concat" and "past_key_0_in" in node.input
+        for node in onnx_model.graph.node
+    )
+    assert any(
+        node.op_type == "Concat" and "past_value_0_in" in node.input
+        for node in onnx_model.graph.node
+    )
+
+    session = onnxruntime.InferenceSession(
+        str(onnx_path), providers=["CPUExecutionProvider"]
+    )
+    for sequence_length in (4, 2):
+        input_spec = model.get_input_spec(
+            model.llm_config.to_dict(),
+            sequence_length=sequence_length,
+            context_length=4,
+        )
+        inputs = {
+            value.name: np.zeros(
+                input_spec[value.name].shape,
+                dtype=np.dtype(input_spec[value.name].dtype),
+            )
+            for value in session.get_inputs()
+        }
+        outputs = session.run(None, inputs)
+        assert outputs[1].shape == (1, 1, 4, 4)
+        assert outputs[2].shape == (1, 1, 4, 4)
+
+
+def test_prefill_dataset_supports_zero_sized_inputs() -> None:
+    class FakeGenerator:
+        device = torch.device("cpu")
+
+        def prefill(self, **kwargs: Any) -> Any:
+            yield {
+                "input_ids": torch.ones((1, 4), dtype=torch.int32),
+                "past_key_0_in": torch.empty((1, 1, 4, 0)),
+                "past_value_0_in": torch.empty((1, 1, 0, 4)),
+            }
+
+    fake_model = SimpleNamespace(remove_quantization=lambda: contextlib.nullcontext())
+    inputs = LLMDynamic_AIMETOnnx._prefill_dataset(
+        fake_model,  # type: ignore[arg-type]
+        FakeGenerator(),  # type: ignore[arg-type]
+        dataloader=[None, None],  # type: ignore[arg-type]
+        num_inputs=3,
+        sample_to_kwargs=lambda sample, device: {},
+        desc="Testing full-context prefill",
+    )
+
+    assert len(inputs) == 3
+    assert all(len(input_entries) == 2 for input_entries in inputs)
+    assert inputs[0][0].shape == (1, 4)
+    assert inputs[1][0].shape == (1, 1, 4, 0)
+    assert inputs[2][0].shape == (1, 1, 0, 4)
 
 
 def setup_test_quantization(

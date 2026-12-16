@@ -346,6 +346,8 @@ def get_onnx_model(
         min_version=TORCH_DYNAMIC_SHAPE_MIN_VERSION,
         below_version=TORCH_DYNAMIC_SHAPE_BELOW_VERSION,
     )
+    if sequence_length > context_length:
+        raise ValueError("Input sequence length cannot be longer than context length.")
 
     # Create the checkpoint directory if it does not exist.
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -361,10 +363,13 @@ def get_onnx_model(
     device = torch.device("cpu")
     fp_model.to(device)
 
+    # Sequence length is dynamic in the exported model.
+    # Use DEFAULT_SEQUENCE_LENGTH for tracing.
+    example_sequence_length = min(DEFAULT_SEQUENCE_LENGTH, context_length - 1)
     input_specs = fp_model.get_input_spec(
         llm_config=fp_model.llm_config.to_dict(),
         context_length=context_length,
-        sequence_length=sequence_length,
+        sequence_length=example_sequence_length,
         llm_io_type=llm_io_type,
     )
     if not quiet:
@@ -2455,11 +2460,10 @@ class LLMBase(BaseModel, LLMConfigEditor, ABC):
                 ),
             }
 
-        # TODO: We could support sequence_length == CONTEXT_LENGTH, but the
-        # KV cache input needs to be removed.
-        assert sequence_length < context_length, (
-            "It is currently not supported to set input sequence length to the same as or longer than context length. There should be no KV cache input at all in such case."
-        )
+        if sequence_length > context_length:
+            raise ValueError(
+                "Input sequence length cannot be longer than context length."
+            )
 
         use_native_kv = is_native_kv(llm_io_type)
         prefix = "past_nativekvcache_" if use_native_kv else "past"
@@ -4152,6 +4156,13 @@ class LLMDynamic_AIMETOnnx(LLM_AIMETOnnx):
 
         inputs: list[list[torch.Tensor | np.ndarray]] = [[] for _ in range(num_inputs)]
         for i in range(num_inputs):
+            # Zero-size arrays cannot by mmap'd by numpy, materialize directly
+            if 0 in shapes[i]:
+                inputs[i] = [
+                    np.empty(shapes[i], dtype=dtypes[i]) for _ in range(num_entries)
+                ]
+                continue
+
             fpath = os.path.join(mmap_dir, f"input_{i}.bin")
             mm = np.memmap(
                 fpath, dtype=dtypes[i], mode="r", shape=(num_entries, *shapes[i])

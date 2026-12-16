@@ -8,7 +8,11 @@ from typing import Any
 
 from transformers import AutoConfig
 
-from qai_hub_models.models.qwen3_0_6b.model import HF_REPO_NAME
+from qai_hub_models.models.qwen3_0_6b.model import (
+    HF_REPO_NAME,
+    NUM_LAYERS,
+    Qwen3_0_6B_PreSplit,
+)
 from qai_hub_models.models.templates.llm.llm_helpers import create_genie_config
 
 
@@ -70,3 +74,18 @@ def test_create_genie_config() -> None:
     }
 
     assert expected_config == actual_config
+
+
+def test_full_context_input_spec_keeps_kv_cache_inputs() -> None:
+    context_length = 512
+    input_spec = Qwen3_0_6B_PreSplit._static_input_spec(
+        sequence_length=context_length,
+        context_length=context_length,
+    )
+
+    kv_inputs = {
+        name: spec for name, spec in input_spec.items() if name.startswith("past_")
+    }
+    assert len(kv_inputs) == NUM_LAYERS * 2
+    assert input_spec["past_key_0_in"].shape == (8, 1, 128, 0)
+    assert input_spec["past_value_0_in"].shape == (8, 1, 0, 128)
