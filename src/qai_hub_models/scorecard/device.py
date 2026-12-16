@@ -710,6 +710,11 @@ cs_auto_lemans_8775 = ScorecardDevice.from_registered(
     name="cs_auto_lemans_8775",
 )
 
+cs_auto_nord_8797 = ScorecardDevice.from_registered(
+    registered_device.cs_auto_nord_8797,
+    name="cs_auto_nord_8797",
+)
+
 # IoT chipsets
 cs_6490 = ScorecardDevice.from_registered(
     registered_device.cs_6490,
@@ -756,6 +761,7 @@ LLM_COMPILE_DEVICES = [
     cs_9075,
     cs_ventuno_q,
     cs_auto_lemans_8775,
+    cs_auto_nord_8797,
     cs_x2_elite,
     cs_8_elite,
     cs_8_elite_gen_5,

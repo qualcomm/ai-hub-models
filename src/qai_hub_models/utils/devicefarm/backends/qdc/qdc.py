@@ -69,6 +69,7 @@ HUB_DEVICE_TO_QDC_DEVICE_MAP = {
     "SA8295P ADP": "SA8295P",
     "SA7255P ADP": "SA7255P",
     "SA8775P ADP": "QAM8775P",
+    "SA8797P ADP": "QAM8797P",
     "Dragonwing IQ-9075 EVK": "QCS9075M",
     "Arduino VENTUNO Q": "QCS8275_Arduino",
 }

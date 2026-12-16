@@ -400,6 +400,7 @@ cs_x2_elite = RegisteredDevice(device_name="Snapdragon X2 Elite CRD")
 cs_auto_monaco_7255 = RegisteredDevice(device_name="SA7255P ADP")
 cs_auto_makena_8295 = RegisteredDevice(device_name="SA8295P ADP")
 cs_auto_lemans_8775 = RegisteredDevice(device_name="SA8775P ADP", npu_count=2)
+cs_auto_nord_8797 = RegisteredDevice(device_name="SA8797P ADP", npu_count=4)
 
 # IoT chipsets
 cs_6490 = RegisteredDevice(device_name="Dragonwing RB3 Gen 2 Vision Kit")

@@ -16,6 +16,7 @@ Requires:
 """
 
 import os
+import re
 import subprocess
 import sys
 
@@ -23,10 +24,85 @@ import pytest
 from appium import webdriver
 from appium.options.common import AppiumOptions
 
+
+def _adb_serials() -> list[str]:
+    out = subprocess.run(
+        ["adb", "devices"], capture_output=True, text=True, check=True
+    ).stdout
+    serials = []
+    for line in out.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) == 2 and parts[1] == "device":
+            serials.append(parts[0])
+    return serials
+
+
+# Nord's Linux host VM has no getprop and no FastRPC client nodes (only a
+# ``fastrpc_debug`` file, hence the dash in the pattern), so sdk/rpc tell it apart.
+_PROBE = (
+    "echo sdk=$(getprop ro.build.version.sdk) "
+    "tmp=$([ -w /data/local/tmp ] && echo y || echo n) "
+    "rpc=$(ls /dev | grep -E '^(fastrpc|adsprpc|cdsprpc)-' | tr '\\n' ',')"
+)
+# Anchored so a shell that echoes the command back cannot match.
+_FACTS = re.compile(r"^sdk=(\d+) tmp=y rpc=(\S+)$", re.MULTILINE)
+
+
+def _can_run_genie(serial: str) -> tuple[bool, str]:
+    """
+    Probe one adb device for what Genie needs: Android, a writable
+    /data/local/tmp and a FastRPC client node. Returns (ok, evidence) so a
+    failed selection can list why each candidate was rejected.
+    """
+    try:
+        out = subprocess.run(
+            ["adb", "-s", serial, "shell", _PROBE],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        ).stdout.replace("\r", "")
+    except subprocess.TimeoutExpired:
+        return False, "probe timed out"
+    return _FACTS.search(out) is not None, out.strip()
+
+
+def _select_adb_device() -> str:
+    """
+    Pick the adb device Genie must run on and export it as ANDROID_SERIAL.
+
+    Auto targets such as Nord expose several adb devices (one per VM), and only
+    the VM that owns the NPU can run Genie, so bare ``adb`` fails with "more
+    than one device/emulator". Choose by capability, not by address or order.
+    Fail with every candidate's probe output if none or several qualify.
+    """
+    serials = _adb_serials()
+    if not serials:
+        raise RuntimeError("adb sees no devices in state 'device'")
+    if len(serials) == 1:
+        chosen = serials[0]
+    else:
+        results = {s: _can_run_genie(s) for s in serials}
+        ok = [s for s, (good, _) in results.items() if good]
+        if len(ok) != 1:
+            detail = "\n".join(f"  {s}: ok={g} {e}" for s, (g, e) in results.items())
+            raise RuntimeError(
+                f"Expected exactly one adb device able to run Genie, found {len(ok)}:\n"
+                + detail
+            )
+        chosen = ok[0]
+    os.environ["ANDROID_SERIAL"] = chosen
+    print(f"Selected adb device {chosen} out of {serials}", flush=True)
+    return chosen
+
+
+ADB_SERIAL = _select_adb_device()
+
 options = AppiumOptions()
 options.set_capability("automationName", "UiAutomator2")
 options.set_capability("platformName", "Android")
 options.set_capability("deviceName", os.getenv("ANDROID_DEVICE_VERSION"))
+options.set_capability("appium:udid", ADB_SERIAL)
 options.set_capability("appium:androidInstallTimeout", 300000)  # 5 minutes
 options.set_capability("appium:adbExecTimeout", 300000)  # 5 minutes
 
