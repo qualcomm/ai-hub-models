@@ -122,6 +122,14 @@ def resolve_hub_device(name: str = "", chipset: str = "", os: str = "") -> hub.D
 # -----------------------------------------------------------------------------
 
 
+def get_npu_core_count(device: hub.Device) -> int:
+    """Number of NPU (HTP) cores on a Hub device, from its ``num-htp-cores`` attribute (1 if absent)."""
+    for attr in device.attributes:
+        if attr.startswith("num-htp-cores:"):
+            return int(attr[len("num-htp-cores:") :])
+    return 1
+
+
 class HubDeviceAttributes:
     """
     Mixin that reads chipset / OS / form-factor / etc. from a ``hub.Device``.
@@ -162,10 +170,15 @@ class HubDeviceAttributes:
 
     @cached_property
     def npu_count(self) -> int:
-        """Returns the number of NPUs on this device."""
+        """The number of NPUs on this device, from the override or else Hub's ``num-htp-cores``."""
         if self._npu_count is not None:
             return self._npu_count
         return 1
+
+    @cached_property
+    def npu_core_count(self) -> int:
+        """The number of NPU (HTP) cores available on each device NPU."""
+        return get_npu_core_count(self._hub_device)
 
     @cached_property
     def os(self) -> OperatingSystem:
@@ -307,7 +320,8 @@ class RegisteredDevice(HubDeviceAttributes):
             device name for attribute lookups. Devices with a "family" alias
             can pass the family name here so Hub scheduling picks any member.
         npu_count
-            How many NPUs this device has. If undefined, defaults to 1.
+            How many NPUs this device has. If undefined, read from the Hub
+            device's ``num-htp-cores`` attribute (1 if absent).
         register
             Whether to register this device in the global registry.
         is_default
@@ -400,7 +414,7 @@ cs_x2_elite = RegisteredDevice(device_name="Snapdragon X2 Elite CRD")
 cs_auto_monaco_7255 = RegisteredDevice(device_name="SA7255P ADP")
 cs_auto_makena_8295 = RegisteredDevice(device_name="SA8295P ADP")
 cs_auto_lemans_8775 = RegisteredDevice(device_name="SA8775P ADP", npu_count=2)
-cs_auto_nord_8797 = RegisteredDevice(device_name="SA8797P ADP", npu_count=4)
+cs_auto_nord_8797 = RegisteredDevice(device_name="SA8797P ADP")
 
 # IoT chipsets
 cs_6490 = RegisteredDevice(device_name="Dragonwing RB3 Gen 2 Vision Kit")

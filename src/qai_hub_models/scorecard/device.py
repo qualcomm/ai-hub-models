@@ -250,7 +250,8 @@ class ScorecardDevice(HubDeviceAttributes):
             Hub device name to use when submitting jobs. Defaults to
             ``reference_device_name`` (i.e. metadata device == job device).
         npu_count
-            How many NPUs this device has. If undefined, defaults to 1.
+            How many NPUs this device has. If undefined, read from the Hub
+            reference device's ``num-htp-cores`` attribute (1 if absent).
         is_default
             Whether this device represents the user's default choice.
         disabled_models
