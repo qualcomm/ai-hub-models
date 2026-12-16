@@ -137,8 +137,15 @@ class ModelPerf(google.protobuf.message.Message):
         ESTIMATED_PEAK_MEMORY_RANGE_MB_FIELD_NUMBER: builtins.int
         PRIMARY_COMPUTE_UNIT_FIELD_NUMBER: builtins.int
         LAYER_COUNTS_FIELD_NUMBER: builtins.int
+        NPU_CORE_COUNT_FIELD_NUMBER: builtins.int
         inference_time_milliseconds: builtins.float
         primary_compute_unit: builtins.str
+        npu_core_count: builtins.int
+        """Number of NPU cores the job ran on. Unset if no layers ran on the NPU.
+
+        This is always unset on perf.yamls released with v0.69.0 and earlier.
+        In these older releases, 1 NPU core was always used.
+        """
         @property
         def estimated_peak_memory_range_mb(self) -> shared.range_pb2.IntRange: ...
         @property
@@ -150,9 +157,11 @@ class ModelPerf(google.protobuf.message.Message):
             estimated_peak_memory_range_mb: shared.range_pb2.IntRange | None = ...,
             primary_compute_unit: builtins.str = ...,
             layer_counts: global___ModelPerf.PerfMetrics.LayerCounts | None = ...,
+            npu_core_count: builtins.int | None = ...,
         ) -> None: ...
-        def HasField(self, field_name: typing.Literal["estimated_peak_memory_range_mb", b"estimated_peak_memory_range_mb", "layer_counts", b"layer_counts"]) -> builtins.bool: ...
-        def ClearField(self, field_name: typing.Literal["estimated_peak_memory_range_mb", b"estimated_peak_memory_range_mb", "inference_time_milliseconds", b"inference_time_milliseconds", "layer_counts", b"layer_counts", "primary_compute_unit", b"primary_compute_unit"]) -> None: ...
+        def HasField(self, field_name: typing.Literal["_npu_core_count", b"_npu_core_count", "estimated_peak_memory_range_mb", b"estimated_peak_memory_range_mb", "layer_counts", b"layer_counts", "npu_core_count", b"npu_core_count"]) -> builtins.bool: ...
+        def ClearField(self, field_name: typing.Literal["_npu_core_count", b"_npu_core_count", "estimated_peak_memory_range_mb", b"estimated_peak_memory_range_mb", "inference_time_milliseconds", b"inference_time_milliseconds", "layer_counts", b"layer_counts", "npu_core_count", b"npu_core_count", "primary_compute_unit", b"primary_compute_unit"]) -> None: ...
+        def WhichOneof(self, oneof_group: typing.Literal["_npu_core_count", b"_npu_core_count"]) -> typing.Literal["npu_core_count"] | None: ...
 
     @typing.final
     class LLMPerfMetrics(google.protobuf.message.Message):

@@ -16,8 +16,12 @@ from qai_hub_models.utils.export.result import ComponentGroup
 from qai_hub_models.utils.job_options import extract_job_options
 from qai_hub_models.utils.qai_hub_helpers import (
     assert_success_and_get_target_models,
+    get_htp_num_cores,
     raise_if_fp_is_unsupported,
 )
+
+QAIRT = "--qairt_version 2.51"
+CORES = "default_graph_htp_num_cores"
 
 
 def assert_options_eq(options: str, options_dict: dict[str, str | bool]) -> None:
@@ -106,3 +110,16 @@ def test_assert_success_and_get_target_models_raises_for_one_failed_component() 
     jobs = ComponentGroup({"a": _mock_job(success=True), "b": _mock_job(success=False)})
     with pytest.raises(AssertionError, match="Job failed for b"):
         assert_success_and_get_target_models(jobs)
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ("", 1),
+        (f"--qnn_options {CORES}=2", 2),
+        (f"--qnn_options context_enable_graphs=g;{CORES}=4 {QAIRT}", 4),
+        (f"--qnn_options my_{CORES}=3", 1),
+    ],
+)
+def test_get_htp_num_cores(options: str, expected: int) -> None:
+    assert get_htp_num_cores(options) == expected

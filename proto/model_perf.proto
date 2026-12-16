@@ -64,6 +64,12 @@ message ModelPerf {
 
     LayerCounts layer_counts = 4;
 
+    // Number of NPU cores the job ran on. Unset if no layers ran on the NPU.
+    //
+    // This is always unset on perf.yamls released with v0.69.0 and earlier.
+    // In these older releases, 1 NPU core was always used.
+    optional uint32 npu_core_count = 5;
+
     message LayerCounts {
       int32 total = 1;
 

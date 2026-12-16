@@ -647,6 +647,10 @@ def build_compile_options(
     return compile_options
 
 
+_HTP_NUM_CORES_KEY = "default_graph_htp_num_cores"
+_HTP_NUM_CORES_RE = re.compile(rf"\b{_HTP_NUM_CORES_KEY}=(\d+)")
+
+
 def build_link_options(
     target_runtime: TargetRuntime,
     other_link_options: str = "",
@@ -672,6 +676,13 @@ def build_inference_options(
             f" --qnn_options context_enable_graphs={context_graph_name}"
         )
     return other_inference_options
+
+
+def get_htp_num_cores(job_options: str) -> int:
+    """Number of NPU cores a link or inference job's options request (1 if unset)."""
+    if match := _HTP_NUM_CORES_RE.search(job_options):
+        return int(match.group(1))
+    return 1
 
 
 def make_sample_inputs(input_spec: InputSpec) -> SampleInputsType:

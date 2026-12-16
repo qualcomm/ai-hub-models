@@ -57,6 +57,7 @@ from qai_hub_models.scorecard.static.model_exec import (
 )
 from qai_hub_models.utils._platform_helpers import platform_devices
 from qai_hub_models.utils.export.result import ComponentGroup
+from qai_hub_models.utils.qai_hub_helpers import get_htp_num_cores
 
 # Maximum acceptable inference time (milliseconds).
 # Above this inference time, a model will not be published.
@@ -170,7 +171,13 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
         key = QAIHMModelPerf.Key(
             params.precision, component_id, params.device, params.path
         )
-        perf.update_entry(key.stamp(details), component_precision=component_precision)
+        entry = key.stamp(details)
+        if entry.HasField("metrics") and entry.metrics.layer_counts.npu > 0:
+            # Without a link step, the core count rides on the inference job.
+            options_job = self.link_job if self.link_job is not None else inference_job
+            assert options_job is not None
+            entry.metrics.npu_core_count = get_htp_num_cores(options_job.job.options)
+        perf.update_entry(entry, component_precision=component_precision)
 
 
 @final
