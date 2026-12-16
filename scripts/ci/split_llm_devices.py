@@ -19,7 +19,9 @@ import json
 import os
 import sys
 
-DEDICATED_DEVICES = {"cs_8_elite_qrd", "cs_x_elite", "cs_ventuno_q"}
+# Keep in sync with DEDICATED_POOL_DEVICES in
+# src/qai_hub_models/utils/devicefarm/backends/qdc/qdc.py.
+DEDICATED_DEVICES = {"cs_x_elite", "cs_7_gen_4", "cs_ventuno_q"}
 
 # Keep in sync with ScorecardDevice instances whose devicefarm_backend="aws"
 # (src/qai_hub_models/scorecard/device.py). This script runs before the venv
@@ -32,6 +34,7 @@ ALL_GENIEX_DEVICES = (
     "cs_x_elite",
     "cs_x2_elite",
     "cs_9075",
+    "cs_7_gen_4",
     "cs_8_elite",
     "cs_8_elite_gen_5",
     "cs_8_elite_gen_6",

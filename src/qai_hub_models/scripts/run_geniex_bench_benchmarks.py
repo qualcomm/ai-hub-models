@@ -35,7 +35,12 @@ from qai_hub_models.models.templates.llm.perf_collection import (
     update_perf_yaml,
 )
 from qai_hub_models.scorecard import ScorecardInferencePath
-from qai_hub_models.scorecard.device import ScorecardDevice, cs_ventuno_q, cs_x_elite
+from qai_hub_models.scorecard.device import (
+    ScorecardDevice,
+    cs_7_gen_4,
+    cs_ventuno_q,
+    cs_x_elite,
+)
 from qai_hub_models.scorecard.envvars import (
     IgnoreKnownFailuresEnvvar,
     LLMPerfPrecisionsEnvvar,
@@ -83,6 +88,7 @@ ALL_GENIEX_DEVICES = (
     "cs_x_elite",
     "cs_x2_elite",
     "cs_9075",
+    "cs_7_gen_4",
     "cs_8_elite",
     "cs_8_elite_gen_5",
     "cs_8_elite_gen_6",
@@ -1154,7 +1160,11 @@ class _Case:
 def _is_capped_qdc(sd: ScorecardDevice) -> bool:
     # Mirrors qdc.DEDICATED_POOL_DEVICES (not imported: it pulls in the QDC SDK).
     # That pool's private account isn't subject to the shared cap.
-    return sd.devicefarm_backend == "qdc" and sd not in (cs_x_elite, cs_ventuno_q)
+    return sd.devicefarm_backend == "qdc" and sd not in (
+        cs_x_elite,
+        cs_7_gen_4,
+        cs_ventuno_q,
+    )
 
 
 def _cmd_run(args: argparse.Namespace) -> int:

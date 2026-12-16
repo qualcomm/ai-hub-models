@@ -31,6 +31,7 @@ from qualcomm_device_cloud_sdk.models import (
 
 from qai_hub_models.scorecard.device import (
     ScorecardDevice,
+    cs_7_gen_4,
     cs_ventuno_q,
     cs_x_elite,
 )
@@ -64,6 +65,7 @@ HUB_DEVICE_TO_QDC_DEVICE_MAP = {
     "Snapdragon X2 Elite CRD": "SC8480XP",
     "Samsung Galaxy S25": "SM8750",
     "Samsung Galaxy S26": "SM8850",
+    "Snapdragon 7 Gen 4 QRD": "SM7750",
     "Snapdragon 8 Elite Gen 6 QRD": "SM8950",
     "Snapdragon 8 Elite Extreme Gen 6 QRD": "SM8975",
     "SA8295P ADP": "SA8295P",
@@ -142,9 +144,10 @@ LOG_LISTING_MAX_RETRIES = 10
 _RETRYABLE_STATUS_CODES = (401, 403, 429, 500, 502, 503, 504)
 
 # Devices with a dedicated (non-shared) QDC pool, which allow more concurrent
-# jobs and require a separate API key (QDC_PRIVATE_API_KEY).
+# jobs and require a separate API key (QDC_PRIVATE_API_KEY). Pool size: 10x X
+# Elite, 5x SM7750, 6x VENTUNO Q.
 DEDICATED_POOL_DEVICES: frozenset[ScorecardDevice] = frozenset(
-    {cs_x_elite, cs_ventuno_q}
+    {cs_x_elite, cs_7_gen_4, cs_ventuno_q}
 )
 
 # Return type for the generic retry wrapper.

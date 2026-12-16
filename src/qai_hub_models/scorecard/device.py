@@ -664,11 +664,13 @@ cs_8_elite_gen_5 = ScorecardDevice.from_registered(
 cs_8_elite_gen_6 = ScorecardDevice.from_registered(
     registered_device.cs_8_elite_gen_6,
     name="cs_8_elite_gen_6",
+    qdc_enabled=False,
 )
 
 cs_8_elite_extreme_gen_6 = ScorecardDevice.from_registered(
     registered_device.cs_8_elite_extreme_gen_6,
     name="cs_8_elite_extreme_gen_6",
+    qdc_enabled=False,
 )
 
 # Compute chipsets
@@ -768,6 +770,7 @@ LLM_COMPILE_DEVICES = [
     cs_8_elite_gen_5,
     cs_8_elite_gen_6,
     cs_8_elite_extreme_gen_6,
+    cs_7_gen_4,
 ]
 
 # Default device for LLM (QDC / Genie) tests and asset uploads.
