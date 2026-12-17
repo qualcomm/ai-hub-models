@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import torch
 
 from qai_hub_models.models.lightglue.postprocess import (
@@ -31,7 +33,17 @@ class LightGluePairDataset(BaseDataset):
 
     Each item is one HPatches (reference, target) pair, as already paired up
     by the wrapped `HPatchesDataset`.
+
+    `HPatchesDataset` itself ignores `split` (HPatches ships only one
+    benchmark split), so this class carves one out: every
+    `_CALIBRATION_SEQUENCE_STRIDE`-th sequence (spanning both the
+    illumination and viewpoint subsets) is reserved for w8a16 calibration
+    (`DatasetSplit.TRAIN`, per `utils/quantization.py`), and the rest serve
+    eval (`DatasetSplit.VAL`/`TEST`) -- so calibration and eval never draw
+    from the same pairs.
     """
+
+    _CALIBRATION_SEQUENCE_STRIDE = 5
 
     def __init__(
         self,
@@ -40,6 +52,19 @@ class LightGluePairDataset(BaseDataset):
     ) -> None:
         self._images = HPatchesDataset(split=split)
         self._extractor = SuperPoint.from_pretrained()
+        want_calibration_sequence = split == DatasetSplit.TRAIN
+        # Group by the pair's own sequence directory rather than by a fixed
+        # pairs-per-sequence stride, so the two splits stay disjoint however
+        # many target images HPatchesDataset pairs per sequence.
+        sequence_index: dict[Path, int] = {}
+        for seq_dir, _ in self._images.pairs:
+            sequence_index.setdefault(seq_dir, len(sequence_index))
+        self._indices = [
+            i
+            for i, (seq_dir, _) in enumerate(self._images.pairs)
+            if (sequence_index[seq_dir] % self._CALIBRATION_SEQUENCE_STRIDE == 0)
+            == want_calibration_sequence
+        ]
         super().__init__(self._images.dataset_path, split, input_spec)
 
     def _download_data(self) -> None:
@@ -60,7 +85,7 @@ class LightGluePairDataset(BaseDataset):
         return HPatchesDataset.get_dataset_metadata()
 
     def __len__(self) -> int:
-        return len(self._images)
+        return len(self._indices)
 
     def __getitem__(
         self, item: int
@@ -85,7 +110,7 @@ class LightGluePairDataset(BaseDataset):
             keypoint coordinates the match indices refer back into must
             travel alongside H_gt here.
         """
-        (image_a, image_b), h_gt = self._images[item]
+        (image_a, image_b), h_gt = self._images[self._indices[item]]
         kp0, desc0, n0, kp1, desc1, n1 = extract_padded_features(
             self._extractor, image_a[None], image_b[None], MAX_KEYPOINTS
         )

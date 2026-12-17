@@ -108,6 +108,11 @@ class HPatchesDataset(BaseDataset):
             (seq_dir, k) for seq_dir in seq_dirs for k in range(2, 7)
         ]
 
+    @property
+    def pairs(self) -> list[tuple[Path, int]]:
+        """``(sequence_dir, target_image_index)`` for every pair, in item order."""
+        return self._pairs
+
     def __len__(self) -> int:
         return len(self._pairs)
 

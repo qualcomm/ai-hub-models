@@ -22,7 +22,7 @@ qai-hub-models perf LightGlue
 qai-hub-models numerics LightGlue
 
 # Download a ready-to-deploy asset
-qai-hub-models fetch LightGlue --runtime tflite --precision float
+qai-hub-models fetch LightGlue --runtime qnn_dlc --precision float
 ```
 See the [CLI README](../../../../cli/README.md)
 for the full list of commands and filters.

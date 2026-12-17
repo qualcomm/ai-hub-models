@@ -116,6 +116,48 @@ def test_padding_is_masked_out() -> None:
     torch.testing.assert_close(mscores1[0, :n1], mscores1_t[0, :n1])
 
 
+def test_zero_keypoints_stay_finite() -> None:
+    """An image with no keypoints at all must still produce finite outputs.
+
+    This is the case the cvg_lightglue patch's torch.where zeroing exists
+    for: num_keypoints==0 masks out every attention key, and the resulting
+    all-masked softmax rows are what upstream's nan_to_num() used to mop up.
+    """
+    model = LightGlue.from_pretrained()
+    d = model.conf.descriptor_dim
+    generator = torch.Generator().manual_seed(0)
+    size = torch.tensor([model.width, model.height], dtype=torch.float32)
+
+    n1 = 40
+    kp0 = torch.zeros(1, MAX_KEYPOINTS, 2)
+    desc0 = torch.zeros(1, MAX_KEYPOINTS, d)
+    kp1 = torch.zeros(1, MAX_KEYPOINTS, 2)
+    desc1 = torch.zeros(1, MAX_KEYPOINTS, d)
+    kp1[0, :n1] = torch.rand(n1, 2, generator=generator) * size
+    desc1[0, :n1] = torch.nn.functional.normalize(
+        torch.randn(n1, d, generator=generator), dim=-1
+    )
+
+    with torch.no_grad():
+        matches0, matches1, mscores0, mscores1 = model(
+            kp0,
+            desc0,
+            torch.tensor([0], dtype=torch.int32),
+            kp1,
+            desc1,
+            torch.tensor([n1], dtype=torch.int32),
+        )
+
+    for tensor in (matches0, matches1, mscores0, mscores1):
+        assert torch.isfinite(tensor).all()
+    assert torch.all(matches0 == -1)
+    assert torch.all(matches1 == -1)
+    assert torch.all(mscores0 == 0)
+    # mscores1 is gated on mutual-nearest-neighbour only, not on
+    # filter_threshold, so a rejected match keeps an exp(very negative) score.
+    assert torch.all(mscores1 < 1e-6)
+
+
 def test_demo() -> None:
     """Run demo and verify it does not crash."""
     demo_main(is_test=True)

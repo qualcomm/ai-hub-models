@@ -14,6 +14,22 @@ diff --git a/lightglue/lightglue.py b/lightglue/lightglue.py
 index 0000000..0000000 100644
 --- a/lightglue/lightglue.py
 +++ b/lightglue/lightglue.py
+@@ -77,9 +77,13 @@ class LearnableFourierPositionalEncoding(nn.Module):
+     def forward(self, x: torch.Tensor) -> torch.Tensor:
+         """encode position vector"""
+         projected = self.Wr(x)
+         cosines, sines = torch.cos(projected), torch.sin(projected)
+-        emb = torch.stack([cosines, sines], 0).unsqueeze(-3)
+-        return emb.repeat_interleave(2, dim=-1)
++        # Begin Qualcomm modification
++        # repeat_interleave adds a temporary trailing axis, so running it before
++        # unsqueeze(-3) keeps the intermediate at rank 5 (QNN HTP's maximum).
++        emb = torch.stack([cosines, sines], 0).repeat_interleave(2, dim=-1)
++        return emb.unsqueeze(-3)
++        # End Qualcomm modification
+
+
+ class TokenConfidence(nn.Module):
 @@ -107,8 +107,10 @@ class Attention(nn.Module):
          self.has_sdp = hasattr(F, "scaled_dot_product_attention")
          if allow_flash and FlashCrossAttention:
@@ -24,10 +40,46 @@ index 0000000..0000000 100644
 +        # Removed: enable_flash_sdp is a process-wide CUDA backend flag that
 +        # would override other code's setting just by constructing this model.
 +        # End Qualcomm modification
- 
+
      def forward(self, q, k, v, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
          if q.shape[-2] == 0 or k.shape[-2] == 0:
-@@ -270,10 +272,19 @@
+@@ -128,7 +130,16 @@
+         elif self.has_sdp:
+             args = [x.contiguous() for x in [q, k, v]]
+             v = F.scaled_dot_product_attention(*args, attn_mask=mask)
+-            return v if mask is None else v.nan_to_num()
++            if mask is None:
++                return v
++            # Begin Qualcomm modification
++            # nan_to_num() lowers to an IsNan op the QNN HTP backend rejects
++            # on a quantized input. The only NaNs here come from query rows
++            # with every key masked out, so zero those rows from the mask
++            # directly instead of detecting NaN after the fact.
++            valid = mask.any(dim=-1, keepdim=True)
++            return torch.where(valid, v, torch.zeros_like(v))
++            # End Qualcomm modification
+         else:
+             s = q.shape[-1] ** -0.5
+             sim = torch.einsum("...id,...jd->...ij", q, k) * s
+@@ -223,7 +234,16 @@
+             m0 = torch.einsum("bhij, bhjd -> bhid", attn01, v1)
+             m1 = torch.einsum("bhji, bhjd -> bhid", attn10.transpose(-2, -1), v0)
+             if mask is not None:
+-                m0, m1 = m0.nan_to_num(), m1.nan_to_num()
++                # Begin Qualcomm modification
++                # nan_to_num() lowers to an IsNan op the QNN HTP backend
++                # rejects on a quantized input. m0/m1 rows are only NaN when
++                # every match for that position is masked out, so zero them
++                # directly from mask instead of detecting NaN after softmax.
++                valid0 = mask.any(dim=-1, keepdim=True)
++                valid1 = mask.any(dim=-2, keepdim=True).transpose(-1, -2)
++                m0 = torch.where(valid0, m0, torch.zeros_like(m0))
++                m1 = torch.where(valid1, m1, torch.zeros_like(m1))
++                # End Qualcomm modification
+         m0, m1 = self.map_(lambda t: t.transpose(1, 2).flatten(start_dim=-2), m0, m1)
+         m0, m1 = self.map_(self.to_out, m0, m1)
+         x0 = x0 + self.ffn(torch.cat([x0, m0], -1))
+@@ -271,10 +291,19 @@
      certainties = F.logsigmoid(z0) + F.logsigmoid(z1).transpose(1, 2)
      scores0 = F.log_softmax(sim, 2)
      scores1 = F.log_softmax(sim.transpose(-1, -2).contiguous(), 2).transpose(-1, -2)

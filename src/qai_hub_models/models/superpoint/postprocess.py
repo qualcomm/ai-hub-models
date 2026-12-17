@@ -17,11 +17,39 @@ from __future__ import annotations
 
 import cv2
 import torch
+import torch.nn.functional as F
 
 from qai_hub_models.models.superpoint.external_repos.superpoint.superpoint_pytorch import (
-    batched_nms,
     sample_descriptors,
 )
+
+
+def _max_pool_square(x: torch.Tensor, radius: int) -> torch.Tensor:
+    """Max over a ``(2*radius+1)**2`` window, applied as two 1-D passes.
+
+    Max is separable, so this is exactly equal to a single square window but
+    costs ``2*(2*radius+1)`` comparisons per pixel instead of ``(2*radius+1)**2``.
+    """
+    size = 2 * radius + 1
+    x = F.max_pool2d(x, kernel_size=(size, 1), stride=1, padding=(radius, 0))
+    return F.max_pool2d(x, kernel_size=(1, size), stride=1, padding=(0, radius))
+
+
+def batched_nms(scores: torch.Tensor, nms_radius: int) -> torch.Tensor:
+    """Bit-identical rewrite of upstream ``superpoint_pytorch.batched_nms``.
+
+    Dominates host-side postprocessing, so using ``_max_pool_square`` instead
+    of upstream's square-window form is what makes host extraction affordable.
+    """
+    assert nms_radius >= 0
+    zeros = torch.zeros_like(scores)
+    max_mask = scores == _max_pool_square(scores, nms_radius)
+    for _ in range(2):
+        supp_mask = _max_pool_square(max_mask.float(), nms_radius) > 0
+        supp_scores = torch.where(supp_mask, zeros, scores)
+        new_max_mask = supp_scores == _max_pool_square(supp_scores, nms_radius)
+        max_mask = max_mask | (new_max_mask & (~supp_mask))
+    return torch.where(max_mask, scores, zeros)
 
 
 def _select_top_k(

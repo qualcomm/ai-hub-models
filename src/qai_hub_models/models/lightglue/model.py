@@ -228,8 +228,8 @@ class LightGlue(BaseModel):
         mask0 = ar0 < num_keypoints0.view(b, 1, 1, 1)
         mask1 = ar1 < num_keypoints1.view(b, 1, 1, 1)
         # A fully-masked image (num_keypoints==0) makes a mask row all-False,
-        # which would NaN its softmax; relies on CrossBlock's nan_to_num call
-        # (external_repos/cvg_lightglue/lightglue/lightglue.py) to stay finite.
+        # which would NaN its softmax; relies on CrossBlock's torch.where
+        # zeroing (external_repos/cvg_lightglue_patches.diff) to stay finite.
 
         for i in range(self.conf.n_layers):
             desc0, desc1 = self.transformers[i](
@@ -354,7 +354,29 @@ class SuperPointLightGlue(WorkbenchModelCollection):
     Each component compiles/profiles independently on device; keypoint
     extraction (NMS/top-k/border-removal) and zero-padding between them stay
     host-side, orchestrated by LightGlueApp.
+
+    Precision resolves per component. mixed_with_float goes through
+    get_component_mixed_precision() below, which pins SuperPoint to float and
+    quantizes only LightGlue (w8a16). A bare precision instead applies
+    uniformly to every component, so w8a8 quantizes SuperPoint as well --
+    listable because SuperPoint's own manifest supports [float, w8a8]. Bare
+    w8a16 is left out because SuperPoint does not claim it.
+
+    The w8a8 accuracy numbers do not cover that SuperPoint: nothing in this
+    collection's eval path runs an on-device SuperPoint at any precision.
+    LightGlueApp.from_components keeps only the lightglue component and
+    LightGluePairDataset extracts with a host-side float SuperPoint, so the
+    numbers measure LightGlue-w8a8 fed by float features while the w8a8
+    SuperPoint artifact that ships beside it is unmeasured.
     """
+
+    def get_component_mixed_precision(
+        self, component_name: str, precision: Precision
+    ) -> Precision:
+        return {
+            "superpoint": Precision.float,
+            "lightglue": Precision.w8a16,
+        }[component_name]
 
     def __init__(self, superpoint: SuperPoint, lightglue: LightGlue) -> None:
         super().__init__({"superpoint": superpoint, "lightglue": lightglue})
