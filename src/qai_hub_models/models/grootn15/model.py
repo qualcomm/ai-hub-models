@@ -317,6 +317,11 @@ class GrootViT(LoadGrootMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"vit_embeds": TensorSpec()}
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class _GrootCachedExportMixin:
     """Mixin that overrides convert_to_hub_source_model to route through
@@ -560,6 +565,11 @@ class GrootLLMBackbone(LoadGrootMixin, BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return {"vlm_embeds": TensorSpec()}
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class GrootLLMBackboneQuantizable(
@@ -824,6 +834,11 @@ class GrootVLMProjection(LoadGrootMixin, BaseModel):
             **{f"vlm_proj_keys_{i}": TensorSpec() for i in range(n_blocks)},
             **{f"vlm_proj_values_{i}": TensorSpec() for i in range(n_blocks)},
         }
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class GrootVLMProjectionQuantizable(
@@ -1104,6 +1119,11 @@ class GrootDiT(LoadGrootMixin, BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return {"actions_out": TensorSpec()}
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class GrootDiTQuantizable(_GrootCachedExportMixin, AIMETOnnxQuantizableMixin, GrootDiT):

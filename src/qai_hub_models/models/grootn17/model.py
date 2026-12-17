@@ -422,6 +422,11 @@ class GrootViT(LoadGrootMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"image_embeds": TensorSpec(), "deepstack_features": TensorSpec()}
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class GrootLLMBackbone(LoadGrootMixin, BaseModel):
     """
@@ -502,6 +507,11 @@ class GrootLLMBackbone(LoadGrootMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"vlm_embeds": TensorSpec()}
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class GrootVLMProjection(LoadGrootMixin, BaseModel):
     """
@@ -575,6 +585,11 @@ class GrootVLMProjection(LoadGrootMixin, BaseModel):
             **{f"vlm_proj_keys_{i}": TensorSpec() for i in range(n_blocks)},
             **{f"vlm_proj_values_{i}": TensorSpec() for i in range(n_blocks)},
         }
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class GrootDiT(LoadGrootMixin, BaseModel):
@@ -757,6 +772,11 @@ class GrootDiT(LoadGrootMixin, BaseModel):
         device = next(self.parameters()).device
         inputs = [tensor.to(device) for tensor in _make_groot_export_inputs(input_spec)]
         return torch.jit.trace(self, inputs, check_trace=check_trace)
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 # Host preprocessing

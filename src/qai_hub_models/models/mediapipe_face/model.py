@@ -8,8 +8,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import torch
+from qai_hub.client import Device
 
-from qai_hub_models import Precision, SampleInputsType
+from qai_hub_models import Precision, SampleInputsType, TargetRuntime
 from qai_hub_models.models.mediapipe_face.dataset import HumanFacesDataset
 from qai_hub_models.models.templates.mediapipe.external_repos import EXTERNAL_REPO_PATHS
 from qai_hub_models.models.templates.mediapipe.external_repos.mediapipe.blazeface import (
@@ -347,6 +348,11 @@ class FaceDetector(BaseModel):
             return options
         return options + " --range_scheme min_max"
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class FaceLandmarkDetector(BaseModel):
     """
@@ -405,6 +411,11 @@ class FaceLandmarkDetector(BaseModel):
         self, input_spec: InputSpec | None = None
     ) -> SampleInputsType:
         return {"image": [load_numpy(LANDMARK_DETECTOR_SAMPLE_INPUTS_ADDRESS)]}
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class MediaPipeFace(WorkbenchModelCollection):

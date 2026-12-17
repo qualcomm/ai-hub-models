@@ -6,10 +6,11 @@
 from __future__ import annotations
 
 import torch
+from qai_hub.client import Device
 from transformers import AutoModelForDepthEstimation
 from typing_extensions import Self
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.corevision.image_processing import (
     normalize_image_torchvision,
 )
@@ -89,3 +90,8 @@ class DepthAnythingV2(DepthEstimationModel):
         if "--range_scheme" in options:
             return options
         return options + " --range_scheme min_max"
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

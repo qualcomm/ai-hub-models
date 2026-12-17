@@ -11,8 +11,10 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
+from qai_hub.client import Device
 from typing_extensions import Self
 
+from qai_hub_models import TargetRuntime
 from qai_hub_models.models.superpoint.dataset import (
     HPatchesDataset,
     get_sample_image_pair_paths,
@@ -183,3 +185,8 @@ class SuperPoint(BaseModel):
 
     def get_evaluator(self) -> HPatchesEvaluator:
         return HPatchesEvaluator()
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

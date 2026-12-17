@@ -6,9 +6,10 @@
 from __future__ import annotations
 
 import torch
+from qai_hub.client import Device
 from typing_extensions import Self
 
-from qai_hub_models import SampleInputsType
+from qai_hub_models import SampleInputsType, TargetRuntime
 from qai_hub_models.datasets.kitti_lidar_place_recognition import (
     KittiLidarPlaceRecognitionDataset,
 )
@@ -123,3 +124,8 @@ class OverlapTransformer(BaseModel):
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return NCLTLidarPlaceRecognitionDataset
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

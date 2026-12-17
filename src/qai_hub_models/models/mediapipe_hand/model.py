@@ -9,9 +9,10 @@ from collections.abc import Callable
 
 import numpy as np
 import torch
+from qai_hub.client import Device
 from typing_extensions import Self
 
-from qai_hub_models import SampleInputsType
+from qai_hub_models import SampleInputsType, TargetRuntime
 from qai_hub_models.models.templates.mediapipe.external_repos import EXTERNAL_REPO_PATHS
 from qai_hub_models.models.templates.mediapipe.external_repos.mediapipe.blazehand_landmark import (
     BlazeHandLandmark,
@@ -210,6 +211,11 @@ class HandDetector(BaseModel):
         )
         return {"image": [load_numpy(numpy_inputs)]}
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class HandLandmarkDetector(BaseModel):
     """
@@ -267,6 +273,11 @@ class HandLandmarkDetector(BaseModel):
             MODEL_ID, MODEL_ASSET_VERSION, "sample_landmark_inputs.npy"
         )
         return {"image": [load_numpy(numpy_inputs)]}
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class MediaPipeHand(WorkbenchModelCollection):

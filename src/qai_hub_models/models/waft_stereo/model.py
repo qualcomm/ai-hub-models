@@ -22,11 +22,11 @@ from aimet_onnx.quantsim import QuantizationSimModel as QuantSimOnnx
 from aimet_onnx.quantsim import load_encodings_to_sim
 from einops import rearrange
 from peft import PeftModel
-from qai_hub.client import DatasetEntries
+from qai_hub.client import DatasetEntries, Device
 from torch.utils.data import DataLoader
 from typing_extensions import Self
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.datasets import DatasetSplit, instantiate_dataset
 from qai_hub_models.models.templates.corevision.image_processing import (
     normalize_image_torchvision,
@@ -62,7 +62,9 @@ from qai_hub_models.utils.input_spec import (
     get_batch_size,
 )
 from qai_hub_models.utils.onnx.helpers import ONNXBundle, safe_torch_onnx_export
-from qai_hub_models.utils.qai_hub_helpers import make_hub_dataset_entries
+from qai_hub_models.utils.qai_hub_helpers import (
+    make_hub_dataset_entries,
+)
 from qai_hub_models.utils.quantization_aimet_onnx import (
     AIMETOnnxQuantizableMixin,
     aimet_quant_types,
@@ -369,6 +371,11 @@ class WaftStereoEncoder(BaseModel):
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return CocoStereoCalibrationDataset
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 def build_calibration_data(
     collection_model: WorkbenchModelCollection,
@@ -521,6 +528,11 @@ class WaftStereoClassification(BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return {"disparity": TensorSpec()}
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class WaftStereoClassificationQuantizable(  # type: ignore[misc]
     AIMETOnnxQuantizableMixin, WaftStereoClassification
@@ -643,6 +655,11 @@ class WaftStereoRegression(BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return {"disparity": TensorSpec()}
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class WaftStereo(WorkbenchModelCollection):

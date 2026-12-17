@@ -293,6 +293,11 @@ class Pi05PaliGemmaVision(LoadPolicyMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return self.get_output_spec_static()
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class _Pi05CachedExportMixin:
     """Mixin that overrides convert_to_hub_source_model to route through
@@ -759,6 +764,11 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
                 skip_zip=False,
             )
         )
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class Pi05ActionExpert(LoadPolicyMixin, BaseModel):
@@ -1314,6 +1324,11 @@ class Pi05ActionExpert(LoadPolicyMixin, BaseModel):
     def get_output_spec(self) -> OutputSpec:
         return self.get_output_spec_static()
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class Pi05PaliGemmaBackboneBase(LoadPolicyMixin, BaseModel):
     """
@@ -1549,6 +1564,11 @@ class Pi05PaliGemmaBackboneBase(LoadPolicyMixin, BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return self.get_output_spec_static((0, 6))
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class Pi05PaliGemmaBackbone(Pi05PaliGemmaBackboneBase):

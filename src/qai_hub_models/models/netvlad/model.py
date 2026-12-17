@@ -12,10 +12,11 @@ from collections.abc import Sequence
 import torch
 import torch.nn.functional as F
 import torchvision.models as tv_models
+from qai_hub.client import Device
 from torch import nn
 from typing_extensions import Self
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.netvlad.dataset import TinyTokyoTimeMachineDataset
 from qai_hub_models.models.netvlad.evaluator import PlaceRecognitionEvaluator
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
@@ -243,3 +244,8 @@ class NetVLAD(BaseModel):
 
     def get_hub_litemp_percentage(self, precision: Precision) -> float | None:
         return 5.0
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

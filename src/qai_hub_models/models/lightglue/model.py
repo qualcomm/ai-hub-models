@@ -342,6 +342,11 @@ class LightGlue(BaseModel):
             "mscores1": TensorSpec(shape=(1, k), dtype="float32"),
         }
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class SuperPointLightGlue(WorkbenchModelCollection):
     """Collection of SuperPoint (feature extraction) and LightGlue (matching).

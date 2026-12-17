@@ -8,11 +8,12 @@ from __future__ import annotations
 from typing import cast
 
 import torch
+from qai_hub.client import Device
 from typing_extensions import Self
 from ultralytics.models import YOLO as ultralytics_YOLO
 from ultralytics.nn.tasks import DetectionModel
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.tensor_spec import TensorSpec
 from qai_hub_models.models.templates.detection.detection_evaluator import (
     DetectionEvaluator,
@@ -147,3 +148,8 @@ class YoloV8Detector(Yolo):
         return DetectionEvaluator(
             image_height, image_width, score_threshold=0.001, nms_iou_threshold=0.7
         )
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

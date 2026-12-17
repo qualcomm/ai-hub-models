@@ -6,10 +6,11 @@
 from __future__ import annotations
 
 import torch
+from qai_hub.client import Device
 from torch import nn
 from typing_extensions import Self
 
-from qai_hub_models import SampleInputsType
+from qai_hub_models import SampleInputsType, TargetRuntime
 from qai_hub_models.datasets.coco.coco_person_keypoints import (
     CocoDetectorKeypointsDataset,
 )
@@ -87,6 +88,11 @@ class RTMDetPersonDetector(RTMDet):
                 apply_runtime_channel_reordering=True,
             )
         }
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 _HRNET_REPO_ROOT = EXTERNAL_REPO_PATHS["hrnet"]
@@ -191,6 +197,11 @@ class PoseEstimator(BaseModel):
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return CocoDetectorKeypointsDataset
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class HRNetPose(WorkbenchModelCollection):

@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from typing import cast
 
+from qai_hub.client import Device
 from typing_extensions import Self
 from ultralytics.models import YOLO as ultralytics_YOLO
 from ultralytics.nn.tasks import SegmentationModel
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.ultralytics.segmentation_model import (
     UltralyticsMulticlassSegmentor,
 )
@@ -52,3 +53,8 @@ class YoloV8Segmentor(UltralyticsMulticlassSegmentor, YoloSegEvalMixin):
         if "--range_scheme" in options:
             return options
         return options + " --range_scheme min_max"
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

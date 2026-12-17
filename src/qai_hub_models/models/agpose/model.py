@@ -336,6 +336,11 @@ class AGPoseBackbone(BaseModel):
             "rgb": [golden["rgb"]],
         }
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
+
 
 class AGPoseRotationHead(BaseModel):
     """
@@ -447,6 +452,11 @@ class AGPoseRotationHead(BaseModel):
                 description="Predicted object size (metres)",
             ),
         }
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"
 
 
 class AGPoseCollection(WorkbenchModelCollection):
