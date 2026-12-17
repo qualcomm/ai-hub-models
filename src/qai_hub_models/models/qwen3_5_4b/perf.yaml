@@ -1,93 +1,124 @@
 performance_metrics:
 - component: Qwen3.5-4B
+  device: Arduino VENTUNO Q
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 26.039433
+    tokens_per_second: 3.361361
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 29.601524
+    tokens_per_second: 6.416953
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 18.831976
+    tokens_per_second: 2.476544
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 20.739674
+    tokens_per_second: 2.740785
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1448.660537
+    tokens_per_second: 13.117512
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1334.468558
+    tokens_per_second: 15.181259
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.13.0
+- component: Qwen3.5-4B
   device: Dragonwing IQ-9075 EVK
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 64.387186
-    tokens_per_second: 10.961629
+    prefill_tokens_per_second: 64.408928
+    tokens_per_second: 10.992484
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 71.092403
-    tokens_per_second: 15.188537
+    prefill_tokens_per_second: 70.933672
+    tokens_per_second: 15.186609
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 51.899533
-    tokens_per_second: 6.300573
+    prefill_tokens_per_second: 51.894344
+    tokens_per_second: 6.34006
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 57.150817
-    tokens_per_second: 6.958594
+    prefill_tokens_per_second: 57.132332
+    tokens_per_second: 7.012862
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 624.880906
-    tokens_per_second: 13.880676
+    prefill_tokens_per_second: 2221.960903
+    tokens_per_second: 19.177831
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 627.12717
-    tokens_per_second: 14.846355
+    prefill_tokens_per_second: 1709.120204
+    tokens_per_second: 20.178154
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
-    geniex: v0.12.2
+    geniex: v0.13.0
 - component: Qwen3.5-4B
   device: Dragonwing IQ-X7181
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 189.536433
-    tokens_per_second: 22.919898
+    prefill_tokens_per_second: 133.407537
+    tokens_per_second: 17.710228
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 205.959746
-    tokens_per_second: 25.670949
+    prefill_tokens_per_second: 180.196414
+    tokens_per_second: 26.162531
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 180.934542
-    tokens_per_second: 13.643674
+    prefill_tokens_per_second: 170.837203
+    tokens_per_second: 15.289271
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 212.295914
-    tokens_per_second: 16.580912
+    prefill_tokens_per_second: 221.267621
+    tokens_per_second: 16.392657
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 831.859724
-    tokens_per_second: 16.416952
+    prefill_tokens_per_second: 1290.240766
+    tokens_per_second: 16.301519
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 819.19301
-    tokens_per_second: 17.603
+    prefill_tokens_per_second: 1207.581347
+    tokens_per_second: 17.664375
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
-    geniex: v0.12.2
+    geniex: v0.13.0
 - component: Qwen3.5-4B
   device: Dragonwing Q-8750
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 67.576601
-    tokens_per_second: 11.99525
+    prefill_tokens_per_second: 69.855406
+    tokens_per_second: 11.646438
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 88.209573
-    tokens_per_second: 19.735961
+    prefill_tokens_per_second: 105.449371
+    tokens_per_second: 19.497183
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 146.534079
-    tokens_per_second: 14.083745
+    prefill_tokens_per_second: 148.460551
+    tokens_per_second: 13.802937
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 216.735723
-    tokens_per_second: 17.808341
+    prefill_tokens_per_second: 227.419575
+    tokens_per_second: 17.942324
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 2421.92526
-    tokens_per_second: 18.945861
+    prefill_tokens_per_second: 2435.933955
+    tokens_per_second: 18.867677
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 2493.506494
-    tokens_per_second: 20.532208
+    prefill_tokens_per_second: 2459.835499
+    tokens_per_second: 20.377636
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
@@ -97,28 +128,28 @@ performance_metrics:
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 67.576601
-    tokens_per_second: 11.99525
+    prefill_tokens_per_second: 69.855406
+    tokens_per_second: 11.646438
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 88.209573
-    tokens_per_second: 19.735961
+    prefill_tokens_per_second: 105.449371
+    tokens_per_second: 19.497183
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 146.534079
-    tokens_per_second: 14.083745
+    prefill_tokens_per_second: 148.460551
+    tokens_per_second: 13.802937
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 216.735723
-    tokens_per_second: 17.808341
+    prefill_tokens_per_second: 227.419575
+    tokens_per_second: 17.942324
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 2421.92526
-    tokens_per_second: 18.945861
+    prefill_tokens_per_second: 2435.933955
+    tokens_per_second: 18.867677
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 2493.506494
-    tokens_per_second: 20.532208
+    prefill_tokens_per_second: 2459.835499
+    tokens_per_second: 20.377636
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
@@ -128,28 +159,28 @@ performance_metrics:
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 87.500989
-    tokens_per_second: 13.705972
+    prefill_tokens_per_second: 89.332815
+    tokens_per_second: 13.464337
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 134.159392
-    tokens_per_second: 20.076605
+    prefill_tokens_per_second: 128.252743
+    tokens_per_second: 19.717999
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 186.490932
-    tokens_per_second: 15.217186
+    prefill_tokens_per_second: 185.408501
+    tokens_per_second: 15.271955
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 250.523392
-    tokens_per_second: 18.331661
+    prefill_tokens_per_second: 252.333925
+    tokens_per_second: 18.354504
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 3392.998691
-    tokens_per_second: 21.874299
+    prefill_tokens_per_second: 3202.285502
+    tokens_per_second: 21.249409
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 3267.528931
-    tokens_per_second: 23.233138
+    prefill_tokens_per_second: 3109.865725
+    tokens_per_second: 23.189414
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
@@ -159,69 +190,42 @@ performance_metrics:
   llm_metrics:
   - context_length: 4096
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 189.536433
-    tokens_per_second: 22.919898
+    prefill_tokens_per_second: 133.407537
+    tokens_per_second: 17.710228
   - context_length: 512
     desired_compute_unit: cpu
-    prefill_tokens_per_second: 205.959746
-    tokens_per_second: 25.670949
+    prefill_tokens_per_second: 180.196414
+    tokens_per_second: 26.162531
   - context_length: 4096
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 180.934542
-    tokens_per_second: 13.643674
+    prefill_tokens_per_second: 170.837203
+    tokens_per_second: 15.289271
   - context_length: 512
     desired_compute_unit: gpu
-    prefill_tokens_per_second: 212.295914
-    tokens_per_second: 16.580912
+    prefill_tokens_per_second: 221.267621
+    tokens_per_second: 16.392657
   - context_length: 4096
     desired_compute_unit: npu
-    prefill_tokens_per_second: 831.859724
-    tokens_per_second: 16.416952
+    prefill_tokens_per_second: 1290.240766
+    tokens_per_second: 16.301519
   - context_length: 512
     desired_compute_unit: npu
-    prefill_tokens_per_second: 819.19301
-    tokens_per_second: 17.603
+    prefill_tokens_per_second: 1207.581347
+    tokens_per_second: 17.664375
   precision: PRECISION_Q4_0
   runtime: RUNTIME_GENIEX_LLAMACPP
   tool_versions:
-    geniex: v0.12.2
-- component: Qwen3.5-4B
-  device: Snapdragon X2 Elite CRD
-  llm_metrics:
-  - context_length: 4096
-    desired_compute_unit: cpu
-    prefill_tokens_per_second: 402.087857
-    tokens_per_second: 29.37212
-  - context_length: 512
-    desired_compute_unit: cpu
-    prefill_tokens_per_second: 470.453902
-    tokens_per_second: 33.770334
-  - context_length: 4096
-    desired_compute_unit: gpu
-    prefill_tokens_per_second: 436.071318
-    tokens_per_second: 24.96334
-  - context_length: 512
-    desired_compute_unit: gpu
-    prefill_tokens_per_second: 448.823591
-    tokens_per_second: 26.667589
-  - context_length: 4096
-    desired_compute_unit: npu
-    prefill_tokens_per_second: 2121.942155
-    tokens_per_second: 30.620779
-  - context_length: 512
-    desired_compute_unit: npu
-    prefill_tokens_per_second: 2067.695489
-    tokens_per_second: 33.122274
-  precision: PRECISION_Q4_0
-  runtime: RUNTIME_GENIEX_LLAMACPP
-  tool_versions:
-    geniex: v0.12.2
+    geniex: v0.13.0
 supported_chipsets:
 - qualcomm-snapdragon-8-elite-gen5-for-galaxy
+- qualcomm-snapdragon-8-elite-for-galaxy
 - qualcomm-snapdragon-x2-elite
 - qualcomm-snapdragon-x-elite
 - qualcomm-snapdragon-x-plus-8-core
+- qualcomm-qcs8275
+- qualcomm-qcs5121
 - qualcomm-qcs7181
+- qualcomm-qcs8750
 - qualcomm-qcs9075
 supported_devices:
 - Samsung Galaxy S26
@@ -230,3 +234,7 @@ supported_devices:
 - Snapdragon X2 Elite CRD
 - Dragonwing IQ-9075 EVK
 - Snapdragon X Plus 8-Core CRD
+- Dragonwing IQ-X5121
+- Samsung Galaxy S25
+- Dragonwing Q-8750
+- Arduino VENTUNO Q
