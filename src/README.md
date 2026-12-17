@@ -484,7 +484,6 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [OpusMT-Ja-En](https://aihub.qualcomm.com/models/opus_mt_ja_en) | `qai_hub_models.models.opus_mt_ja_en` |
 | [OpusMT-Ko-En](https://aihub.qualcomm.com/models/opus_mt_ko_en) | `qai_hub_models.models.opus_mt_ko_en` |
 | [OpusMT-Zh-En](https://aihub.qualcomm.com/models/opus_mt_zh_en) | `qai_hub_models.models.opus_mt_zh_en` |
-| [Pi0.5](https://aihub.qualcomm.com/models/pi05) | `qai_hub_models.models.pi05` |
 | [Qwen3-Embedding-0.6B](https://aihub.qualcomm.com/models/qwen3_embedding_0_6b) | `qai_hub_models.models.qwen3_embedding_0_6b` |
 | [SigLIP2](https://aihub.qualcomm.com/models/siglip2) | `qai_hub_models.models.siglip2` |
 | [TrOCR](https://aihub.qualcomm.com/models/trocr) | `qai_hub_models.models.trocr` |

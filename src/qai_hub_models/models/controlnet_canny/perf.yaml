@@ -369,43 +369,6 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: controlnet
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 10
-      min: 2
-    inference_time_milliseconds: 52.854
-    layer_counts:
-      npu: 677
-      total: 677
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: j5wlnl6jp
-    status: Passed
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  tool_versions:
-    qairt: 2.50.0.260828221209
-- component: controlnet
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 44
-      min: 32
-    inference_time_milliseconds: 54.069
-    layer_counts:
-      npu: 677
-      total: 677
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: j5m0y94wg
-    status: Passed
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  tool_versions:
-    onnx_runtime: 1.30.0
-    qairt: 2.50.0.260828221209
-- component: controlnet
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -1070,43 +1033,6 @@ performance_metrics:
   tool_versions:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
-- component: text_encoder
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 8
-      min: 0
-    inference_time_milliseconds: 2.201
-    layer_counts:
-      npu: 449
-      total: 449
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: j5wlnl6zp
-    status: Passed
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  tool_versions:
-    qairt: 2.50.0.260828221209
-- component: text_encoder
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 10
-      min: 0
-    inference_time_milliseconds: 2.18
-    layer_counts:
-      npu: 449
-      total: 449
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jg9zeo8lp
-    status: Passed
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  tool_versions:
-    onnx_runtime: 1.30.0
-    qairt: 2.50.0.260828221209
 - component: text_encoder
   device: Samsung Galaxy S25
   metrics:
@@ -1773,43 +1699,6 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: unet
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 23
-      min: 15
-    inference_time_milliseconds: 76.576
-    layer_counts:
-      npu: 3668
-      total: 3668
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jg9zeznqp
-    status: Passed
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  tool_versions:
-    qairt: 2.50.0.260828221209
-- component: unet
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 26
-      min: 13
-    inference_time_milliseconds: 76.948
-    layer_counts:
-      npu: 3668
-      total: 3668
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: j57e3o6lp
-    status: Passed
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  tool_versions:
-    onnx_runtime: 1.30.0
-    qairt: 2.50.0.260828221209
-- component: unet
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -2475,43 +2364,6 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: vae
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 8
-      min: 1
-    inference_time_milliseconds: 151.325
-    layer_counts:
-      npu: 172
-      total: 172
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jp1nxnzkg
-    status: Passed
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  tool_versions:
-    qairt: 2.50.0.260828221209
-- component: vae
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 11
-      min: 3
-    inference_time_milliseconds: 152.848
-    layer_counts:
-      npu: 172
-      total: 172
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16
-  profile_job:
-    id: jpxl20m1p
-    status: Passed
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  tool_versions:
-    onnx_runtime: 1.30.0
-    qairt: 2.50.0.260828221209
-- component: vae
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -2813,7 +2665,6 @@ supported_chipsets:
 - qualcomm-snapdragon-x2-elite
 - qualcomm-snapdragon-x-elite
 - qualcomm-snapdragon-x-plus-8-core
-- qualcomm-snapdragon-8gen3
 - qualcomm-qcs8275
 - qualcomm-qcs8550-proxy
 - qualcomm-sa8775p
@@ -2842,9 +2693,6 @@ supported_devices:
 - Dragonwing IQ-X7181
 - Snapdragon X Plus 8-Core CRD
 - Dragonwing IQ-X5121
-- Samsung Galaxy S24
-- Samsung Galaxy S24 Ultra
-- Samsung Galaxy S24+
 - Arduino VENTUNO Q
 - QCS8550 (Proxy)
 - SA8775P ADP

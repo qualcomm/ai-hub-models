@@ -240,43 +240,6 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: CenterNet-3D
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 11
-      min: 3
-    inference_time_milliseconds: 549.837
-    layer_counts:
-      npu: 1244
-      total: 1244
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16_MIXED_FP16
-  profile_job:
-    id: jgj3nznvp
-    status: Passed
-  runtime: RUNTIME_QNN_CONTEXT_BINARY
-  tool_versions:
-    qairt: 2.50.0.260828221209
-- component: CenterNet-3D
-  device: Samsung Galaxy S24
-  metrics:
-    estimated_peak_memory_range_mb:
-      max: 11
-      min: 4
-    inference_time_milliseconds: 545.034
-    layer_counts:
-      npu: 1244
-      total: 1244
-    primary_compute_unit: NPU
-  precision: PRECISION_W8A16_MIXED_FP16
-  profile_job:
-    id: jgod6k0q5
-    status: Passed
-  runtime: RUNTIME_PRECOMPILED_QNN_ONNX
-  tool_versions:
-    onnx_runtime: 1.30.0
-    qairt: 2.50.0.260828221209
-- component: CenterNet-3D
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -541,7 +504,6 @@ supported_chipsets:
 - qualcomm-snapdragon-x2-elite
 - qualcomm-snapdragon-x-elite
 - qualcomm-snapdragon-x-plus-8-core
-- qualcomm-snapdragon-8gen3
 - qualcomm-snapdragon-8gen1
 - qualcomm-qcs8275
 - qualcomm-qcs8550-proxy
@@ -566,9 +528,6 @@ supported_devices:
 - Dragonwing IQ-X7181
 - Snapdragon X Plus 8-Core CRD
 - Dragonwing IQ-X5121
-- Samsung Galaxy S24
-- Samsung Galaxy S24 Ultra
-- Samsung Galaxy S24+
 - Samsung Galaxy S22 5G
 - Snapdragon XR2 Gen 2
 - Samsung Galaxy S22 Ultra 5G
