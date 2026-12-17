@@ -30,6 +30,7 @@ from qai_hub_models import (
     TargetRuntime,
 )
 from qai_hub_models.utils.asset_loaders import qaihm_temp_dir
+from qai_hub_models.utils.device import get_htp_core_count, resolve_hub_device
 from qai_hub_models.utils.export.result import (
     ComponentGroup,
     MultiGraphComponentGroup,
@@ -647,8 +648,84 @@ def build_compile_options(
     return compile_options
 
 
+_CONTEXT_GRAPHS_KEY = "context_enable_graphs"
 _HTP_NUM_CORES_KEY = "default_graph_htp_num_cores"
 _HTP_NUM_CORES_RE = re.compile(rf"\b{_HTP_NUM_CORES_KEY}=(\d+)")
+_QNN_OPTIONS = "--qnn_options"
+
+
+def _parse_sub_options(
+    options: str, flag: str
+) -> tuple[list[re.Match[str]], dict[str, str]]:
+    """The ``flag`` entries in ``options``, and their sub-options by key (the first value of a repeated key wins)."""
+    matches = list(re.finditer(rf"{re.escape(flag)}(?:\s+|=)(\S+)", options))
+    sub_options: dict[str, str] = {}
+    for match in matches:
+        for sub_option in match.group(1).split(";"):
+            if sub_option:
+                sub_options.setdefault(sub_option.split("=", 1)[0], sub_option)
+    return matches, sub_options
+
+
+def _replace_sub_options(
+    options: str,
+    flag: str,
+    matches: list[re.Match[str]],
+    sub_options: dict[str, str],
+) -> str:
+    """``options`` with its ``flag`` entries replaced by one entry holding ``sub_options`` (none if empty)."""
+    merged = f"{flag} {';'.join(sub_options.values())}" if sub_options else ""
+    # Put the merged flag where the first one was and drop the others, keeping the rest.
+    pieces: list[str] = []
+    last_end = 0
+    for i, match in enumerate(matches):
+        before = options[last_end : match.start()]
+        pieces.extend([before, merged] if i == 0 and merged else [before.rstrip()])
+        last_end = match.end()
+    pieces.append(options[last_end:])
+    return "".join(pieces)
+
+
+def combine_sub_options(options: str, flag: str) -> str:
+    """
+    Merge repeated ``flag`` arguments into a single one.
+
+    Some Workbench flags (``--qnn_options``, ``--onnx_options``, ``--tflite_options``)
+    take a ``;``-separated list of ``key=value`` settings and need them all in one
+    flag. We build the option string in pieces (the caller's options, then the
+    model's, then the context graph), so the same flag can appear more than once:
+
+        --qnn_options a=1 --foo --qnn_options b=2   ->   --qnn_options a=1;b=2 --foo
+
+    If a key appears twice, the first value wins. The caller's options come first in
+    the string, so they override anything we add after them.
+    """
+    matches, sub_options = _parse_sub_options(options, flag)
+    if len(matches) < 2:
+        return options
+    return _replace_sub_options(options, flag, matches, sub_options)
+
+
+def limit_htp_num_cores(options: str, device: Device) -> str:
+    """Lower the ``--qnn_options`` HTP core count to ``device``'s if it is higher, and leave it out at one (Workbench's default)."""
+    matches, sub_options = _parse_sub_options(options, _QNN_OPTIONS)
+    if _HTP_NUM_CORES_KEY not in sub_options:
+        return options
+    if not device.attributes:
+        device = resolve_hub_device(name=device.name, os=device.os)
+    cores = min(
+        int(sub_options[_HTP_NUM_CORES_KEY].split("=", 1)[1]),
+        get_htp_core_count(device),
+    )
+    if cores > 1:
+        sub_options[_HTP_NUM_CORES_KEY] = f"{_HTP_NUM_CORES_KEY}={cores}"
+    else:
+        del sub_options[_HTP_NUM_CORES_KEY]
+    return _replace_sub_options(options, _QNN_OPTIONS, matches, sub_options)
+
+
+def _finalize_qnn_options(options: str, device: Device) -> str:
+    return limit_htp_num_cores(combine_sub_options(options, _QNN_OPTIONS), device)
 
 
 def build_link_options(
@@ -658,7 +735,8 @@ def build_link_options(
 ) -> str:
     if QAIRTVersion.HUB_FLAG not in other_link_options:
         other_link_options += f" {target_runtime.default_qairt_version.hub_option}"
-    return other_link_options
+    # The caller's options may carry their own --qnn_options flag; merge ours into it.
+    return _finalize_qnn_options(other_link_options, device)
 
 
 def build_inference_options(
@@ -675,9 +753,10 @@ def build_inference_options(
                 "Cannot specify a context binary graph name if the target is not precompiled QAIRT."
             )
         other_inference_options += (
-            f" --qnn_options context_enable_graphs={context_graph_name}"
+            f" --qnn_options {_CONTEXT_GRAPHS_KEY}={context_graph_name}"
         )
-    return other_inference_options
+    # The caller's options may carry their own --qnn_options flag; merge ours into it.
+    return _finalize_qnn_options(other_inference_options, device)
 
 
 def get_htp_num_cores(job_options: str) -> int:

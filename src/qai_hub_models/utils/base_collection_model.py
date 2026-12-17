@@ -14,6 +14,7 @@ from typing import Any, Generic, TypeVar, cast
 from qai_hub.client import Device
 
 from qai_hub_models import (
+    InferenceEngine,
     Precision,
     SampleInputsType,
     TargetRuntime,
@@ -146,6 +147,17 @@ class CollectionModel(ABC, FromPretrainedProtocol):
             context_graph_name,
         )
 
+    def get_component_hub_qairt_prepare_options(
+        self, component_name: str, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        """
+        QAIRT options for preparing a component to run on ``device``.
+
+        They go to the component's link job (off-device prepare) for AOT runtimes,
+        and to its inference job (on-device prepare) for the other QAIRT runtimes.
+        """
+        return ""
+
     def get_component_hub_link_options(
         self,
         component_name: str,
@@ -154,11 +166,11 @@ class CollectionModel(ABC, FromPretrainedProtocol):
         other_link_options: str = "",
     ) -> str:
         """Return AI Hub link option string for a component."""
-        return build_link_options(
-            target_runtime,
-            device,
-            other_link_options,
-        )
+        if prepare_options := self.get_component_hub_qairt_prepare_options(
+            component_name, target_runtime, device
+        ):
+            other_link_options += f" {prepare_options}"
+        return build_link_options(target_runtime, device, other_link_options)
 
     def get_component_hub_inference_options(
         self,
@@ -169,8 +181,23 @@ class CollectionModel(ABC, FromPretrainedProtocol):
         context_graph_name: str | None = None,
     ) -> str:
         """Return AI Hub inference option string for a component."""
+        # AOT runtimes are prepared in the link job (off-device). The others are
+        # prepared in the inference job (on-device), where only QAIRT takes the options.
+        if (
+            not target_runtime.is_aot_compiled
+            and target_runtime.inference_engine == InferenceEngine.QNN
+            and (
+                prepare_options := self.get_component_hub_qairt_prepare_options(
+                    component_name, target_runtime, device
+                )
+            )
+        ):
+            other_inference_options += f" {prepare_options}"
         return build_inference_options(
-            target_runtime, device, context_graph_name, other_inference_options
+            target_runtime,
+            device,
+            context_graph_name,
+            other_inference_options=other_inference_options,
         )
 
     def get_component_sample_inputs(
@@ -436,6 +463,15 @@ class WorkbenchModelCollection(
             context_graph_name = self.get_component_context_graph_name(component_name)
         return self.components[component_name].get_hub_compile_options(
             target_runtime, precision, other_compile_options, device, context_graph_name
+        )
+
+    def get_component_hub_qairt_prepare_options(
+        self, component_name: str, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        raise NotImplementedError(
+            f"{type(self).__name__} takes each component's QAIRT prepare options "
+            "from the component model, not from the collection. Override "
+            "get_hub_qairt_prepare_options on the component model instead."
         )
 
     def get_component_hub_link_options(

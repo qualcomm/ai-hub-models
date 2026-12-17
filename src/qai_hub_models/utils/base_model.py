@@ -17,6 +17,7 @@ from qai_hub.client import Device
 from typing_extensions import Self
 
 from qai_hub_models import (
+    InferenceEngine,
     Precision,
     SampleInputsType,
     TargetRuntime,
@@ -203,6 +204,22 @@ class WorkbenchModel(ABC, FromPretrainedProtocol, EvaluatableModelProtocol):
             other_compile_options,
         )
 
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        """
+        QAIRT options for preparing the model to run on ``device``.
+
+        They go to the link job (off-device prepare) for AOT runtimes, and to the
+        inference job (on-device prepare) for the other QAIRT runtimes.
+
+        The result is appended to the other options, e.g.
+        ``"--qnn_options default_graph_htp_num_cores=4"``. If ``device`` has fewer
+        HTP cores than that, the count is lowered to the device's automatically, so
+        it is safe to ask for more cores than some devices have.
+        """
+        return ""
+
     def get_hub_link_options(
         self,
         target_runtime: TargetRuntime,
@@ -210,6 +227,10 @@ class WorkbenchModel(ABC, FromPretrainedProtocol, EvaluatableModelProtocol):
         other_link_options: str = "",
     ) -> str:
         """AI Hub Workbench link options recommended for the model."""
+        if prepare_options := self.get_hub_qairt_prepare_options(
+            target_runtime, device
+        ):
+            other_link_options += f" {prepare_options}"
         return build_link_options(target_runtime, device, other_link_options)
 
     def get_hub_inference_options(
@@ -220,8 +241,23 @@ class WorkbenchModel(ABC, FromPretrainedProtocol, EvaluatableModelProtocol):
         context_graph_name: str | None = None,
     ) -> str:
         """AI Hub Workbench inference options recommended for the model."""
+        # AOT runtimes are prepared in the link job (off-device). The others are
+        # prepared in the inference job (on-device), where only QAIRT takes the options.
+        if (
+            not target_runtime.is_aot_compiled
+            and target_runtime.inference_engine == InferenceEngine.QNN
+            and (
+                prepare_options := self.get_hub_qairt_prepare_options(
+                    target_runtime, device
+                )
+            )
+        ):
+            other_inference_options += f" {prepare_options}"
         return build_inference_options(
-            target_runtime, device, context_graph_name, other_inference_options
+            target_runtime,
+            device,
+            context_graph_name,
+            other_inference_options,
         )
 
     def sample_inputs(
