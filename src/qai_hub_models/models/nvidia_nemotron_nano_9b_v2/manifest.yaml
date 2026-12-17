@@ -1,0 +1,44 @@
+description: NVIDIA-Nemotron-Nano-9B-v2 is a reasoning and chat language model from NVIDIA trained from scratch. It uses a hybrid architecture made mostly of Mamba-2 and MLP layers with four attention layers, and its reasoning traces can be switched on or off through the system prompt. This model card uses the bartowski Q4_0 GGUF conversion for GenieX llama.cpp.
+domain: MODEL_DOMAIN_GENERATIVE_AI
+headline: Hybrid Mamba-Transformer reasoning model from NVIDIA with controllable thinking.
+id: nvidia_nemotron_nano_9b_v2
+license_type: MODEL_LICENSE_NVIDIA_OPEN_MODEL
+license_url: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license
+model_type_llm: true
+name: NVIDIA-Nemotron-Nano-9B-v2
+orchestrator_runtimes:
+- RUNTIME_GENIEX_LLAMACPP
+research_paper: https://arxiv.org/abs/2508.14444
+research_paper_title: 'NVIDIA Nemotron Nano 2: An Accurate and Efficient Hybrid Mamba-Transformer Reasoning Model'
+runtime_technical_details:
+- runtime: RUNTIME_GENIEX_LLAMACPP
+  technical_details:
+  - key: Model Size
+    string_value: 4.97 GB
+  - key: Quantization Type
+    string_value: Q4_0 (GGUF)
+  - key: Supported Input Modalities
+    string_value: text
+  - key: Supported Output Modalities
+    string_value: text
+  - key: model_infer_id
+    string_value: bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF
+skip_example_usage: true
+source_repo: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2
+supported_precisions:
+- PRECISION_Q4_0
+tags:
+- MODEL_TAG_LLM
+- MODEL_TAG_GENERATIVE_AI
+technical_details:
+- key: Context length
+  string_value: 128K tokens
+- key: Model architecture
+  string_value: Mamba-2 and MLP hybrid with four attention layers (Nemotron-H).
+- key: Number of parameters
+  string_value: 9B
+- key: Response Rate
+  string_value: Rate of response generation after the first response token.
+- key: Supported languages
+  string_value: English, German, Spanish, French, Italian, Japanese
+use_case: MODEL_USE_CASE_TEXT_GENERATION
