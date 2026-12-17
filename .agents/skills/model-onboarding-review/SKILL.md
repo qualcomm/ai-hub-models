@@ -202,6 +202,22 @@ Every statement in the manifest must be true for what this PR ships. Check each 
 **Other fields**
 - The benchmark entry is complete, comes from a real measurement, and agrees with the dataset and evaluator.
 - The declared dependencies match what the code uses.
+
+**Folder dependencies**
+
+`qai-hub-models install <id>` installs only the folders a manifest declares, then the folders those declare, and so on. An import of an undeclared folder works in a dev checkout but fails with `ImportError` in a clean install. Check every model, template and dataset folder the PR adds or changes, including the imports of its `model.py`, `app.py`, `demo.py`, `test.py`, datasets, evaluators, and any import inside a function.
+
+- Grep the folder for imports from `qai_hub_models.models.<x>`, `qai_hub_models.models.templates.<x>` and `qai_hub_models.datasets.<x>`. Every `<x>` must appear in that folder's own `manifest.yaml`:
+  - another model folder: `models:`.
+  - a template folder: `templates:`.
+  - a dataset folder: `datasets:`.
+- Shared evaluators and datasets live inside a template or dataset folder, so importing them needs the entry for that folder (for example, importing `templates/detection/detection_evaluator.py` needs `detection` under `templates:`).
+- This applies to template and dataset folders too. A `templates/<name>/` or `datasets/<name>/` file that imports another template or dataset needs `templates:` or `datasets:` in its own `manifest.yaml`, which the PR may need to create.
+- Template and dataset manifests can't declare `models:`, because the installer ignores it (`_load_deps` in `src/qai_hub_models/cli/install.py`). So a template or dataset that imports from a model folder is a finding by itself. The fix is to move the shared code into a template or dataset.
+- Only direct imports count. A dependency's own dependencies belong in its own manifest. Imports from the folder itself, from `qai_hub_models.utils` and from other shared packages outside these three roots need no entry.
+- Also flag the reverse: a declared entry that nothing in the folder imports, or a name that isn't an existing folder.
+
+Quote the import line and the manifest field. An undeclared dependency is always `high`. A misspelled entry, or any name that isn't an existing folder, is also `high`, because `build_install_order` rejects it and the dependency check fails. An unused entry is also `high`.
 - Defaults describe the variant that was actually tested.
 - Status, flags and disabled paths each have a stated reason and match similar models.
 - The source and paper links are correct and point to the right project.
@@ -209,13 +225,24 @@ Every statement in the manifest must be true for what this PR ships. Check each 
 ### Lens I: Structure and reuse
 
 - Before accepting new code, search shared code for something that already does the job. If the PR says a shared utility can't be used, check whether that is true.
-- If this model is similar to another, ask whether the code they have in common should move into a template or shared utility. Name the code, the other model and where it would go. Don't ask for a shared package that only one model would use.
+- If this model is similar to another, ask whether the code they have in common should move into a template. Name the code, the other model and where it would go. Don't ask for a shared package that only one model would use.
 - **Shared datasets and evaluators.** Look for models with the same task, family or data source (same dataset, same upstream repo, same architecture at another size). If this PR adds a dataset, evaluator or preprocessing that those models already have or could use, flag it. Name the other model, the file, and whether this PR should reuse the existing code or the code should move to shared. Don't flag code only this model could use.
 - **Related models.** Find the models a user would reasonably compare with this one: other sizes or versions of the same family, and the same task from a different family (for example `yolov8_det` lists `yolov6`, `yolov7` and `yolov11_det`). Check the recipe's `related_models` list in `src/qai_hub_models/scorecard/models/<id>/internal-config.yaml`. Flag the entry as missing or incomplete when such models exist and aren't listed, naming each one to add. Also flag ids that don't exist and the recipe's own id. These are `medium`. Sibling models' lists are the evidence, so quote them.
 - Follow the conventions of the base class and similar models.
 - Use the repo's standard methods for bringing in upstream code and for generated files.
 - **`sys.modules` manipulation.** Flag any `sys.modules[...] = ...` or similar edit of `sys.modules` in `model.py`, including shims that fake an upstream module. It makes debugging hard: tracebacks and imports resolve to modules that don't exist on disk, and behavior depends on import order. Quote the line and suggest the alternative: expose upstream code with `external_repos:` in `manifest.yaml`, and use `repo_in_sys_path` from `qai_hub_models.utils.asset_loaders` when a checkpoint pickle needs upstream-relative names. This is `low` unless the shim changes model behavior, in which case say what it changes.
 - Models may import shared code, but not each other.
+- **No model code in `utils/`.** `src/qai_hub_models/utils/` is only for generic package utilities, such as asset loading, file I/O, CLI and Workbench plumbing, and base classes. Flag any model-specific code the PR adds or moves there: preprocessing or postprocessing math, decoding, layers or module patches, schedulers, metric math, or constants tied to one model or task. Code shared by several models goes in a template (`src/qai_hub_models/models/templates/<name>/`, declared under `templates:`). Code one model uses stays in that model's folder. Quote the code and name the template or model folder it belongs in. This is `medium`.
+- **Code duplication inside the PR.** Read every new file next to the others and look for logic written more than once. Common shapes:
+  - the same loop or pipeline in several entry points (`predict`, calibration, `run_model_for_eval`, the demo, the test), such as a sampling or decoding loop copied with small edits.
+  - the same slicing, unpacking or tensor setup in several files (for example `x[:, 0:3], x[:, 3:6]` in the app, dataset, demo and test).
+  - a helper the PR defines in one file and then rewrites by hand in another.
+  - names or shapes hardcoded in one place and derived from `get_input_spec()` in another, or near-identical blocks unrolled where a loop or comprehension over one constant would do.
+  - the same load or split logic in several `from_pretrained` methods.
+  - the same conversion repeated defensively (`.contiguous()`, `.float()`, `torch.tensor(...)`) when the callee already does it.
+  - the same explanation repeated in several docstrings or comments, or the same requirement pinned twice.
+
+  Also search the repo for a helper that already does the job (for example an "await async result" or "batch a component call" helper in another collection model's `app.py`) and name it. Report one finding per pattern and list every location. Name the single helper, and the file it should live in, that would replace the copies. Duplication is a real finding, not a style preference. It is `low` unless the copies have already drifted, or must stay in sync for correctness (such as sampling noise shared by calibration and eval), in which case it is `medium`.
 - No dead code or leftover files.
 - Code comments the PR adds can be understood by a teammate who has never seen this PR. Flag a comment that:
   - uses a term the author made up while working, instead of saying the plain thing.
@@ -260,9 +287,9 @@ Write every finding for a reader who hasn't seen your working notes. Don't use s
 | `fix` | A short suggested change. Give a code suggestion only if it fully resolves the issue |
 
 Severity guide:
-- Usually `high`: data-path mismatches, a confirmed difference from upstream math that changes outputs, calibration on eval data or on non-commercial data, an evaluator that does not follow the benchmark protocol, an app that cannot run on device, a declared spec that disagrees with the graph, silent fallbacks that mask a broken model, an export that drops upstream heads, and metadata that claims something unproven.
+- Usually `high`: data-path mismatches, a confirmed difference from upstream math that changes outputs, calibration on eval data or on non-commercial data, an evaluator that does not follow the benchmark protocol, an app that cannot run on device, a declared spec that disagrees with the graph, silent fallbacks that mask a broken model, an export that drops upstream heads, metadata that claims something unproven, and any mismatch between a folder's imports and its manifest's `models:`, `templates:` or `datasets:` (undeclared, misspelled or unused).
 - Raise "move into the model" from `medium` to `high` when it is the heaviest step or when every app must decode raw outputs itself.
-- Duplication and dead code are `low` unless the copies have already drifted.
+- Duplication and dead code are `low` unless the copies have already drifted or must stay in sync for correctness, which makes them `medium`.
 
 ## Report
 

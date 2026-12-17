@@ -123,7 +123,7 @@ jobs:
       sub_category: "model-onboarding-review"
       track_progress: false
       claude_output_mode: "none"
-      max_turns: 80
+      max_turns: 120
       artifact_upload: "review-findings/${{ matrix.agent }}.md"
       base_allowed_tools: ${{ format('{0},{1}', needs.setup.outputs.read_tools, needs.setup.outputs.lens_tools) }}
       prompt: >-
@@ -146,7 +146,7 @@ jobs:
       sub_category: "model-onboarding-review"
       track_progress: false
       claude_output_mode: "none"
-      max_turns: 80
+      max_turns: 120
       fetch_pr_thread_state: true
       additional_permissions: |
         actions: read

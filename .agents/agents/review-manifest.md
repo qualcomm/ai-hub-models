@@ -1,6 +1,6 @@
 ---
 name: review-manifest
-description: Reviewer for one model-onboarding PR. Checks that manifest.yaml claims match what the PR ships: demo flag, numerics benchmark, status, precisions, sizes, links, and that the folder name, id and name agree. Launched by the model-onboarding-review skill (Lens H).
+description: Reviewer for one model-onboarding PR. Checks that manifest.yaml claims match what the PR ships: demo flag, numerics benchmark, status, precisions, sizes, links, that the folder name, id and name agree, and that every import from another model, template or dataset folder is declared in the importing folder's manifest.yaml. Launched by the model-onboarding-review skill (Lens H).
 ---
 
 # Reviewer: manifest and metadata

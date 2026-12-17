@@ -32,7 +32,7 @@ If an author asked a question, answer it in the summary.
 
 ## 3. Review
 
-Run every lens and verify each finding, as the skill describes. Put the most effort into code that changed since the last review. If time runs short, finish the earlier lenses first and list what you skipped. Drop findings that an existing comment already covers, open or resolved.
+Run every lens and verify each finding, as the skill describes. Put the most effort into code that changed since the last review. Always run the code duplication check in Lens I, even when time is short. Check whether the new commits copy logic that already exists in the PR or the repo, and whether a fix for an earlier finding added another copy instead of a shared helper. If time runs short, finish the earlier lenses first and list what you skipped. Drop findings that an existing comment already covers, open or resolved.
 
 ## 4. Post
 
