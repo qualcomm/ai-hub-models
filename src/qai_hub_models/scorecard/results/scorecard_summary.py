@@ -29,10 +29,6 @@ from qai_hub_models.scorecard.params import (
     ScJobParams,
     ScorecardPathT,
 )
-from qai_hub_models.scorecard.perf_yaml import (
-    MIXED_PRECISIONS,
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.results.chipset_helpers import (
     get_supported_devices,
     sorted_chipsets,
@@ -55,6 +51,7 @@ from qai_hub_models.scorecard.static.model_config import ScorecardModelConfig
 from qai_hub_models.scorecard.static.model_exec import (
     get_static_model_test_parameterizations,
 )
+from qai_hub_models.utils._perf_helpers import MIXED_PRECISIONS, PerfKey, update_entry
 from qai_hub_models.utils._platform_helpers import platform_devices
 from qai_hub_models.utils.export.result import ComponentGroup
 from qai_hub_models.utils.qai_hub_helpers import get_htp_num_cores
@@ -136,7 +133,7 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
 
     def add_to_perf(
         self: ScorecardJobSummary[ScorecardInferencePath],
-        perf: QAIHMModelPerf,
+        perf: model_perf_pb2.ModelPerf,
         include_failures: bool = False,
     ) -> None:
         """Add the inference job for this export test to the given ModelPerf proto."""
@@ -168,8 +165,8 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
                 profile_job=model_perf_pb2.ModelPerf.ProfileJob(status="Failed")
             )
         )
-        key = QAIHMModelPerf.Key(
-            params.precision, component_id, params.device, params.path
+        key = PerfKey(
+            params.precision, component_id, params.device, params.path.runtime
         )
         entry = key.stamp(details)
         if entry.HasField("metrics") and entry.metrics.layer_counts.npu > 0:
@@ -177,7 +174,7 @@ class ScorecardJobSummary(Generic[ScorecardPathT]):
             options_job = self.link_job if self.link_job is not None else inference_job
             assert options_job is not None
             entry.metrics.htp_core_count = get_htp_num_cores(options_job.job.options)
-        perf.update_entry(entry, component_precision=component_precision)
+        update_entry(perf, entry, component_precision=component_precision)
 
 
 @final
@@ -314,7 +311,9 @@ class ScorecardExportTestSummary:
             for x in self.expected_inference_job_summaries
         )
 
-    def add_to_perf(self, perf: QAIHMModelPerf, include_failures: bool = False) -> None:
+    def add_to_perf(
+        self, perf: model_perf_pb2.ModelPerf, include_failures: bool = False
+    ) -> None:
         """Add all inference jobs from this export test to the given ModelPerf proto."""
         assert self.params.device
         if not include_failures and self.has_inference_job_failure:

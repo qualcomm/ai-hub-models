@@ -20,9 +20,8 @@ from qai_hub_models.configs.manifest_yaml import (
     QAIHMModelManifest,
     TechnicalDetails,
 )
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
+from qai_hub_models.core.configs import get_model_perf
+from qai_hub_models.utils._perf_helpers import perf_entries, perf_is_empty
 from qai_hub_models.utils.asset_loaders import qaihm_temp_dir
 from qai_hub_models.utils.export.context import resolve_recipe_dir
 from qai_hub_models.utils.export.dispatch import select_pipeline
@@ -168,7 +167,7 @@ def main() -> None:
 
     for model_name in models:
         model_dir = QAIHM_MODELS_ROOT / model_name
-        perf = QAIHMModelPerf.from_model(model_name, not_exists_ok=True)
+        perf = get_model_perf(model_name)
 
         manifest = QAIHMModelManifest.from_model(model_name)
         precisions = manifest.supported_precisions
@@ -249,17 +248,18 @@ def main() -> None:
                             f"Unknown export script result type: {type(results)}"
                         )
             else:
-                if perf.empty:
+                if perf_is_empty(perf):
                     print(f"No perf data for model {model_name}. Skipping.")
                     continue
                 components_by_precision: dict[Precision, set[str]] = defaultdict(set)
-                for params in perf.entries:
+                entries = perf_entries(perf)
+                for params in entries:
                     assert params.precision is not None
                     assert params.component is not None
                     components_by_precision[params.precision].add(params.component)
 
                 done: set[tuple[Precision, str]] = set()
-                for params, entry in perf.entries.items():
+                for params, entry in entries.items():
                     assert params.precision is not None
                     assert params.component is not None
                     precision, component = params.precision, params.component

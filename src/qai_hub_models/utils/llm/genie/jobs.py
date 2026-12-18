@@ -1002,7 +1002,7 @@ def fetch_genie_bundle_for_perf(
     Raises a clear error if no matching asset exists.
     """
     assets = load_release_assets_for_model(model_id)
-    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIE)
+    asset = get_asset(assets, precision, chipset, TargetRuntime.GENIE)
     if asset is None:
         available_chipsets = sorted(
             {
@@ -1063,7 +1063,7 @@ def get_genie_bundle_url(model_id: str, precision: Precision, chipset: str) -> s
     ``load_release_assets_for_model`` currently selects.
     """
     assets = load_release_assets_for_model(model_id)
-    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIE)
+    asset = get_asset(assets, precision, chipset, TargetRuntime.GENIE)
     if asset is None or not asset.HasField("s3_key"):
         raise RuntimeError(
             f"No genie release asset for {model_id!r} precision={precision} "

@@ -8,15 +8,22 @@ from __future__ import annotations
 import json
 
 from prettytable import PrettyTable
+from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.numerics_benchmark import NumericsAccuracyBenchmark
 from qai_hub_models.scorecard.device import ScorecardDevice
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.scorecard.params import ScJobParams
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.results.yaml import InferenceScorecardJobYaml
+from qai_hub_models.utils._numerics_helpers import (
+    DeviceMetric,
+    NumericsMetric,
+    device_metric_index,
+    metric_range_bounds,
+    numerics_is_empty,
+)
 from qai_hub_models.utils._platform_helpers import device_names_with_form_factor
 from qai_hub_models.utils.device import FormFactor
 
@@ -172,7 +179,7 @@ class NumericsDiff:
     def _sim_cell(
         self,
         model_id: str,
-        metric_details: QAIHMModelNumerics.MetricDetails,
+        metric_details: NumericsMetric,
         precision: Precision | None,
     ) -> str:
         """Return the Sim Accuracy cell, blank when sim is unavailable."""
@@ -211,18 +218,18 @@ class NumericsDiff:
     def _update_summary_for_path(
         self,
         model_id: str,
-        previous_metric_details: QAIHMModelNumerics.MetricDetails | None,
-        new_metric_details: QAIHMModelNumerics.MetricDetails,
+        previous_metric_details: NumericsMetric | None,
+        new_metric_details: NumericsMetric,
         device: ScorecardDevice,
         precision: Precision,
-        path: ScorecardInferencePath,
-        previous_report: dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails]
-        | None,
-        new_report: dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
+        runtime: TargetRuntime,
+        previous_report: dict[TargetRuntime, DeviceMetric] | None,
+        new_report: dict[TargetRuntime, DeviceMetric],
         benchmark: NumericsAccuracyBenchmark | None = None,
     ) -> None:
-        prev_metric = previous_report.get(path) if previous_report else None
-        new_metric = new_report.get(path)
+        path = ScorecardInferencePath.from_runtime(runtime)
+        prev_metric = previous_report.get(runtime) if previous_report else None
+        new_metric = new_report.get(runtime)
 
         if not prev_metric and not new_metric:
             return
@@ -339,10 +346,8 @@ class NumericsDiff:
             and new_metric_details.metric_enablement_threshold
             and device_vs_float
             and device_vs_float_prev
-            and new_metric_details.metric_range.min
-            == previous_metric_details.metric_range.min
-            and new_metric_details.metric_range.max
-            == previous_metric_details.metric_range.max
+            and metric_range_bounds(new_metric_details)
+            == metric_range_bounds(previous_metric_details)
         ):
             # If both metrics are available and the range has not changed, we can compare the
             # difference between FP and Device Accuracy to find progressions and regressions.
@@ -385,17 +390,12 @@ class NumericsDiff:
     def _update_summary_for_precision(
         self,
         model_id: str,
-        previous_metric_details: QAIHMModelNumerics.MetricDetails | None,
-        new_metric_details: QAIHMModelNumerics.MetricDetails,
+        previous_metric_details: NumericsMetric | None,
+        new_metric_details: NumericsMetric,
         device: ScorecardDevice,
         precision: Precision,
-        previous_report: dict[
-            Precision, dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails]
-        ]
-        | None,
-        new_report: dict[
-            Precision, dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails]
-        ],
+        previous_report: dict[Precision, dict[TargetRuntime, DeviceMetric]] | None,
+        new_report: dict[Precision, dict[TargetRuntime, DeviceMetric]],
         benchmark: NumericsAccuracyBenchmark | None = None,
     ) -> None:
         previous_report_precision = (
@@ -427,19 +427,19 @@ class NumericsDiff:
             )
 
         if new_report_precision:
-            all_paths: set[ScorecardInferencePath] = set()
+            all_runtimes: set[TargetRuntime] = set()
             if previous_report_precision:
-                all_paths.update(previous_report_precision.keys())
-            all_paths.update(new_report_precision.keys())
+                all_runtimes.update(previous_report_precision.keys())
+            all_runtimes.update(new_report_precision.keys())
 
-            for path in all_paths:
+            for runtime in all_runtimes:
                 self._update_summary_for_path(
                     model_id,
                     previous_metric_details,
                     new_metric_details,
                     device,
                     precision,
-                    path,
+                    runtime,
                     previous_report_precision,
                     new_report_precision,
                     benchmark=benchmark,
@@ -448,14 +448,14 @@ class NumericsDiff:
     def _update_summary_for_device(
         self,
         model_id: str,
-        previous_metric_details: QAIHMModelNumerics.MetricDetails | None,
-        new_metric_details: QAIHMModelNumerics.MetricDetails,
+        previous_metric_details: NumericsMetric | None,
+        new_metric_details: NumericsMetric,
         device: ScorecardDevice,
         previous_report: dict[
             ScorecardDevice,
             dict[
                 Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
+                dict[TargetRuntime, DeviceMetric],
             ],
         ]
         | None,
@@ -463,7 +463,7 @@ class NumericsDiff:
             ScorecardDevice,
             dict[
                 Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
+                dict[TargetRuntime, DeviceMetric],
             ],
         ],
         benchmark: NumericsAccuracyBenchmark | None = None,
@@ -519,12 +519,12 @@ class NumericsDiff:
         model_id: str,
         dataset: str,
         metric: str,
-        previous_report: list[QAIHMModelNumerics.MetricDetails] | None,
-        new_report: list[QAIHMModelNumerics.MetricDetails],
+        previous_report: list[NumericsMetric] | None,
+        new_report: list[NumericsMetric],
         benchmark: NumericsAccuracyBenchmark | None = None,
     ) -> None:
-        previous_report_metric: QAIHMModelNumerics.MetricDetails | None = None
-        new_report_metric: QAIHMModelNumerics.MetricDetails | None = None
+        previous_report_metric: NumericsMetric | None = None
+        new_report_metric: NumericsMetric | None = None
 
         for metric_details in previous_report or []:
             if (
@@ -586,10 +586,12 @@ class NumericsDiff:
 
             previous_report_metric_devices = None
             if previous_report_metric:
-                previous_report_metric_devices = previous_report_metric.device_metric
+                previous_report_metric_devices = device_metric_index(
+                    previous_report_metric
+                )
                 all_devices.update(previous_report_metric_devices.keys())
 
-            new_report_metric_devices = new_report_metric.device_metric
+            new_report_metric_devices = device_metric_index(new_report_metric)
             all_devices.update(new_report_metric_devices.keys())
             for device in all_devices:
                 self._update_summary_for_device(
@@ -605,18 +607,22 @@ class NumericsDiff:
     def update_summary(
         self,
         model_id: str,
-        previous_report: QAIHMModelNumerics | None,
-        new_report: QAIHMModelNumerics | None,
+        previous_report: ModelNumerics | None,
+        new_report: ModelNumerics | None,
         benchmark: NumericsAccuracyBenchmark | None = None,
     ) -> None:
-        if not new_report and not previous_report:
+        has_previous = previous_report is not None and not numerics_is_empty(
+            previous_report
+        )
+        has_new = new_report is not None and not numerics_is_empty(new_report)
+        if not has_new and not has_previous:
             return
-        if new_report and not previous_report:
+        if has_new and not has_previous:
             self.new_models.append(model_id)
-        elif previous_report and not new_report:
+        elif has_previous and not has_new:
             self.missing_models.append(model_id)
 
-        if new_report:
+        if new_report is not None and has_new:
             all_metrics: set[tuple[str, str]] = set()
             all_metrics.update(
                 (metric.dataset_name, metric.metric_name)

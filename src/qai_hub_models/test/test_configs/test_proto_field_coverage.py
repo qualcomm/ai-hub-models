@@ -45,7 +45,6 @@ from qai_hub_models.configs.tensor_spec import (
 )
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
 
 
@@ -207,25 +206,4 @@ class TestInfoFieldCoverage:
         _check_coverage(
             NumericsAccuracyBenchmark,
             model_numerics_pb2.NumericsAccuracyBenchmark.DESCRIPTOR,
-        )
-
-
-# ---------------------------------------------------------------------------
-# model_numerics.proto
-# ---------------------------------------------------------------------------
-
-
-class TestNumericsFieldCoverage:
-    def test_numerics_metric(self) -> None:
-        _check_coverage(
-            QAIHMModelNumerics.MetricDetails,
-            model_numerics_pb2.ModelNumerics.NumericsMetric.DESCRIPTOR,
-            pydantic_field_renames={"device_metric": "device_metrics"},
-        )
-
-    def test_device_numerics_metrics(self) -> None:
-        _check_coverage(
-            QAIHMModelNumerics.DeviceDetails,
-            model_numerics_pb2.ModelNumerics.NumericsMetric.DeviceNumericsMetrics.DESCRIPTOR,
-            proto_only={"device", "precision", "runtime", "tool_versions"},
         )

@@ -6,11 +6,14 @@
 from __future__ import annotations
 
 import pytest
+from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
+from qai_hub_models_cli.proto.shared.range_pb2 import DoubleRange
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.model_disable_reasons import ModelDisableReasonsMapping
+from qai_hub_models.configs.proto_helpers import precision_to_proto, runtime_to_proto
 from qai_hub_models.models.templates.llm.perf_collection import (
     get_llm_perf_parametrization,
 )
@@ -21,7 +24,6 @@ from qai_hub_models.scorecard.execution_helpers import (
     get_compile_parameterized_pytest_config,
     get_profile_parameterized_pytest_config,
 )
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.scorecard.results.code_gen import (
     remove_asset_failures,
     remove_numerics_failures,
@@ -175,55 +177,59 @@ def _qwen3_8b_scoped_reasons() -> ModelDisableReasonsMapping:
 def _assets_for_chipsets(chipsets: list[str]) -> ModelReleaseAssets:
     assets = ModelReleaseAssets()
     for chipset in chipsets:
-        for path in [ScorecardInferencePath.GENIE, ScorecardInferencePath.GENIEX_QAIRT]:
+        for runtime in [TargetRuntime.GENIE, TargetRuntime.GENIEX_QAIRT]:
             add_asset(
                 assets,
-                AssetDetails(s3_key=f"x/{path.value}.zip"),
+                AssetDetails(s3_key=f"x/{runtime.value}.zip"),
                 Precision.w4a16,
                 chipset,
-                path,
+                runtime,
             )
     return assets
 
 
-def _keys(assets: ModelReleaseAssets) -> set[tuple[str | None, ScorecardInferencePath]]:
-    return {(c, p) for (_, c, p), _a in iter_assets(assets)}
+def _keys(assets: ModelReleaseAssets) -> set[tuple[str | None, TargetRuntime]]:
+    return {(c, r) for (_, c, r), _a in iter_assets(assets)}
 
 
 def test_remove_asset_failures_keeps_assets_off_disabled_devices() -> None:
     assets = _assets_for_chipsets([DISABLED_CHIPSET, KEPT_CHIPSET])
     out = remove_asset_failures(assets, _qwen3_8b_scoped_reasons())
     assert _keys(out) == {
-        (KEPT_CHIPSET, ScorecardInferencePath.GENIE),
-        (KEPT_CHIPSET, ScorecardInferencePath.GENIEX_QAIRT),
+        (KEPT_CHIPSET, TargetRuntime.GENIE),
+        (KEPT_CHIPSET, TargetRuntime.GENIEX_QAIRT),
     }
 
 
 def test_remove_numerics_failures_keeps_metrics_off_disabled_devices() -> None:
-    details = QAIHMModelNumerics.DeviceDetails(partial_metric=80.0)
-    numerics = QAIHMModelNumerics(
+    numerics = ModelNumerics(
         metrics=[
-            QAIHMModelNumerics.MetricDetails(
+            ModelNumerics.NumericsMetric(
                 dataset_name="grace2",
                 dataset_link="https://example.com",
                 dataset_split_description="split",
                 metric_name="Grace2",
                 metric_description="desc",
                 metric_unit="%",
-                metric_range=QAIHMModelNumerics.Range(min=0.0, max=100.0),
+                metric_range=DoubleRange(min=0.0, max=100.0),
                 num_partial_samples=100,
                 partial_torch_metric=96.4,
-                device_metric={
-                    ScorecardDevice.get(name): {
-                        Precision.w4a16: {ScorecardInferencePath.GENIEX_QAIRT: details}
-                    }
+                device_metrics=[
+                    ModelNumerics.NumericsMetric.DeviceNumericsMetrics(
+                        device=str(ScorecardDevice.get(name)),
+                        precision=precision_to_proto(Precision.w4a16),
+                        runtime=runtime_to_proto(TargetRuntime.GENIEX_QAIRT),
+                        partial_metric=80.0,
+                    )
                     for name in [DISABLED_DEVICE, "cs_x_elite"]
-                },
+                ],
             )
         ]
     )
     out = remove_numerics_failures(numerics, _qwen3_8b_scoped_reasons())
-    assert {d.name for d in out.metrics[0].device_metric} == {"cs_x_elite"}
+    assert {
+        ScorecardDevice.parse(dm.device).name for dm in out.metrics[0].device_metrics
+    } == {"cs_x_elite"}
 
 
 def _genie_and_geniex_assets() -> ModelReleaseAssets:
@@ -236,7 +242,7 @@ def test_remove_asset_failures_still_drops_runtime_wide_failures() -> None:
         Precision.w4a16, TargetRuntime.GENIE
     ).scorecard_accuracy_failure = "too low"
     out = remove_asset_failures(_genie_and_geniex_assets(), reasons)
-    assert _keys(out) == {(KEPT_CHIPSET, ScorecardInferencePath.GENIEX_QAIRT)}
+    assert _keys(out) == {(KEPT_CHIPSET, TargetRuntime.GENIEX_QAIRT)}
 
 
 def test_geniex_qairt_failure_also_strips_genie() -> None:

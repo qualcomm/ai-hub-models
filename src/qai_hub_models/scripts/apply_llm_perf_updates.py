@@ -22,21 +22,27 @@ from filelock import FileLock
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.tool_versions import ToolVersions
-from qai_hub_models.core.configs import get_model_release_assets
+from qai_hub_models.core.configs import get_model_perf, get_model_release_assets
 from qai_hub_models.models.templates.llm.perf_collection import update_perf_yaml
 from qai_hub_models.scorecard.device import DEFAULT_QDC_DEVICE, ScorecardDevice
 from qai_hub_models.scorecard.internal_config_yaml import model_perf_component_key
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
+from qai_hub_models.utils._perf_helpers import (
+    apply_compute_peer_chipsets,
+    apply_similar_devices,
+    drop_entries_in_scope,
+    perf_is_empty,
+    write_model_perf,
 )
 from qai_hub_models.utils._platform_helpers import load_similar_devices
 from qai_hub_models.utils._release_asset_helpers import (
     NEVER_DROPPED,
     AssetKey,
-    drop_entries_in_scope,
     iter_assets,
     write_model_release_assets,
+)
+from qai_hub_models.utils._release_asset_helpers import (
+    drop_entries_in_scope as drop_assets_in_scope,
 )
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
@@ -76,10 +82,12 @@ def _drop_release_assets(model_id: str, precision: Precision) -> set[str]:
     scope: set[AssetKey] = {
         key for key, _ in iter_assets(assets) if key[0] == precision
     }
-    removed = {path.name for (_, _, path) in scope if path not in NEVER_DROPPED}
+    removed = {
+        runtime.name for (_, _, runtime) in scope if runtime not in NEVER_DROPPED
+    }
     if not removed:
         return set()
-    drop_entries_in_scope(assets, scope)
+    drop_assets_in_scope(assets, scope)
     write_model_release_assets(assets, model_id)
     return removed
 
@@ -118,13 +126,18 @@ def apply_updates(updates: list[dict]) -> int:
         if not perf_path.exists():
             continue
         with FileLock(f"{perf_path}.lock"):
-            perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+            perf = get_model_perf(model_id)
             # This writer only ever produces the consolidated backbone entry (see
             # _update_perf_yaml_locked). Anything else in this perf.yaml is a standalone
             # component owned by the scorecard, which runs earlier in the same workflow.
             backbone = model_perf_component_key(model_id, None)
-            perf.drop_entries_in_scope(scope, only_components={backbone})
-            perf.to_model_yaml(model_id)
+            perf_scope = {
+                (precision, path.runtime, device)
+                for precision, path, device in scope
+                if path.is_published
+            }
+            drop_entries_in_scope(perf, perf_scope, only_components={backbone})
+            write_model_perf(perf, model_id)
 
     for u in metrics:
         update_perf_yaml(
@@ -143,12 +156,12 @@ def apply_updates(updates: list[dict]) -> int:
 
     similar_devices_mapping = load_similar_devices()
     for model_id in scope_by_model:
-        perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
-        if perf.empty:
+        perf = get_model_perf(model_id)
+        if perf_is_empty(perf):
             continue
-        perf.apply_similar_devices(similar_devices_mapping)
-        perf.apply_compute_peer_chipsets()
-        perf.to_model_yaml(model_id)
+        apply_similar_devices(perf, similar_devices_mapping)
+        apply_compute_peer_chipsets(perf)
+        write_model_perf(perf, model_id)
 
     measured = {_scope_key(u) for u in metrics}
     intended = {(model_id, *t) for model_id, s in scope_by_model.items() for t in s}

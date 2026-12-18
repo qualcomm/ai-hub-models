@@ -2,7 +2,7 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
-"""Helpers for ``ModelReleaseAssets`` protos, keyed on (precision, chipset, path)."""
+"""Helpers for ``ModelReleaseAssets`` protos, keyed on (precision, chipset, runtime)."""
 
 from __future__ import annotations
 
@@ -20,25 +20,24 @@ from qai_hub_models_cli.proto_helpers._common import (
     write_proto_yaml,
 )
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.proto_helpers import (
     precision_from_proto,
     precision_to_proto,
     runtime_from_proto,
     runtime_to_proto,
 )
-from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.device import compute_peer_chipsets
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 from qai_hub_models.utils.aws import QAIHM_PRIVATE_S3_BUCKET, get_s3_url
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
 AssetDetails: TypeAlias = ModelReleaseAssets.AssetDetails
-AssetKey: TypeAlias = tuple[Precision, str | None, ScorecardInferencePath]
+AssetKey: TypeAlias = tuple[Precision, str | None, TargetRuntime]
 
 # llama.cpp assets are GGUF urls a human types in; nothing regenerates them, so
 # a scoped drop that removed one would lose it permanently (see bc87e013f4).
-NEVER_DROPPED = frozenset({ScorecardInferencePath.GENIEX_LLAMACPP})
+NEVER_DROPPED = frozenset({TargetRuntime.GENIEX_LLAMACPP})
 
 EPHEMERAL_S3_PREFIX = "ephemeral_test_assets/"
 
@@ -47,7 +46,7 @@ def asset_key(asset: AssetDetails) -> AssetKey:
     return (
         precision_from_proto(asset.precision),
         asset.chipset if asset.HasField("chipset") else None,
-        ScorecardInferencePath.from_runtime(runtime_from_proto(asset.runtime)),
+        runtime_from_proto(asset.runtime),
     )
 
 
@@ -77,17 +76,17 @@ def add_asset(
     details: AssetDetails,
     precision: Precision,
     chipset: str | None,
-    path: ScorecardInferencePath,
+    runtime: TargetRuntime,
 ) -> None:
-    """Add (or replace) the asset at (precision, chipset, path); key fields on ``details`` are overwritten."""
-    key = (precision, chipset or None, path)
+    """Add (or replace) the asset at (precision, chipset, runtime); key fields on ``details`` are overwritten."""
+    key = (precision, chipset or None, runtime)
     entry = next((a for a in assets.assets if asset_key(a) == key), None)
     if entry is None:
         entry = assets.assets.add()
     if entry is not details:
         entry.CopyFrom(details)
     entry.precision = precision_to_proto(precision)
-    entry.runtime = runtime_to_proto(path.runtime)
+    entry.runtime = runtime_to_proto(runtime)
     if chipset:
         entry.chipset = chipset
     else:
@@ -98,9 +97,9 @@ def get_asset(
     assets: ModelReleaseAssets,
     precision: Precision,
     chipset: str | None,
-    path: ScorecardInferencePath,
+    runtime: TargetRuntime,
 ) -> AssetDetails | None:
-    key = (precision, chipset or None, path)
+    key = (precision, chipset or None, runtime)
     return next((a for k, a in iter_assets(assets) if k == key), None)
 
 
@@ -109,9 +108,9 @@ def drop_entries_in_scope(
     scope: set[AssetKey],
 ) -> None:
     """
-    Delete every asset whose (precision, chipset, path) key is in scope.
+    Delete every asset whose (precision, chipset, runtime) key is in scope.
 
-    Paths in NEVER_DROPPED are exempt: they are hand-authored source data
+    Runtimes in NEVER_DROPPED are exempt: they are hand-authored source data
     living in a generated file, so no run may delete one.
     """
     keep = [
@@ -124,8 +123,8 @@ def drop_entries_in_scope(
 
 def merge_assets(dst: ModelReleaseAssets, other: ModelReleaseAssets) -> None:
     """Fold *other* into *dst*, with other's entries taking precedence on collision."""
-    for (precision, chipset, path), asset in iter_assets(other):
-        add_asset(dst, asset, precision, chipset, path)
+    for (precision, chipset, runtime), asset in iter_assets(other):
+        add_asset(dst, asset, precision, chipset, runtime)
 
 
 def add_peer_chipset_assets(assets: ModelReleaseAssets) -> None:

@@ -15,16 +15,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import pytest
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
-from qai_hub_models.core.configs import get_model_release_assets
-from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
+from qai_hub_models.core.configs import get_model_perf, get_model_release_assets
 from qai_hub_models.test.test_configs.manifest_path_check import (
     get_release_manifest_support_violations,
 )
+from qai_hub_models.utils._perf_helpers import perf_entries, perf_is_empty
 from qai_hub_models.utils._platform_helpers import platform_chipsets
 from qai_hub_models.utils._release_asset_helpers import (
     iter_assets,
@@ -41,10 +38,10 @@ from qai_hub_models.utils.path_helpers import MODEL_IDS, QAIHM_MODELS_ROOT
 AUTOMATED_S3_KEY_PREFIX = "pre_release_assets/gh_actions/"
 
 # Runtimes whose perf numbers come from a release asset rather than a Hub job.
-LLM_PROFILE_PATHS = (
-    ScorecardInferencePath.GENIE,
-    ScorecardInferencePath.GENIEX_QAIRT,
-    ScorecardInferencePath.GENIEX_LLAMACPP,
+LLM_PROFILE_RUNTIMES = (
+    TargetRuntime.GENIE,
+    TargetRuntime.GENIEX_QAIRT,
+    TargetRuntime.GENIEX_LLAMACPP,
 )
 
 
@@ -60,11 +57,16 @@ def get_all_s3_keys_from_release_assets(
     return [
         (
             "/".join(
-                [model_id, str(precision), *([chipset] if chipset else []), str(path)]
+                [
+                    model_id,
+                    str(precision),
+                    *([chipset] if chipset else []),
+                    runtime.value,
+                ]
             ),
             asset_details.s3_key,
         )
-        for (precision, chipset, path), asset_details in iter_assets(assets)
+        for (precision, chipset, runtime), asset_details in iter_assets(assets)
         if asset_details.s3_key
     ]
 
@@ -86,18 +88,18 @@ def test_release_assets_yaml_schema() -> None:
         try:
             yaml = get_model_release_assets(model_id)
             manifest = QAIHMModelManifest.from_model(model_id)
-            paths_by_precision: dict[Precision, set[ScorecardInferencePath]] = {}
-            for (precision, chipset, path), _asset in iter_assets(yaml):
+            runtimes_by_precision: dict[Precision, set[TargetRuntime]] = {}
+            for (precision, chipset, runtime), _asset in iter_assets(yaml):
                 if chipset is not None and chipset not in chipsets:
                     raise ValueError(  # noqa: TRY301
                         f"Chipset {chipset} is not available in platform.yaml; thus it can't be referenced here."
                     )
-                paths_by_precision.setdefault(precision, set()).add(path)
+                runtimes_by_precision.setdefault(precision, set()).add(runtime)
 
-            for precision, paths in paths_by_precision.items():
+            for precision, runtimes in runtimes_by_precision.items():
                 path_errors.extend(
                     get_release_manifest_support_violations(
-                        manifest, "release-assets.yaml", precision, paths
+                        manifest, "release-assets.yaml", precision, runtimes
                     )
                 )
         except Exception as err:  # noqa: PERF203
@@ -124,27 +126,28 @@ def test_llm_perf_rows_have_a_release_asset() -> None:
     """
     violations: list[str] = []
     for model_id in MODEL_IDS:
-        perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
-        if perf.empty:
+        perf = get_model_perf(model_id)
+        if perf_is_empty(perf):
             continue
 
-        measured: set[tuple[Precision, ScorecardInferencePath]] = set()
-        for params, entry in perf.entries.items():
-            if params.path in LLM_PROFILE_PATHS and entry.llm_metrics:
-                assert params.precision is not None
-                measured.add((params.precision, params.path))
+        measured: set[tuple[Precision, TargetRuntime]] = set()
+        for key, entry in perf_entries(perf).items():
+            if key.runtime in LLM_PROFILE_RUNTIMES and entry.llm_metrics:
+                measured.add((key.precision, key.runtime))
         if not measured:
             continue
 
         assets = get_model_release_assets(model_id)
-        available = {(p, path) for (p, _, path), _a in iter_assets(assets)}
+        available = {(p, runtime) for (p, _, runtime), _a in iter_assets(assets)}
 
-        for precision, path in sorted(measured, key=lambda k: (str(k[0]), k[1].name)):
-            if (precision, path) in available:
+        for precision, runtime in sorted(
+            measured, key=lambda k: (str(k[0]), k[1].name)
+        ):
+            if (precision, runtime) in available:
                 continue
             violations.append(
-                f"  {model_id}: perf.yaml has {path.name} rows at {precision}, "
-                f"but release-assets.yaml has no {path.name} asset at {precision}"
+                f"  {model_id}: perf.yaml has {runtime.name} rows at {precision}, "
+                f"but release-assets.yaml has no {runtime.name} asset at {precision}"
             )
 
     if violations:

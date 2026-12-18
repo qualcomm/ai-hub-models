@@ -6,13 +6,22 @@
 from pathlib import Path
 
 from qai_hub_models_cli.proto import model_perf_pb2
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
-from qai_hub_models.core.configs import get_platform
+from qai_hub_models.core.configs import get_model_perf, get_platform
 from qai_hub_models.scorecard.device import ScorecardDevice
-from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
 from qai_hub_models.test.test_configs.manifest_path_check import (
     get_release_manifest_support_violations,
+)
+from qai_hub_models.utils._perf_helpers import (
+    apply_similar_devices,
+    drop_entries,
+    perf_entries,
+    perf_is_empty,
+    published_perf,
+    update_entry,
+    write_perf_yaml,
 )
 from qai_hub_models.utils._platform_helpers import (
     load_similar_devices,
@@ -52,7 +61,7 @@ def test_perf_yaml() -> None:
     model_id = ""
     try:
         for model_id in MODEL_IDS:
-            perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+            perf = get_model_perf(model_id)
             model_name: str | None = None
             manifest = QAIHMModelManifest.from_model(model_id)
 
@@ -63,17 +72,19 @@ def test_perf_yaml() -> None:
             for device_name in perf.supported_devices:
                 _validate_device(ScorecardDevice.parse(device_name))
 
-            entries = perf.entries
+            entries = perf_entries(perf)
             for key in entries:
                 _validate_device(key.device)
 
             for precision in {k.precision for k in entries}:
-                measured_paths = {k.path for k in entries if k.precision == precision}
+                measured_runtimes = {
+                    k.runtime for k in entries if k.precision == precision
+                }
                 components = {k.component for k in entries if k.precision == precision}
 
                 path_errors.extend(
                     get_release_manifest_support_violations(
-                        manifest, "perf.yaml", precision, measured_paths
+                        manifest, "perf.yaml", precision, measured_runtimes
                     )
                 )
 
@@ -155,17 +166,17 @@ def test_apply_similar_devices_idempotent() -> None:
     """
     mapping = load_similar_devices()
 
-    perf = QAIHMModelPerf.from_model("inception_v3")
-    perf.apply_similar_devices(mapping)
+    perf = get_model_perf("inception_v3")
+    apply_similar_devices(perf, mapping)
     after_devices = list(perf.supported_devices)
     after_chipsets = list(perf.supported_chipsets)
-    after_entries = len(perf.entries)
+    after_entries = len(perf.performance_metrics)
 
-    perf.apply_similar_devices(mapping)
+    apply_similar_devices(perf, mapping)
 
     assert after_devices == list(perf.supported_devices)
     assert after_chipsets == list(perf.supported_chipsets)
-    assert after_entries == len(perf.entries)
+    assert after_entries == len(perf.performance_metrics)
 
 
 def test_to_proto_excludes_similar_devices() -> None:
@@ -173,12 +184,12 @@ def test_to_proto_excludes_similar_devices() -> None:
     mapping = load_similar_devices()
     similar_names = set(mapping)
 
-    perf = QAIHMModelPerf.from_model("inception_v3")
-    perf.apply_similar_devices(mapping)
+    perf = get_model_perf("inception_v3")
+    apply_similar_devices(perf, mapping)
     # Sanity check: applying similar devices puts at least one into the config.
     assert set(perf.supported_devices) & similar_names
 
-    proto = perf.to_release_proto("0.99.0", "inception_v3")
+    proto = published_perf(perf, "0.99.0", "inception_v3")
     proto_devices = set(proto.supported_devices) | {
         r.device for r in proto.performance_metrics
     }
@@ -186,8 +197,8 @@ def test_to_proto_excludes_similar_devices() -> None:
     assert not (proto_devices & similar_names)
 
     # With the flag off, everything is retained.
-    proto_all = perf.to_release_proto(
-        "0.99.0", "inception_v3", exclude_similar_devices=False
+    proto_all = published_perf(
+        perf, "0.99.0", "inception_v3", exclude_similar_devices=False
     )
     assert similar_names & set(proto_all.supported_devices)
 
@@ -202,7 +213,7 @@ def test_apply_similar_devices_refreshes_stale_entry() -> None:
     """
     mapping = load_similar_devices()
 
-    perf = QAIHMModelPerf.from_model("inception_v3")
+    perf = get_model_perf("inception_v3")
 
     # Plant a distinctive sentinel in a similar device's slot on top of a
     # reference that inception_v3 already has perf for, then verify the
@@ -214,7 +225,7 @@ def test_apply_similar_devices_refreshes_stale_entry() -> None:
         for ref_name in reference_names:
             refs = [
                 entry
-                for key, entry in perf.entries.items()
+                for key, entry in perf_entries(perf).items()
                 if str(key.device) == ref_name
             ]
             if not refs:
@@ -224,7 +235,7 @@ def test_apply_similar_devices_refreshes_stale_entry() -> None:
                 stale.CopyFrom(ref)
                 stale.device = similar_name
                 stale.metrics.inference_time_milliseconds = stale_time
-                perf.update_entry(stale)
+                update_entry(perf, stale)
             seeded_similar = similar_name
             break
         if seeded_similar:
@@ -234,11 +245,11 @@ def test_apply_similar_devices_refreshes_stale_entry() -> None:
         "test setup: no similar device found with a reference in inception_v3's perf"
     )
 
-    perf.apply_similar_devices(mapping)
+    apply_similar_devices(perf, mapping)
 
     seeded = [
         entry
-        for key, entry in perf.entries.items()
+        for key, entry in perf_entries(perf).items()
         if str(key.device) == seeded_similar
     ]
     assert seeded
@@ -250,9 +261,9 @@ def test_apply_similar_devices_refreshes_stale_entry() -> None:
 
 
 def test_empty_perf_to_yaml_deletes_existing_file(tmp_path: Path) -> None:
-    """QAIHMModelPerf.to_yaml deletes the on-disk file when the perf serializes
+    """write_perf_yaml deletes the on-disk file when the perf serializes
     empty (all defaults). collect_scorecard_results relies on the caller
-    checking .empty before writing so a shard that has no data for a model
+    checking emptiness before writing so a shard that has no data for a model
     (e.g. its perf jobs ran in a different test split) doesn't silently blow
     away the committed perf.yaml -- which then fails QAIHMModelInfo validation
     ("All published models must have a perf.yaml") for every published model.
@@ -264,9 +275,9 @@ def test_empty_perf_to_yaml_deletes_existing_file(tmp_path: Path) -> None:
     path.write_text("supported_devices:\n- Samsung Galaxy S25\n")
     assert path.exists()
 
-    empty_perf = QAIHMModelPerf("inception_v3")
-    assert empty_perf.empty
-    written = empty_perf.to_yaml(path)
+    empty_perf = ModelPerf()
+    assert perf_is_empty(empty_perf)
+    written = write_perf_yaml(empty_perf, path)
 
     assert not written
     assert not path.exists()
@@ -278,7 +289,7 @@ def test_apply_similar_devices_adds_real_chipset() -> None:
     """
     mapping = load_similar_devices()
 
-    perf = QAIHMModelPerf.from_model("inception_v3")
+    perf = get_model_perf("inception_v3")
     # Strip any pre-existing similar-device entries so we observe the real-chipset
     # insertion fresh, and verify it doesn't re-trigger after a second apply.
     similar_names = set(mapping)
@@ -289,16 +300,16 @@ def test_apply_similar_devices_adds_real_chipset() -> None:
     perf.supported_chipsets[:] = [
         c for c in perf.supported_chipsets if c not in real_chipsets
     ]
-    perf.drop_entries(lambda key: str(key.device) in similar_names)
+    drop_entries(perf, lambda key: str(key.device) in similar_names)
 
-    perf.apply_similar_devices(mapping)
+    apply_similar_devices(perf, mapping)
 
     # IQ-8275 EVK mirrors SA7255P ADP, which inception_v3 has perf on.
     assert "qualcomm-qcs8275" in perf.supported_chipsets
 
     # Idempotent for the chipset list as well.
     chips_after = list(perf.supported_chipsets)
-    perf.apply_similar_devices(mapping)
+    apply_similar_devices(perf, mapping)
     assert chips_after == list(perf.supported_chipsets)
 
 
@@ -309,7 +320,7 @@ def test_apply_similar_devices_chipset_matches_device_insertion() -> None:
     """
     mapping = load_similar_devices()
 
-    perf = QAIHMModelPerf.from_model("inception_v3")
+    perf = get_model_perf("inception_v3")
     similar_names = set(mapping)
     real_chipsets = {real for real, _ in mapping.values()}
     perf.supported_devices[:] = [
@@ -320,7 +331,7 @@ def test_apply_similar_devices_chipset_matches_device_insertion() -> None:
     ]
 
     supported_names = set(perf.supported_devices)
-    metric_names = {str(key.device) for key in perf.entries}
+    metric_names = {str(key.device) for key in perf_entries(perf)}
 
     target_similar: str | None = None
     for similar_name, (_, reference_names) in mapping.items():
@@ -333,7 +344,7 @@ def test_apply_similar_devices_chipset_matches_device_insertion() -> None:
     assert target_similar is not None, "test setup: no matching similar device"
     target_chipset = mapping[target_similar][0]
 
-    perf.apply_similar_devices(mapping)
+    apply_similar_devices(perf, mapping)
 
     assert target_similar in set(perf.supported_devices)
     assert target_chipset in perf.supported_chipsets

@@ -18,6 +18,7 @@ through the canonicalizing ``to_yaml``.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,11 +26,11 @@ import pytest
 from qai_hub_models_cli.proto_helpers._common import dump_yaml, safe_load_yaml
 
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
+from qai_hub_models.utils._numerics_helpers import (
+    read_numerics_yaml,
+    write_numerics_yaml,
 )
-from qai_hub_models.utils.base_config import BaseQAIHMConfig
+from qai_hub_models.utils._perf_helpers import read_perf_yaml, write_perf_yaml
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
 CANONICALIZED_MODELS: tuple[str, ...] = ("resnet18",)
@@ -44,8 +45,20 @@ def _reverse_mappings(value: Any) -> Any:
     return value
 
 
+def _rewrite_manifest(src: Path, dst: Path) -> None:
+    QAIHMModelManifest.from_yaml(src).to_yaml(dst)
+
+
+def _rewrite_perf(src: Path, dst: Path) -> None:
+    write_perf_yaml(read_perf_yaml(src), dst)
+
+
+def _rewrite_numerics(src: Path, dst: Path) -> None:
+    write_numerics_yaml(read_numerics_yaml(src), dst)
+
+
 def _assert_to_yaml_is_order_independent(
-    config_cls: type[BaseQAIHMConfig] | None,
+    rewrite: Callable[[Path, Path], None],
     yaml_path: Path,
     tmp_path: Path,
 ) -> None:
@@ -60,16 +73,11 @@ def _assert_to_yaml_is_order_independent(
         dump_yaml(_reverse_mappings(data), f)
 
     out_path = tmp_path / f"rewritten-{yaml_path.name}"
-    if config_cls is None:
-        QAIHMModelPerf.from_yaml(scrambled_path, yaml_path.parent.name).to_yaml(
-            out_path
-        )
-    else:
-        config_cls.from_yaml(scrambled_path).to_yaml(out_path)
+    rewrite(scrambled_path, out_path)
 
     assert out_path.read_text() == yaml_path.read_text(), (
         f"{yaml_path.name}: re-saving a scrambled copy through "
-        f"{config_cls.__name__ if config_cls else 'QAIHMModelPerf.to_yaml'} did not reproduce the original file. "
+        f"{rewrite.__name__} did not reproduce the original file. "
         f"Diff the two files in {tmp_path} for details."
     )
 
@@ -77,7 +85,7 @@ def _assert_to_yaml_is_order_independent(
 @pytest.mark.parametrize("model_id", CANONICALIZED_MODELS)
 def test_perf_yaml_to_yaml_is_order_independent(model_id: str, tmp_path: Path) -> None:
     _assert_to_yaml_is_order_independent(
-        None, QAIHM_MODELS_ROOT / model_id / "perf.yaml", tmp_path
+        _rewrite_perf, QAIHM_MODELS_ROOT / model_id / "perf.yaml", tmp_path
     )
 
 
@@ -86,7 +94,7 @@ def test_numerics_yaml_to_yaml_is_order_independent(
     model_id: str, tmp_path: Path
 ) -> None:
     _assert_to_yaml_is_order_independent(
-        QAIHMModelNumerics, QAIHM_MODELS_ROOT / model_id / "numerics.yaml", tmp_path
+        _rewrite_numerics, QAIHM_MODELS_ROOT / model_id / "numerics.yaml", tmp_path
     )
 
 
@@ -95,5 +103,5 @@ def test_manifest_yaml_to_yaml_is_order_independent(
     model_id: str, tmp_path: Path
 ) -> None:
     _assert_to_yaml_is_order_independent(
-        QAIHMModelManifest, QAIHM_MODELS_ROOT / model_id / "manifest.yaml", tmp_path
+        _rewrite_manifest, QAIHM_MODELS_ROOT / model_id / "manifest.yaml", tmp_path
     )

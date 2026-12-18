@@ -139,7 +139,7 @@ def _llamacpp_assets(model_id: str) -> dict[Precision, str]:
         precision: asset.download_url
         for (precision, chipset, path), asset in iter_assets(assets)
         if chipset is None
-        and path == ScorecardInferencePath.GENIEX_LLAMACPP
+        and path == TargetRuntime.GENIEX_LLAMACPP
         and asset.download_url
     }
 
@@ -193,7 +193,7 @@ def fetch_geniex_qairt_bundle(
 ) -> tuple[Path, list[int]]:
     """Download/extract the CI-built geniex_qairt bundle. Returns (bundle_dir, context_lengths)."""
     assets = load_release_assets_for_model(model_id)
-    asset = get_asset(assets, precision, chipset, ScorecardInferencePath.GENIEX_QAIRT)
+    asset = get_asset(assets, precision, chipset, TargetRuntime.GENIEX_QAIRT)
     if asset is None:
         available = sorted(
             {

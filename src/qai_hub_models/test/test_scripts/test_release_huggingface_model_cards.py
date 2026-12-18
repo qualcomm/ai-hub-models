@@ -175,9 +175,9 @@ def test_generate_hf_manifest() -> None:
     assert manifest.aihm_version == qaihm_version
 
     # Download URLs only, never s3_keys
-    for (_, chipset, path), asset_details in iter_assets(manifest):
+    for (_, chipset, runtime), asset_details in iter_assets(manifest):
         assert asset_details.download_url, (
-            f"Asset {chipset}/{path} should have download_url"
+            f"Asset {chipset}/{runtime.value} should have download_url"
         )
         assert not asset_details.HasField("s3_key")
 

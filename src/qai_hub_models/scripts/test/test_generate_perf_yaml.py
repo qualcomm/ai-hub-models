@@ -6,14 +6,13 @@
 import os
 
 import pytest
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_perf
 from qai_hub_models.scorecard.device import cs_8_gen_3
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.results.scorecard_summary import (
     ModelTestConfig,
 )
@@ -23,11 +22,16 @@ from qai_hub_models.scorecard.results.yaml import (
     InferenceScorecardJobYaml,
     get_model_component_and_graph_names,
 )
+from qai_hub_models.utils._perf_helpers import (
+    apply_similar_devices,
+    read_perf_yaml,
+    sort_entries,
+)
 from qai_hub_models.utils._platform_helpers import load_similar_devices
 from qai_hub_models.utils.hub_clients import deployment_is_prod
 
-EXPECTED_MODEL_CARD = QAIHMModelPerf.from_yaml(
-    os.path.join(os.path.dirname(__file__), "perf_gt.yaml"), "trocr"
+EXPECTED_MODEL_CARD = read_perf_yaml(
+    os.path.join(os.path.dirname(__file__), "perf_gt.yaml")
 )
 
 
@@ -65,16 +69,16 @@ def test_generate_perf(hub_test_deployment: str) -> None:
         job_ids,
     )
 
-    model_card = QAIHMModelPerf("trocr")
+    model_card = ModelPerf()
     for summary in summaries:
         summary.add_to_perf(model_card)
 
-    model_card.sort_entries()
-    EXPECTED_MODEL_CARD.sort_entries()
+    sort_entries(model_card)
+    sort_entries(EXPECTED_MODEL_CARD)
     assert model_card == EXPECTED_MODEL_CARD
 
 
-def _build_perf_card(model_id: str) -> QAIHMModelPerf:
+def _build_perf_card(model_id: str) -> ModelPerf:
     """Build a perf card from the checked-in intermediate job IDs."""
     job_ids = InferenceScorecardJobYaml.from_intermediates()
     manifest = QAIHMModelManifest.from_model(model_id)
@@ -97,10 +101,10 @@ def _build_perf_card(model_id: str) -> QAIHMModelPerf:
         job_ids,
     )
 
-    model_card = QAIHMModelPerf(model_id)
+    model_card = ModelPerf()
     for summary in summaries:
         summary.add_to_perf(model_card, include_failures=False)
-    model_card.apply_similar_devices(load_similar_devices())
+    apply_similar_devices(model_card, load_similar_devices())
     return model_card
 
 
@@ -115,7 +119,7 @@ def test_generate_perf_with_similar_devices(hub_test_deployment: str) -> None:
         )
 
     model_card = _build_perf_card("inception_v3")
-    expected = QAIHMModelPerf.from_model("inception_v3")
-    model_card.sort_entries()
-    expected.sort_entries()
+    expected = get_model_perf("inception_v3")
+    sort_entries(model_card)
+    sort_entries(expected)
     assert str(model_card) == str(expected)

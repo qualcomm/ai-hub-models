@@ -16,11 +16,10 @@ from qai_hub_models_cli.proto import model_manifest_pb2, release_manifest_pb2
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto_helpers._common import read_proto_yaml, safe_load_yaml
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models._version import __version__
 from qai_hub_models.configs._info_yaml_enums import MODEL_USE_CASE
 from qai_hub_models.core.configs import get_model_release_assets
-from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scripts.build_release_proto import (
     _manifest_filter_fields,
     cmd_aws,
@@ -271,7 +270,7 @@ def test_resolved_url_form(tmp_path: Path, private: bool, prefix: str) -> None:
         AssetDetails(s3_key="k/resnet50-tflite"),
         precision=Precision.float,
         chipset=None,
-        path=ScorecardInferencePath.TFLITE,
+        runtime=TargetRuntime.TFLITE,
     )
     model_id = "resnet50"
     (tmp_path / model_id).mkdir()
@@ -318,7 +317,7 @@ def test_chipset_assets_not_mirrored_onto_compute_peer_on_load(tmp_path: Path) -
         AssetDetails(s3_key="k/x-elite-genie"),
         precision=Precision.w4a16,
         chipset="qualcomm-snapdragon-x-elite",
-        path=ScorecardInferencePath.GENIE,
+        runtime=TargetRuntime.GENIE,
     )
     model_id = "llama_v3_2_3b_instruct"
     (tmp_path / model_id).mkdir()

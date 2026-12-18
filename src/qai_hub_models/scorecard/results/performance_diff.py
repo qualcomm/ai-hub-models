@@ -17,11 +17,11 @@ from qai_hub_models import Precision
 from qai_hub_models.scorecard.device import ScorecardDevice
 from qai_hub_models.scorecard.params import ScJobParams
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
 from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     ToolVersionChange,
 )
+from qai_hub_models.utils._perf_helpers import PerfKey, perf_entries, perf_is_empty
 from qai_hub_models.utils._platform_helpers import device_names_with_form_factor
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
 from qai_hub_models.utils.device import FormFactor
@@ -190,7 +190,7 @@ class PerformanceDiff:
         self,
         compile_jobs: CompileScorecardJobYaml,
         model_id: str,
-        key: QAIHMModelPerf.Key,
+        key: PerfKey,
     ) -> str:
         """Return the compile-job ID for this perf entry, or "null" if missing.
 
@@ -204,7 +204,7 @@ class PerformanceDiff:
         """
         params = ScJobParams(
             model_id=model_id,
-            path=key.path,
+            path=ScorecardInferencePath.from_runtime(key.runtime),
             precision=key.precision,
             device=key.device,
             component=key.component,
@@ -221,8 +221,8 @@ class PerformanceDiff:
     def update_summary(
         self,
         model_id: str,
-        previous_report: QAIHMModelPerf | None,
-        new_report: QAIHMModelPerf | None,
+        previous_report: model_perf_pb2.ModelPerf | None,
+        new_report: model_perf_pb2.ModelPerf | None,
     ) -> None:
         """
         Record the differences between a model's previous and new perf reports.
@@ -241,12 +241,12 @@ class PerformanceDiff:
         if new_report is None:
             self.missing_models.append(model_id)
             return
-        if new_report.empty:
+        if perf_is_empty(new_report):
             self.empty_models.append(model_id)
             return
 
-        previous_entries = previous_report.entries
-        new_entries = new_report.entries
+        previous_entries = perf_entries(previous_report)
+        new_entries = perf_entries(new_report)
 
         previous_devices = {
             (k.precision, k.component, k.device) for k in previous_entries
@@ -292,6 +292,7 @@ class PerformanceDiff:
         no_entry = model_perf_pb2.ModelPerf.PerformanceDetails()
         for key in previous_entries.keys() | new_entries.keys():
             prec, comp, device = key.precision, key.component, key.device
+            path = ScorecardInferencePath.from_runtime(key.runtime)
             if self._is_excluded(device) or (prec, comp, device) not in shared_devices:
                 continue
 
@@ -339,7 +340,7 @@ class PerformanceDiff:
                             prec,
                             comp,
                             device,
-                            key.path,
+                            path,
                             prev_inference_time or float("-inf"),
                             new_inference_time or float("-inf"),
                             diff,
@@ -364,7 +365,7 @@ class PerformanceDiff:
                     model_id,
                     prec,
                     comp,
-                    key.path,
+                    path,
                     new_metrics.layer_counts.cpu,
                     new_metrics.layer_counts.gpu,
                     new_metrics.layer_counts.npu,

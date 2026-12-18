@@ -20,12 +20,12 @@ from itertools import cycle
 from pathlib import Path
 
 import pandas as pd
-from qai_hub_models_cli.proto import model_perf_pb2
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 from qai_hub_models_cli.proto_helpers._common import safe_load_yaml
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
-from qai_hub_models.scorecard import ScorecardInferencePath
+from qai_hub_models.core.configs import get_model_perf
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
 from qai_hub_models.scorecard.device import ScorecardDevice
 from qai_hub_models.scorecard.envvars import (
@@ -41,10 +41,6 @@ from qai_hub_models.scorecard.envvars import (
     StaticModelsDirEnvvar,
 )
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.results.code_gen import (
     remove_numerics_failures,
     remove_perf_failures,
@@ -83,6 +79,26 @@ from qai_hub_models.scripts.download_scorecard_results import (
     find_latest_run,
 )
 from qai_hub_models.scripts.scorecard.timings import write_stage_timings
+from qai_hub_models.utils._numerics_helpers import (
+    drop_entries_in_scope as drop_numerics_in_scope,
+)
+from qai_hub_models.utils._numerics_helpers import (
+    get_numerics_yaml_path,
+    merge_numerics,
+    numerics_is_empty,
+    read_numerics_yaml,
+    write_model_numerics,
+)
+from qai_hub_models.utils._perf_helpers import (
+    apply_similar_devices,
+    copy_perf,
+    drop_chipsets_without_assets,
+    drop_entries_for_excluded_devices,
+    drop_entries_in_scope,
+    drop_entries_with_mismatched_aot,
+    perf_is_empty,
+    write_model_perf,
+)
 from qai_hub_models.utils._platform_helpers import load_similar_devices
 from qai_hub_models.utils.aws import can_access_private_s3
 from qai_hub_models.utils.envvars import IsOnCIEnvvar
@@ -246,9 +262,13 @@ def _resolve_test_params(
 
 def _scope_from_test_config(
     test_params: ModelTestConfig,
-) -> set[tuple[Precision, ScorecardInferencePath, ScorecardDevice]]:
-    """The (precision, path, device) tuples this run was configured to measure."""
-    return {(prec, path, device) for prec, path, device in test_params.inference_tests}
+) -> set[tuple[Precision, TargetRuntime, ScorecardDevice]]:
+    """The (precision, runtime, device) tuples this run was configured to measure."""
+    return {
+        (prec, path.runtime, device)
+        for prec, path, device in test_params.inference_tests
+        if path.is_published
+    }
 
 
 def _perf_components_owned_here(sc: QAIHMModelInternalConfig) -> set[str] | None:
@@ -288,42 +308,6 @@ def _drop_accuracy_rows_in_scope(
         df[["model_id", "chipset", "precision", "runtime"]]
     )
     return df[~old_index.isin(key_index)]
-
-
-def _merge_numerics(
-    committed: QAIHMModelNumerics, fresh: QAIHMModelNumerics
-) -> QAIHMModelNumerics:
-    """Merge fresh (this run's) numerics into the committed (pre-scope-drop) struct.
-
-    Metrics are keyed by (dataset_name, metric_name, metric_unit). Fresh wins
-    at the (device, precision, path) grain; committed entries the fresh metric
-    doesn't cover are folded in; committed-only metrics are preserved.
-    """
-
-    def key(m: QAIHMModelNumerics.MetricDetails) -> tuple[str, str, str]:
-        return (m.dataset_name, m.metric_name, m.metric_unit)
-
-    committed_by_key = {key(m): m for m in committed.metrics}
-    merged: list[QAIHMModelNumerics.MetricDetails] = []
-    seen: set[tuple[str, str, str]] = set()
-    for fresh_metric in fresh.metrics:
-        k = key(fresh_metric)
-        seen.add(k)
-        prev = committed_by_key.get(k)
-        if prev is not None:
-            # Fold at (device, precision, path) so a fresh float/onnx on a
-            # device doesn't shadow the committed float/qnn_dlc, float/tflite.
-            for device, prev_prec_dict in prev.device_metric.items():
-                fresh_prec_dict = fresh_metric.device_metric.setdefault(device, {})
-                for precision, prev_path_dict in prev_prec_dict.items():
-                    fresh_path_dict = fresh_prec_dict.setdefault(precision, {})
-                    for path, details in prev_path_dict.items():
-                        fresh_path_dict.setdefault(path, details)
-        merged.append(fresh_metric)
-    for k, prev in committed_by_key.items():
-        if k not in seen:
-            merged.append(prev)
-    return QAIHMModelNumerics(metrics=merged)
 
 
 def read_jobs_config(config_path: str) -> dict:
@@ -684,16 +668,14 @@ def process_e2e_recipe_model(
         if config_path := update_model_publish_status(manifest):
             print_with_id(pstr=f"Updated publish status at {config_path}")
 
-    model_card = QAIHMModelPerf(model_id)
-    prev_model_card = QAIHMModelPerf(model_id)
+    model_card = ModelPerf()
+    prev_model_card = ModelPerf()
     if gen_perf_summary:
         print_with_id("Writing Performance YAML")
 
         # Build model card
-        model_card = QAIHMModelPerf(model_id)
-        model_card_without_failures = (
-            QAIHMModelPerf(model_id) if write_model_card else None
-        )
+        model_card = ModelPerf()
+        model_card_without_failures = ModelPerf() if write_model_card else None
         for summary in summaries:
             summary.add_to_perf(model_card, include_failures=True)
             if model_card_without_failures and summary.params.path.is_published:
@@ -701,7 +683,7 @@ def process_e2e_recipe_model(
 
         # Load old model card and write new model card. Skip the write when this shard
         # produced no published summaries -- otherwise the scoped merge deletes committed entries.
-        prev_model_card = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+        prev_model_card = get_model_perf(model_id)
         # A hybrid LLM's standalone components are profiled through Workbench, so this
         # writer owns their entries while apply_llm_perf_updates owns the backbone entry.
         owned_components = _perf_components_owned_here(sc)
@@ -709,19 +691,20 @@ def process_e2e_recipe_model(
             not sc.freeze_perf_yaml
             and (not sc.is_llm or owned_components)
             and model_card_without_failures is not None
-            and not model_card_without_failures.empty
+            and not perf_is_empty(model_card_without_failures)
         ):
-            # Scoped merge: drop in-scope (precision, path, device) tuples
+            # Scoped merge: drop in-scope (precision, runtime, device) tuples
             # from the committed card, then add this run's results.
-            merged = prev_model_card.copy()
-            merged.drop_entries_in_scope(
+            merged = copy_perf(prev_model_card)
+            drop_entries_in_scope(
+                merged,
                 _scope_from_test_config(test_params),
                 only_components=owned_components,
             )
-            merged.drop_entries_with_mismatched_aot(
-                manifest.requires_aot_prepare, only_components=owned_components
+            drop_entries_with_mismatched_aot(
+                merged, manifest.requires_aot_prepare, only_components=owned_components
             )
-            merged.drop_entries_for_excluded_devices(only_components=owned_components)
+            drop_entries_for_excluded_devices(merged, only_components=owned_components)
             for summary in summaries:
                 params = summary.params
                 assert params.precision is not None and params.device is not None
@@ -737,15 +720,15 @@ def process_e2e_recipe_model(
             # never dropped. Skip a co-owned card: it would lose the chipsets
             # the other writer's components establish.
             if sync_code_gen and owned_components is None:
-                merged.drop_chipsets_without_assets(model_id)
-            merged.apply_similar_devices(load_similar_devices())
-            card_path = merged.to_model_yaml(model_id)
+                drop_chipsets_without_assets(merged, model_id)
+            apply_similar_devices(merged, load_similar_devices())
+            card_path = write_model_perf(merged, model_id)
             print_with_id(f"Wrote {card_path}")
 
     return (
         entries,
-        prev_model_card.to_proto().SerializeToString(),
-        model_card.to_proto().SerializeToString(),
+        prev_model_card.SerializeToString(),
+        model_card.SerializeToString(),
     )
 
 
@@ -943,18 +926,10 @@ def collect(args: argparse.Namespace) -> None:
             continue
         model_spreadsheet, prev_perf_bytes, curr_perf_bytes = model_summary
         prev_model_card = (
-            None
-            if prev_perf_bytes is None
-            else QAIHMModelPerf(
-                model_id, model_perf_pb2.ModelPerf.FromString(prev_perf_bytes)
-            )
+            None if prev_perf_bytes is None else ModelPerf.FromString(prev_perf_bytes)
         )
         curr_model_card = (
-            None
-            if curr_perf_bytes is None
-            else QAIHMModelPerf(
-                model_id, model_perf_pb2.ModelPerf.FromString(curr_perf_bytes)
-            )
+            None if curr_perf_bytes is None else ModelPerf.FromString(curr_perf_bytes)
         )
 
         # Combine model spreadsheet with group spreadsheet
@@ -1013,23 +988,21 @@ def collect(args: argparse.Namespace) -> None:
             accuracy_scope_keys |= _accuracy_scope_from_test_config(
                 model_id, test_params
             )
-            committed_numerics = QAIHMModelNumerics.from_model(
-                model_id, not_exists_ok=True
+            committed_numerics = read_numerics_yaml(
+                get_numerics_yaml_path(model_id), create_empty_if_no_file=True
             )
-            if committed_numerics is not None:
-                committed_numerics.drop_entries_in_scope(numerics_scope)
+            drop_numerics_in_scope(committed_numerics, numerics_scope)
 
             if numerics is None:
                 # Nothing measured; write the committed remainder (may be empty).
                 if args.publish_numbers:
-                    out = committed_numerics or QAIHMModelNumerics()
-                    out.to_model_yaml(model_id)
+                    write_model_numerics(committed_numerics, model_id)
                 continue
 
-            if committed_numerics is not None and not committed_numerics.is_empty():
-                numerics = _merge_numerics(committed_numerics, numerics)
+            if not numerics_is_empty(committed_numerics):
+                numerics = merge_numerics(committed_numerics, numerics)
 
-            if numerics.metrics:
+            if not numerics_is_empty(numerics):
                 # Update failure reasons according to what NumericsDiff says is
                 # above the acceptable accuracy threshold.
                 update_code_gen_accuracy_failure_reasons(model_id, manifest, model_diff)
@@ -1045,19 +1018,17 @@ def collect(args: argparse.Namespace) -> None:
                     # LLMs because it is handled by apply_llm_perf_updates.
                     if not sc.freeze_perf_yaml and not sc.is_llm:
                         perf = remove_perf_failures(
-                            perf=QAIHMModelPerf.from_model(
-                                model_id, not_exists_ok=True
-                            ),
+                            perf=get_model_perf(model_id),
                             failure_reason=manifest.disabled_paths,
                         )
-                        perf.apply_similar_devices(load_similar_devices())
-                        perf.to_model_yaml(model_id)
+                        apply_similar_devices(perf, load_similar_devices())
+                        write_model_perf(perf, model_id)
 
                     # Un-publish or re-publish the model if needed.
                     update_model_publish_status(manifest)
 
             if args.publish_numbers:
-                numerics.to_model_yaml(model_id)
+                write_model_numerics(numerics, model_id)
                 print(f"{model_id} numerics update complete")
         except Exception:
             # Skip this model so one bad input doesn't kill the batch; the

@@ -10,20 +10,18 @@ from pathlib import Path
 
 from qai_hub_models_cli.proto import model_perf_pb2
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.scorecard.device import ScorecardDevice, cs_8_gen_3
 from qai_hub_models.scorecard.params import ScJobParams
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.results.performance_diff import PerformanceDiff
 from qai_hub_models.scorecard.results.yaml import (
     CompileScorecardJobYaml,
     ToolVersionChange,
     ToolVersionsByPathYaml,
 )
+from qai_hub_models.utils._perf_helpers import PerfKey, drop_entries, update_entry
 
 MODEL_ID = "dummy"
 PREV_JOB_ID = "jgzr270o5"
@@ -48,13 +46,14 @@ def _report(
     device: ScorecardDevice,
     times: dict[ScorecardInferencePath, float | None],
     job_id: str = JOB_ID,
-) -> QAIHMModelPerf:
-    perf = QAIHMModelPerf(MODEL_ID)
+) -> model_perf_pb2.ModelPerf:
+    perf = model_perf_pb2.ModelPerf()
     for path, time_ms in times.items():
-        perf.update_entry(
-            QAIHMModelPerf.Key(Precision.float, COMPONENT_ID, device, path).stamp(
+        update_entry(
+            perf,
+            PerfKey(Precision.float, COMPONENT_ID, device, path.runtime).stamp(
                 _details(job_id, time_ms)
-            )
+            ),
         )
     return perf
 
@@ -63,7 +62,7 @@ def get_basic_speedup_report(
     job_id: str = JOB_ID,
     onnx_tf_inference_time: float | None = None,
     onnx_ort_qnn_inference_time: float | None = 100.0,
-) -> QAIHMModelPerf:
+) -> model_perf_pb2.ModelPerf:
     return _report(
         cs_8_gen_3,
         {
@@ -242,15 +241,16 @@ def test_missing_devices() -> None:
     # The component still exists in both, so only the device is reported missing.
     other_device = ScorecardDevice.get("Samsung Galaxy S25")
     for report in (prev_perf_metrics, new_perf_metrics):
-        report.update_entry(
-            QAIHMModelPerf.Key(
+        update_entry(
+            report,
+            PerfKey(
                 Precision.float,
                 COMPONENT_ID,
                 other_device,
-                ScorecardInferencePath.TFLITE,
-            ).stamp(_details(JOB_ID, 5.0))
+                TargetRuntime.TFLITE,
+            ).stamp(_details(JOB_ID, 5.0)),
         )
-    new_perf_metrics.drop_entries(lambda key: key.device == cs_8_gen_3)
+    drop_entries(new_perf_metrics, lambda key: key.device == cs_8_gen_3)
     perf_diff = PerformanceDiff()
     validate_perf_diff_is_empty(perf_diff)
 
@@ -269,7 +269,7 @@ def test_missing_devices() -> None:
 def test_empty_report() -> None:
     prev_perf_metrics = get_basic_speedup_report()
     new_perf_metrics = get_basic_speedup_report()
-    new_perf_metrics.drop_entries(lambda params: True)
+    drop_entries(new_perf_metrics, lambda params: True)
 
     perf_diff = PerformanceDiff()
     validate_perf_diff_is_empty(perf_diff)

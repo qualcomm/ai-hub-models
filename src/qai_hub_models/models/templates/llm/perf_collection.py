@@ -27,7 +27,7 @@ from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.tool_versions import ToolVersions
-from qai_hub_models.core.configs import get_model_release_assets
+from qai_hub_models.core.configs import get_model_perf, get_model_release_assets
 from qai_hub_models.scorecard import ScorecardDevice
 from qai_hub_models.scorecard.device import (
     DEFAULT_QDC_DEVICE,
@@ -42,10 +42,13 @@ from qai_hub_models.scorecard.envvars import (
     SpecialLLMPerfPrecisionSetting,
 )
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.results.yaml import ScorecardAssetYaml
+from qai_hub_models.utils._perf_helpers import (
+    PerfKey,
+    get_or_create_entry,
+    perf_entries,
+    write_model_perf,
+)
 from qai_hub_models.utils.path_helpers import QAIHM_MODELS_ROOT
 
 
@@ -350,7 +353,7 @@ def _update_perf_yaml_locked(
     desired_compute_unit: str = "npu",
     tool_versions: ToolVersions | None = None,
 ) -> None:
-    perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+    perf = get_model_perf(model_id)
 
     manifest = QAIHMModelManifest.from_model(model_id)
     assert manifest.name is not None
@@ -364,8 +367,8 @@ def _update_perf_yaml_locked(
     if chipset not in perf.supported_chipsets:
         perf.supported_chipsets.append(chipset)
 
-    perf_details = perf.get_or_create_entry(
-        QAIHMModelPerf.Key(precision, component_name, device, profile_path)
+    perf_details = get_or_create_entry(
+        perf, PerfKey(precision, component_name, device, profile_path.runtime)
     )
 
     if tool_versions is not None:
@@ -379,7 +382,7 @@ def _update_perf_yaml_locked(
     )
     _upsert_metric(perf_details, llm_metric)
 
-    perf.to_model_yaml(model_id)
+    write_model_perf(perf, model_id)
     print(f"Updated perf.yaml for {model_id}")
 
 
@@ -423,16 +426,16 @@ def clear_llm_metrics_for_profile_path(
         else None
     )
     with FileLock(f"{perf_path}.lock"):
-        perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+        perf = get_model_perf(model_id)
         changed = False
-        for key, entry in perf.entries.items():
+        for key, entry in perf_entries(perf).items():
             if precision is not None and key.precision != precision:
                 continue
             if target_device is not None and key.device != target_device:
                 continue
-            if key.path != profile_path or not entry.llm_metrics:
+            if key.runtime != profile_path.runtime or not entry.llm_metrics:
                 continue
             del entry.llm_metrics[:]
             changed = True
         if changed:
-            perf.to_model_yaml(model_id)
+            write_model_perf(perf, model_id)

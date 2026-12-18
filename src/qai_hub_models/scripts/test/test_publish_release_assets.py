@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 from botocore.exceptions import ClientError
 
+from qai_hub_models import TargetRuntime
 from qai_hub_models.scripts import publish_release_assets
 from qai_hub_models.utils.asset_loaders import ASSET_CONFIG
 
@@ -97,8 +98,6 @@ def test_release_asset_skips_write_when_target_exists(
         "get_release_asset_s3_key",
         lambda **_: "qai-hub-models/releases/v0.61.0/foo",
     )
-    sc_path = MagicMock()
-    sc_path.is_published = True
     asset_details = MagicMock()
     asset_details.s3_key = "private/foo"
     asset_details.download_url = None
@@ -110,7 +109,7 @@ def test_release_asset_skips_write_when_target_exists(
         model_id="fake_model",
         precision=MagicMock(),
         chipset=None,
-        sc_path=sc_path,
+        runtime=TargetRuntime.TFLITE,
         asset_details=asset_details,
         replace_existing=False,
     )
@@ -157,8 +156,6 @@ def _release_asset(
     monkeypatch.setattr(
         ASSET_CONFIG, "get_release_asset_s3_key", lambda **_: public_key
     )
-    sc_path = MagicMock()
-    sc_path.is_published = True
     asset_details = MagicMock()
     asset_details.s3_key = private_key
     asset_details.download_url = None
@@ -172,7 +169,7 @@ def _release_asset(
         model_id="fake_model",
         precision=MagicMock(),
         chipset=None,
-        sc_path=sc_path,
+        runtime=TargetRuntime.TFLITE,
         asset_details=asset_details,
         replace_existing=False,
     )

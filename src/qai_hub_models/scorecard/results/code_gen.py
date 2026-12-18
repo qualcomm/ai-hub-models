@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
-import copy
 from collections import defaultdict
 from pathlib import Path
 
+from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 
 from qai_hub_models import Precision, TargetRuntime
@@ -27,8 +28,6 @@ from qai_hub_models.scorecard.execution_helpers import (
 )
 from qai_hub_models.scorecard.internal_config_yaml import write_publish_status
 from qai_hub_models.scorecard.model_info import WebsiteModelInfo
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
-from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
 from qai_hub_models.scorecard.results.chipset_helpers import (
     get_supported_devices,
     sorted_chipsets,
@@ -38,6 +37,13 @@ from qai_hub_models.scorecard.results.numerics_diff import (
 )
 from qai_hub_models.scorecard.results.scorecard_summary import (
     ScorecardExportTestSummary,
+)
+from qai_hub_models.utils._numerics_helpers import copy_numerics, drop_device_metrics
+from qai_hub_models.utils._perf_helpers import (
+    PerfKey,
+    copy_perf,
+    drop_entries,
+    perf_entries,
 )
 from qai_hub_models.utils._platform_helpers import platform_devices
 from qai_hub_models.utils._release_asset_helpers import iter_assets
@@ -290,8 +296,8 @@ def _runtimes_to_strip_for_chipset(
 
 
 def remove_numerics_failures(
-    numerics: QAIHMModelNumerics, failure_reasons: ModelDisableReasonsMapping
-) -> QAIHMModelNumerics:
+    numerics: ModelNumerics, failure_reasons: ModelDisableReasonsMapping
+) -> ModelNumerics:
     """
     Drop all device + runtime + precision pairs from the numerics YAML for which a failure reason exists.
 
@@ -305,65 +311,23 @@ def remove_numerics_failures(
 
     Returns
     -------
-    QAIHMModelNumerics
+    ModelNumerics
         New numerics.yaml with failing device + runtime + precisions pairs removed.
     """
-    metrics: list[QAIHMModelNumerics.MetricDetails] = []
-    for metric in numerics.metrics:
-        new_metrics_by_device: dict[
-            ScorecardDevice,
-            dict[
-                Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
-            ],
-        ] = {}
-
-        for device, metrics_by_precision in metric.device_metric.items():
-            new_metrics_by_precision: dict[
-                Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
-            ] = {}
-
-            for precision, metrics_by_path in metrics_by_precision.items():
-                runtimes_to_strip = _runtimes_to_strip_for_device(
-                    failure_reasons, precision, device.device_name
-                )
-                new_metrics_by_path = {
-                    path: copy.deepcopy(metrics_by_path[path])
-                    for path in metrics_by_path
-                    if path.runtime not in runtimes_to_strip
-                }
-                if new_metrics_by_path:
-                    new_metrics_by_precision[precision] = new_metrics_by_path
-
-            if new_metrics_by_precision:
-                new_metrics_by_device[device] = new_metrics_by_precision
-
-        if new_metrics_by_device:
-            metrics.append(
-                QAIHMModelNumerics.MetricDetails(
-                    dataset_name=metric.dataset_name,
-                    dataset_link=metric.dataset_link,
-                    dataset_split_description=metric.dataset_split_description,
-                    metric_name=metric.metric_name,
-                    metric_description=metric.metric_description,
-                    metric_unit=metric.metric_unit,
-                    metric_range=copy.copy(metric.metric_range),
-                    higher_is_better=metric.higher_is_better,
-                    metric_enablement_threshold=metric.metric_enablement_threshold,
-                    benchmark_value=metric.benchmark_value,
-                    num_partial_samples=metric.num_partial_samples,
-                    partial_torch_metric=metric.partial_torch_metric,
-                    device_metric=new_metrics_by_device,
-                )
-            )
-
-    return QAIHMModelNumerics(metrics=metrics)
+    result = copy_numerics(numerics)
+    drop_device_metrics(
+        result,
+        lambda key: key.runtime
+        in _runtimes_to_strip_for_device(
+            failure_reasons, key.precision, key.device.device_name
+        ),
+    )
+    return result
 
 
 def remove_perf_failures(
-    perf: QAIHMModelPerf, failure_reason: ModelDisableReasonsMapping
-) -> QAIHMModelPerf:
+    perf: ModelPerf, failure_reason: ModelDisableReasonsMapping
+) -> ModelPerf:
     """
     Drop all device + runtime + precision pairs from the perf YAML for which a failure reason exists.
 
@@ -376,24 +340,26 @@ def remove_perf_failures(
 
     Returns
     -------
-    QAIHMModelPerf
+    ModelPerf
         New perf with failing device + runtime + precisions pairs removed.
     """
-    result = perf.copy()
+    result = copy_perf(perf)
 
-    def _is_failing(key: QAIHMModelPerf.Key) -> bool:
-        return key.path.runtime in _runtimes_to_strip_for_device(
+    def _is_failing(key: PerfKey) -> bool:
+        return key.runtime in _runtimes_to_strip_for_device(
             failure_reason, key.precision, key.device.device_name
         )
 
-    result.drop_entries(_is_failing)
+    drop_entries(result, _is_failing)
 
     # Paths still present for each device and precision decide its supported chipsets.
     remaining_paths: dict[
         tuple[ScorecardDevice, Precision], set[ScorecardInferencePath]
     ] = defaultdict(set)
-    for key in result.entries:
-        remaining_paths[(key.device, key.precision)].add(key.path)
+    for key in perf_entries(result):
+        remaining_paths[(key.device, key.precision)].add(
+            ScorecardInferencePath.from_runtime(key.runtime)
+        )
 
     supported_chipsets: set[str] = set()
     for (device, _), paths in remaining_paths.items():
@@ -431,8 +397,8 @@ def remove_asset_failures(
         New pre_release_assets.yaml with failing device + runtime + precisions pairs removed.
     """
     result = ModelReleaseAssets()
-    for (precision, chipset, path), asset in iter_assets(assets):
-        if path.runtime not in _runtimes_to_strip_for_chipset(
+    for (precision, chipset, runtime), asset in iter_assets(assets):
+        if runtime not in _runtimes_to_strip_for_chipset(
             failure_reasons, precision, chipset
         ):
             result.assets.add().CopyFrom(asset)

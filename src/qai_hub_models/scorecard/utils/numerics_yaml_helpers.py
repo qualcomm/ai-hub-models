@@ -8,23 +8,29 @@ from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
+from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
+from qai_hub_models_cli.proto.shared.range_pb2 import DoubleRange
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.numerics_benchmark import NumericsAccuracyBenchmark
 from qai_hub_models.scorecard.device import ScorecardDevice
-from qai_hub_models.scorecard.numerics_yaml import (
-    QAIHMModelNumerics,
-)
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.results.numerics_diff import NumericsDiff
 from qai_hub_models.scorecard.utils.testing_async_utils import (
     get_accuracy_metadata_columns,
 )
+from qai_hub_models.utils._numerics_helpers import (
+    DeviceMetric,
+    NumericsMetric,
+    device_metric_for,
+    get_numerics_yaml_path,
+    read_numerics_yaml,
+)
 
 # Runtimes whose perf is published for several compute units. Accuracy is only
 # ever evaluated on NPU, so without recording that, the website would show an
 # NPU-measured score under the runtime's CPU/GPU options too.
-MULTI_COMPUTE_UNIT_PATHS = frozenset({ScorecardInferencePath.GENIEX_LLAMACPP})
+MULTI_COMPUTE_UNIT_RUNTIMES = frozenset({TargetRuntime.GENIEX_LLAMACPP})
 EVALUATED_COMPUTE_UNIT = "npu"
 
 
@@ -80,20 +86,14 @@ def create_numerics_struct(
     chipset_registry: dict[str, ScorecardDevice],
     benchmark: NumericsAccuracyBenchmark | None = None,
     threshold_override: float | None = None,
-) -> QAIHMModelNumerics | None:
+) -> ModelNumerics | None:
     model_df = accuracy_df[accuracy_df.model_id == model_name]
     if model_df.empty:
         print(f"Model {model_name} has no accuracy data. Skipping.")
         return None
-    final_data: list[QAIHMModelNumerics.MetricDetails] = []
+    final_data: list[NumericsMetric] = []
     for _, metric_df in model_df.groupby("metric_name"):
-        device_metric: dict[
-            ScorecardDevice,
-            dict[
-                Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
-            ],
-        ] = {}
+        device_metrics: list[DeviceMetric] = []
         accuracy_metadata_or_error = _extract_metadata(metric_df)
         if isinstance(accuracy_metadata_or_error, str):
             print(
@@ -115,32 +115,23 @@ def create_numerics_struct(
         torch_accuracy = metric_df["Torch Accuracy"].unique()[0]
         for chipset in metric_df.chipset.unique():
             chipset_df = metric_df[metric_df.chipset == chipset]
-            metric_data_dict: dict[
-                Precision,
-                dict[ScorecardInferencePath, QAIHMModelNumerics.DeviceDetails],
-            ] = {}
+            device = chipset_registry[chipset]
             for _, row in chipset_df.iterrows():
                 device_accuracy = row["Device Accuracy"]
                 if pd.isna(device_accuracy):
                     continue
                 precision = Precision.parse(row.precision)
                 try:
-                    runtime = ScorecardInferencePath(row.runtime)
+                    path = ScorecardInferencePath(row.runtime)
                 except ValueError:
                     continue  # retired path from an older scorecard
-                if not runtime.is_published:
+                if not path.is_published:
                     continue
-                if precision not in metric_data_dict:
-                    metric_data_dict[precision] = {}
-                metric_data_dict[precision][runtime] = QAIHMModelNumerics.DeviceDetails(
-                    partial_metric=float(device_accuracy),
-                    compute_unit=(
-                        EVALUATED_COMPUTE_UNIT
-                        if runtime in MULTI_COMPUTE_UNIT_PATHS
-                        else None
-                    ),
-                )
-            device_metric[chipset_registry[chipset]] = metric_data_dict
+                device_metric = device_metric_for(precision, device, path.runtime)
+                device_metric.partial_metric = float(device_accuracy)
+                if path.runtime in MULTI_COMPUTE_UNIT_RUNTIMES:
+                    device_metric.compute_unit = EVALUATED_COMPUTE_UNIT
+                device_metrics.append(device_metric)
 
         # Include benchmark value if the benchmark matches this metric
         bm_value: float | None = None
@@ -153,14 +144,14 @@ def create_numerics_struct(
             bm_value = benchmark.value
 
         final_data.append(
-            QAIHMModelNumerics.MetricDetails(
+            NumericsMetric(
                 dataset_name=accuracy_metadata.dataset_name,
                 dataset_link=accuracy_metadata.dataset_link or "",
                 dataset_split_description=accuracy_metadata.split_description,
                 metric_name=accuracy_metadata.metric_name,
                 metric_description=accuracy_metadata.metric_description,
                 metric_unit=accuracy_metadata.metric_unit or "",
-                metric_range=QAIHMModelNumerics.Range(
+                metric_range=DoubleRange(
                     min=accuracy_metadata.metric_min,
                     max=accuracy_metadata.metric_max,
                 ),
@@ -173,15 +164,15 @@ def create_numerics_struct(
                     accuracy_metadata.metric_higher_is_better is not False
                 ),
                 benchmark_value=bm_value,
-                num_partial_samples=accuracy_metadata.num_samples,
+                num_partial_samples=int(accuracy_metadata.num_samples),
                 partial_torch_metric=torch_accuracy,
-                device_metric=device_metric,
+                device_metrics=device_metrics,
             )
         )
     if len(final_data) == 0:
         print(f"Model {model_name} has no torch metric present. Skipping")
         return None
-    return QAIHMModelNumerics(metrics=final_data)
+    return ModelNumerics(metrics=final_data)
 
 
 def create_numerics_yaml(
@@ -191,8 +182,10 @@ def create_numerics_yaml(
     numerics_diff: NumericsDiff | None = None,
     benchmark: NumericsAccuracyBenchmark | None = None,
     threshold_override: float | None = None,
-) -> QAIHMModelNumerics | None:
-    existing_struct = QAIHMModelNumerics.from_model(model_name, not_exists_ok=True)
+) -> ModelNumerics | None:
+    existing_struct = read_numerics_yaml(
+        get_numerics_yaml_path(model_name), create_empty_if_no_file=True
+    )
     numerics_struct = create_numerics_struct(
         model_name,
         accuracy_df,

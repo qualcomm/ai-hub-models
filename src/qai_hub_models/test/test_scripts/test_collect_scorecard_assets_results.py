@@ -36,11 +36,13 @@ def _asset(s3_key: str | None = None, download_url: str | None = None) -> AssetD
 def _make_assets(entries: dict) -> ModelReleaseAssets:
     out = ModelReleaseAssets()
     for precision, kinds in entries.items():
-        for path, asset in kinds.get("universal", {}).items():
-            add_asset(out, asset, precision=precision, chipset=None, path=path)
-        for chipset, path_map in kinds.get("chipset", {}).items():
-            for path, asset in path_map.items():
-                add_asset(out, asset, precision=precision, chipset=chipset, path=path)
+        for runtime, asset in kinds.get("universal", {}).items():
+            add_asset(out, asset, precision=precision, chipset=None, runtime=runtime)
+        for chipset, runtime_map in kinds.get("chipset", {}).items():
+            for runtime, asset in runtime_map.items():
+                add_asset(
+                    out, asset, precision=precision, chipset=chipset, runtime=runtime
+                )
     return out
 
 
@@ -52,7 +54,7 @@ def test_scoped_merge_preserves_out_of_scope_committed_entry() -> None:
         {
             Precision.q4_0: {
                 "universal": {
-                    ScorecardInferencePath.GENIEX_LLAMACPP: _asset(
+                    TargetRuntime.GENIEX_LLAMACPP: _asset(
                         download_url="https://hf/model.gguf"
                     ),
                 },
@@ -64,17 +66,17 @@ def test_scoped_merge_preserves_out_of_scope_committed_entry() -> None:
             Precision.w4a16: {
                 "chipset": {
                     "qualcomm-snapdragon-8-elite": {
-                        ScorecardInferencePath.GENIE: _asset(s3_key="s3/genie.zip"),
+                        TargetRuntime.GENIE: _asset(s3_key="s3/genie.zip"),
                     }
                 }
             }
         }
     )
-    scope: set[tuple[Precision, str | None, ScorecardInferencePath]] = {
+    scope: set[tuple[Precision, str | None, TargetRuntime]] = {
         (
             Precision.w4a16,
             "qualcomm-snapdragon-8-elite",
-            ScorecardInferencePath.GENIE,
+            TargetRuntime.GENIE,
         )
     }
 
@@ -85,7 +87,7 @@ def test_scoped_merge_preserves_out_of_scope_committed_entry() -> None:
         committed,
         Precision.q4_0,
         chipset=None,
-        path=ScorecardInferencePath.GENIEX_LLAMACPP,
+        runtime=TargetRuntime.GENIEX_LLAMACPP,
     )
     assert kept is not None
     assert kept.download_url == "https://hf/model.gguf"
@@ -95,7 +97,7 @@ def test_scoped_merge_preserves_out_of_scope_committed_entry() -> None:
         committed,
         Precision.w4a16,
         chipset="qualcomm-snapdragon-8-elite",
-        path=ScorecardInferencePath.GENIE,
+        runtime=TargetRuntime.GENIE,
     )
     assert fresh is not None and fresh.s3_key == "s3/genie.zip"
 
@@ -108,7 +110,7 @@ def test_scoped_merge_scorecard_wins_in_scope() -> None:
         {
             Precision.q4_0: {
                 "universal": {
-                    ScorecardInferencePath.GENIEX_LLAMACPP: _asset(
+                    TargetRuntime.GENIEX_LLAMACPP: _asset(
                         download_url="https://hf/old.gguf"
                     ),
                 },
@@ -119,15 +121,15 @@ def test_scoped_merge_scorecard_wins_in_scope() -> None:
         {
             Precision.q4_0: {
                 "universal": {
-                    ScorecardInferencePath.GENIEX_LLAMACPP: _asset(
+                    TargetRuntime.GENIEX_LLAMACPP: _asset(
                         download_url="https://hf/new.gguf"
                     ),
                 },
             },
         }
     )
-    scope: set[tuple[Precision, str | None, ScorecardInferencePath]] = {
-        (Precision.q4_0, None, ScorecardInferencePath.GENIEX_LLAMACPP)
+    scope: set[tuple[Precision, str | None, TargetRuntime]] = {
+        (Precision.q4_0, None, TargetRuntime.GENIEX_LLAMACPP)
     }
 
     drop_entries_in_scope(committed, scope)
@@ -137,7 +139,7 @@ def test_scoped_merge_scorecard_wins_in_scope() -> None:
         committed,
         Precision.q4_0,
         chipset=None,
-        path=ScorecardInferencePath.GENIEX_LLAMACPP,
+        runtime=TargetRuntime.GENIEX_LLAMACPP,
     )
     assert kept is not None
     assert kept.download_url == "https://hf/new.gguf"
@@ -152,14 +154,14 @@ def test_scoped_merge_drops_in_scope_when_run_produced_nothing() -> None:
             Precision.w4a16: {
                 "chipset": {
                     "cs": {
-                        ScorecardInferencePath.GENIE: _asset(s3_key="s3/old.zip"),
+                        TargetRuntime.GENIE: _asset(s3_key="s3/old.zip"),
                     }
                 }
             }
         }
     )
-    scope: set[tuple[Precision, str | None, ScorecardInferencePath]] = {
-        (Precision.w4a16, "cs", ScorecardInferencePath.GENIE)
+    scope: set[tuple[Precision, str | None, TargetRuntime]] = {
+        (Precision.w4a16, "cs", TargetRuntime.GENIE)
     }
 
     drop_entries_in_scope(committed, scope)
@@ -212,7 +214,7 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
         {
             Precision.q4_0: {
                 "universal": {
-                    ScorecardInferencePath.GENIEX_LLAMACPP: _asset(
+                    TargetRuntime.GENIEX_LLAMACPP: _asset(
                         download_url="https://hf/model.gguf"
                     ),
                 },
@@ -220,7 +222,7 @@ def test_committed_genie_assets_stripped_when_geniex_fails(
             Precision.w4a16: {
                 "chipset": {
                     "qualcomm-snapdragon-x-elite": {
-                        ScorecardInferencePath.GENIE: _asset(s3_key="s3/genie.zip"),
+                        TargetRuntime.GENIE: _asset(s3_key="s3/genie.zip"),
                     }
                 }
             },
@@ -332,14 +334,12 @@ def test_add_peer_chipset_assets_copies_source_and_keeps_existing_peers() -> Non
     assets = _make_assets(
         {
             Precision.w4a16: {
-                "chipset": {
-                    X_ELITE: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/e.zip")}
-                }
+                "chipset": {X_ELITE: {TargetRuntime.GENIE: _asset(s3_key="s3/e.zip")}}
             },
             Precision.w8a16: {
                 "chipset": {
-                    X_ELITE: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/e8.zip")},
-                    X_PLUS: {ScorecardInferencePath.GENIE: _asset(s3_key="s3/p8.zip")},
+                    X_ELITE: {TargetRuntime.GENIE: _asset(s3_key="s3/e8.zip")},
+                    X_PLUS: {TargetRuntime.GENIE: _asset(s3_key="s3/p8.zip")},
                 }
             },
         }
@@ -347,9 +347,9 @@ def test_add_peer_chipset_assets_copies_source_and_keeps_existing_peers() -> Non
 
     add_peer_chipset_assets(assets)
 
-    copied = get_asset(assets, Precision.w4a16, X_PLUS, ScorecardInferencePath.GENIE)
+    copied = get_asset(assets, Precision.w4a16, X_PLUS, TargetRuntime.GENIE)
     assert copied is not None and copied.s3_key == "s3/e.zip"
-    own = get_asset(assets, Precision.w8a16, X_PLUS, ScorecardInferencePath.GENIE)
+    own = get_asset(assets, Precision.w8a16, X_PLUS, TargetRuntime.GENIE)
     assert own is not None and own.s3_key == "s3/p8.zip"
 
 

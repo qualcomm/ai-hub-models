@@ -7,22 +7,28 @@ import tempfile
 
 import pandas as pd
 import pytest
+from qai_hub_models_cli.proto.model_numerics_pb2 import ModelNumerics
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.scorecard.artifacts import ScorecardArtifact
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.numerics_yaml import (
-    QAIHMModelNumerics,
-    get_numerics_yaml_path,
-)
-from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.utils.numerics_yaml_helpers import (
     create_numerics_struct,
     get_chipset_registry,
 )
 from qai_hub_models.test.test_configs.manifest_path_check import (
     get_release_manifest_support_violations,
+)
+from qai_hub_models.utils._numerics_helpers import (
+    device_metric_index,
+    get_numerics_yaml_path,
+    numerics_is_empty,
+    read_numerics_yaml,
+    write_numerics_yaml,
+)
+from qai_hub_models.utils._numerics_helpers import (
+    higher_is_better as metric_higher_is_better,
 )
 from qai_hub_models.utils.asset_loaders import load_yaml
 from qai_hub_models.utils.path_helpers import MODEL_IDS
@@ -32,27 +38,29 @@ def test_accuracy_yaml() -> None:
     path_errors: list[str] = []
     for model_id in MODEL_IDS:
         try:
-            accuracy = QAIHMModelNumerics.from_model(model_id, not_exists_ok=True)
-            if accuracy is None:
-                continue
+            accuracy = read_numerics_yaml(
+                get_numerics_yaml_path(model_id), create_empty_if_no_file=True
+            )
         except Exception as err:
             raise AssertionError(
                 f"{model_id} numerics yaml validation failed: {err!s}"
             ) from None
+        if numerics_is_empty(accuracy):
+            continue
 
-        seen: dict[Precision, set[ScorecardInferencePath]] = {}
+        seen: dict[Precision, set[TargetRuntime]] = {}
         for metric in accuracy.metrics:
-            for precisions in metric.device_metric.values():
-                for precision, paths in precisions.items():
-                    seen.setdefault(precision, set()).update(paths)
+            for precisions in device_metric_index(metric).values():
+                for precision, runtimes in precisions.items():
+                    seen.setdefault(precision, set()).update(runtimes)
         if not seen:
             continue
 
         manifest = QAIHMModelManifest.from_model(model_id)
-        for precision, seen_paths in seen.items():
+        for precision, seen_runtimes in seen.items():
             path_errors.extend(
                 get_release_manifest_support_violations(
-                    manifest, "numerics.yaml", precision, seen_paths
+                    manifest, "numerics.yaml", precision, seen_runtimes
                 )
             )
 
@@ -71,19 +79,18 @@ def test_yaml_roundtrip() -> None:
     original_yaml = load_yaml(accuracy_yaml_path)
 
     # Load Accuracy Object
-    accuracy = QAIHMModelNumerics.from_model(model_id, not_exists_ok=True)
-    assert accuracy is not None
+    accuracy = read_numerics_yaml(accuracy_yaml_path)
 
     # Roundtrip back to dict
     with tempfile.TemporaryDirectory() as tmp:
         test_yaml_path = os.path.join(tmp, "test.yml")
-        accuracy.to_yaml(test_yaml_path)
+        write_numerics_yaml(accuracy, test_yaml_path)
         roundtrip_dict = load_yaml(test_yaml_path)
 
     assert original_yaml == roundtrip_dict
 
 
-def _struct_from_intermediates(model_id: str) -> QAIHMModelNumerics:
+def _struct_from_intermediates(model_id: str) -> ModelNumerics:
     sc = QAIHMModelInternalConfig.from_model(model_id)
     struct = create_numerics_struct(
         model_id,
@@ -107,7 +114,7 @@ def test_metric_direction_from_accuracy_csv(
     struct = _struct_from_intermediates(model_id)
     assert struct.metrics
     for metric in struct.metrics:
-        assert metric.higher_is_better is higher_is_better, metric.metric_name
+        assert metric_higher_is_better(metric) is higher_is_better, metric.metric_name
 
 
 def test_accuracy_yaml_creation() -> None:
@@ -121,7 +128,7 @@ def test_accuracy_yaml_creation() -> None:
     # Write to yaml and load to dict
     with tempfile.TemporaryDirectory() as tmp:
         test_yaml_path = os.path.join(tmp, "test.yml")
-        new_struct.to_yaml(test_yaml_path)
+        write_numerics_yaml(new_struct, test_yaml_path)
         roundtrip_dict = load_yaml(test_yaml_path)
 
     assert original_yaml == roundtrip_dict

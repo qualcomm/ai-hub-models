@@ -588,7 +588,7 @@ class ScorecardAssetYaml(BaseQAIHMConfig):
             details,
             precision,
             device.chipset if path.runtime.is_aot_compiled else None,
-            path,
+            path.runtime,
         )
 
     def get_asset(
@@ -604,5 +604,5 @@ class ScorecardAssetYaml(BaseQAIHMConfig):
             self.models[model_id],
             precision,
             device.chipset if path.runtime.is_aot_compiled else None,
-            path,
+            path.runtime,
         )

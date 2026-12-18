@@ -8,11 +8,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from qai_hub_models_cli.proto.shared.range_pb2 import DoubleRange
+
 from qai_hub_models import Precision
 from qai_hub_models.scorecard.device import cs_8_gen_3
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
 from qai_hub_models.scorecard.results.numerics_diff import NumericsDiff
+from qai_hub_models.utils._numerics_helpers import NumericsMetric
 
 
 def test_dump_newly_disabled_json(tmp_path: Path) -> None:
@@ -107,14 +109,14 @@ def test_dump_newly_disabled_json(tmp_path: Path) -> None:
 def test_sim_cell_is_per_precision_and_blank_without_sim() -> None:
     """Sim is looked up by precision, so a quantized row gets its value and float stays blank."""
     diff = NumericsDiff()
-    metric = QAIHMModelNumerics.MetricDetails(
+    metric = NumericsMetric(
         dataset_name="imagenet",
         dataset_link="",
         dataset_split_description="",
         metric_name="top1",
         metric_description="",
         metric_unit="%",
-        metric_range=QAIHMModelNumerics.Range(),
+        metric_range=DoubleRange(),
         num_partial_samples=100,
         partial_torch_metric=77.6,
     )

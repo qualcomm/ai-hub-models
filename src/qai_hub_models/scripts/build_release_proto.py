@@ -17,6 +17,7 @@ from google.protobuf.message import Message
 from mypy_boto3_s3.service_resource import Bucket
 from packaging.version import Version
 from qai_hub_models_cli.proto import release_manifest_pb2
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto.platform_pb2 import PlatformInfo
 from qai_hub_models_cli.proto_helpers._common import (
@@ -29,19 +30,27 @@ from qai_hub_models._version import __version__
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.configs.proto_helpers import (
     domain_to_proto,
+    precision_from_proto,
+    runtime_from_proto,
     runtime_to_proto,
     tag_to_proto,
     use_case_to_proto,
 )
-from qai_hub_models.core.configs import get_model_release_assets, get_platform
+from qai_hub_models.core.configs import (
+    get_model_numerics,
+    get_model_perf,
+    get_model_release_assets,
+    get_platform,
+)
 from qai_hub_models.scorecard.envvars import EnabledModelsEnvvar, SpecialModelSetting
 from qai_hub_models.scorecard.model_info import WebsiteModelInfo
-from qai_hub_models.scorecard.numerics_yaml import QAIHMModelNumerics
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
+)
+from qai_hub_models.utils._numerics_helpers import numerics_is_empty
+from qai_hub_models.utils._perf_helpers import (
+    perf_is_empty,
+    published_perf,
 )
 from qai_hub_models.utils._platform_helpers import (
     load_similar_devices_raw,
@@ -138,22 +147,22 @@ def _build_model_protos(
             )
         )
 
-    perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
-    if not perf.empty:
+    perf = get_model_perf(model_id)
+    if not perf_is_empty(perf):
         written.extend(
             _write_proto_multi(
-                perf.to_release_proto(aihm_version, model_id),
+                published_perf(perf, aihm_version, model_id),
                 output_dir / "perf",
                 fmts,
             )
         )
 
-    numerics = QAIHMModelNumerics.from_model(model_id, not_exists_ok=True)
-    if numerics is not None:
+    numerics = get_model_numerics(model_id)
+    if not numerics_is_empty(numerics):
+        numerics.aihm_version = aihm_version
         written.extend(
             _write_proto_multi(
-                # Pass perf so numerics device metrics borrow its tool versions.
-                numerics.to_proto(aihm_version, model_id, perf=perf),
+                numerics,
                 output_dir / "numerics",
                 fmts,
             )
@@ -274,7 +283,7 @@ def _similar_chipsets() -> frozenset[str]:
 
 def _manifest_filter_fields(
     release_assets: ModelReleaseAssets,
-    perf: QAIHMModelPerf,
+    perf: ModelPerf,
     manifest: QAIHMModelManifest,
 ) -> dict[str, Any]:
     """
@@ -301,14 +310,13 @@ def _manifest_filter_fields(
     assert manifest.use_case is not None
     precisions: set[Precision] = set()
     runtimes: set[TargetRuntime] = set()
-    for (precision, _, path), _asset in iter_assets(release_assets):
+    for (precision, _, runtime), _asset in iter_assets(release_assets):
         precisions.add(precision)
-        runtimes.add(path.runtime)
+        runtimes.add(runtime)
 
-    for params in perf.entries:
-        assert params.precision is not None
-        precisions.add(params.precision)
-        runtimes.add(params.path.runtime)
+    for entry in perf.performance_metrics:
+        precisions.add(precision_from_proto(entry.precision))
+        runtimes.add(runtime_from_proto(entry.runtime))
 
     # Drop chipsets of "similar" devices (perf borrowed, not measured).
     similar = _similar_chipsets()
@@ -346,7 +354,7 @@ def _build_manifest(
     for model_id, written in model_written_paths.items():
         manifest_obj = QAIHMModelManifest.from_model(model_id)
         release_assets = get_model_release_assets(model_id)
-        perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+        perf = get_model_perf(model_id)
         written_stems = {p.stem for p in written}
         s3_folder = ASSET_CONFIG.get_release_s3_folder(model_id, version)
         model_infos.append(

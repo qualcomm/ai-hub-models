@@ -210,15 +210,15 @@ def backfill_model(
     # Peer chipsets share one s3_key, so each zip is processed once and
     # copied to every public destination that points at it.
     public_keys_by_s3_key: dict[str, list[str]] = {}
-    for (precision, chipset, sc_path), details in iter_assets(
+    for (precision, chipset, runtime), details in iter_assets(
         get_model_release_assets(model_id)
     ):
-        if not sc_path.is_published or not details.HasField("s3_key"):
+        if not details.HasField("s3_key"):
             continue
         public_key = ASSET_CONFIG.get_release_asset_s3_key(
             version=version,
             model_id=model_id,
-            runtime=sc_path.runtime,
+            runtime=runtime,
             precision=precision,
             chipset=chipset,
         )

@@ -17,11 +17,10 @@ from qai_hub_models_cli.proto_helpers.model_metadata import (
     metadata_url_for_asset,
 )
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models._version import __version__
 from qai_hub_models.configs.manifest_yaml import QAIHMModelManifest
 from qai_hub_models.core.configs import get_model_release_assets
-from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.envvars import EnabledModelsEnvvar, SpecialModelSetting
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
@@ -170,14 +169,11 @@ def release_asset(
     model_id: str,
     precision: Precision,
     chipset: str | None,
-    sc_path: ScorecardInferencePath,
+    runtime: TargetRuntime,
     asset_details: AssetDetails,
     replace_existing: bool = False,
 ) -> None:
     """Release a single asset to the public S3 bucket."""
-    if not sc_path.is_published:
-        return
-
     if not asset_details.HasField("s3_key") and asset_details.download_url:
         # No publish step is required.
         return
@@ -188,7 +184,7 @@ def release_asset(
     s3_key = ASSET_CONFIG.get_release_asset_s3_key(
         version=qaihm_version,
         model_id=model_id,
-        runtime=sc_path.runtime,
+        runtime=runtime,
         precision=precision,
         chipset=chipset,
     )
@@ -264,7 +260,7 @@ def release_assets_for_model(
     print(f"{model_id}")
     copy_threads = []
     try:
-        for (precision, chipset, sc_path), asset_details in iter_assets(assets):
+        for (precision, chipset, runtime), asset_details in iter_assets(assets):
             thread = threading.Thread(
                 target=release_asset,
                 args=(
@@ -274,7 +270,7 @@ def release_assets_for_model(
                     model_id,
                     precision,
                     chipset,
-                    sc_path,
+                    runtime,
                     asset_details,
                     replace_existing,
                 ),

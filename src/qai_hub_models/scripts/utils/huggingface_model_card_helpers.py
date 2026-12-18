@@ -11,6 +11,7 @@ from typing import Any
 
 import jinja2
 from packaging.version import Version
+from qai_hub_models_cli.proto.model_perf_pb2 import ModelPerf
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 from qai_hub_models_cli.proto_helpers._common import dump_yaml, write_proto_json
 from qai_hub_models_cli.versions import CURRENT_VERSION
@@ -25,8 +26,8 @@ from qai_hub_models.configs.proto_helpers import (
 from qai_hub_models.configs.tool_versions import ToolVersions
 from qai_hub_models.core.configs import get_model_release_assets
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.perf_yaml import QAIHMModelPerf
 from qai_hub_models.scorecard.results.chipset_helpers import WEBSITE_CHIPSET_ORDER
+from qai_hub_models.utils._perf_helpers import perf_entries
 from qai_hub_models.utils._platform_helpers import (
     platform_chipsets,
     platform_devices,
@@ -108,7 +109,7 @@ def get_download_links_rows(model_id: str) -> list[dict[str, Any]]:
 
 
 def get_performance_table_rows(
-    perf_info: QAIHMModelPerf,
+    perf_info: ModelPerf,
 ) -> tuple[list[dict[str, Any]], bool]:
     """
     Build performance table data as a list of row dictionaries.
@@ -122,7 +123,7 @@ def get_performance_table_rows(
     devices = platform_devices(include_similar_devices=True)
     chipsets = platform_chipsets(include_similar_devices=True)
 
-    for key, entry in perf_info.entries.items():
+    for key, entry in perf_entries(perf_info).items():
         device_chipset = devices[key.device.reference_device_name].chipset
 
         base_row: dict[str, Any] = {
@@ -130,7 +131,7 @@ def get_performance_table_rows(
             "precision": str(key.precision),
             "chipset": chipsets[device_chipset].marketing_name,
             "_chipset_sort": _chipset_sort_key(device_chipset),
-            "runtime": key.path.runtime.name,
+            "runtime": key.runtime.name,
         }
 
         if entry.llm_metrics:
@@ -213,7 +214,7 @@ def generate_hf_manifest(
 
 def generate_hf_model_card(
     manifest: QAIHMModelManifest,
-    model_perf: QAIHMModelPerf,
+    model_perf: ModelPerf,
     model_card_template: jinja2.Template = MODEL_CARD_TEMPLATE,
 ) -> str:
     """Generate a model_card for this model from the Jinja template."""
@@ -272,7 +273,7 @@ def generate_hf_model_card(
 
 def write_hf_model_card_and_license(
     manifest: QAIHMModelManifest,
-    model_perf: QAIHMModelPerf,
+    model_perf: ModelPerf,
     output_dir: str | os.PathLike,
 ) -> None:
     """

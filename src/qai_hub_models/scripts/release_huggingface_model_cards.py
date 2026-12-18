@@ -16,11 +16,9 @@ from huggingface_hub import HfApi
 
 from qai_hub_models._version import __version__ as qaihm_version
 from qai_hub_models.configs.manifest_yaml import MODEL_STATUS, QAIHMModelManifest
+from qai_hub_models.core.configs import get_model_perf
 from qai_hub_models.scorecard.envvars import EnabledModelsEnvvar
 from qai_hub_models.scorecard.internal_config_yaml import QAIHMModelInternalConfig
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scorecard.static.list_models import (
     validate_and_split_enabled_models,
 )
@@ -118,7 +116,7 @@ def release_model_to_hf(
     sc = QAIHMModelInternalConfig.from_model(model_id)
     manifest = sc.manifest
     assert manifest.name is not None
-    model_perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+    model_perf = get_model_perf(model_id)
 
     # Generate and write model card
     release_path = Path(output_dir) / model_id

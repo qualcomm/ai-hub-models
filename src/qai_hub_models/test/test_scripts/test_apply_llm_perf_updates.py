@@ -13,14 +13,12 @@ from unittest import mock
 import pytest
 from qai_hub_models_cli.proto.model_release_assets_pb2 import ModelReleaseAssets
 
-from qai_hub_models import Precision
-from qai_hub_models.core.configs import get_model_release_assets
+from qai_hub_models import Precision, TargetRuntime
+from qai_hub_models.core.configs import get_model_perf, get_model_release_assets
 from qai_hub_models.scorecard.device import ScorecardDevice
 from qai_hub_models.scorecard.path_profile import ScorecardInferencePath
-from qai_hub_models.scorecard.perf_yaml import (
-    QAIHMModelPerf,
-)
 from qai_hub_models.scripts import apply_llm_perf_updates as mod
+from qai_hub_models.utils._perf_helpers import perf_entries
 from qai_hub_models.utils._release_asset_helpers import (
     AssetDetails,
     add_asset,
@@ -65,7 +63,7 @@ def perf_dir(tmp_path: Path) -> Iterator[Path]:
     (tmp_path / MODEL).mkdir()
     with (
         mock.patch.object(mod, "QAIHM_MODELS_ROOT", tmp_path),
-        mock.patch("qai_hub_models.scorecard.perf_yaml.QAIHM_MODELS_ROOT", tmp_path),
+        mock.patch("qai_hub_models.utils._perf_helpers.QAIHM_MODELS_ROOT", tmp_path),
         mock.patch(
             "qai_hub_models.models.templates.llm.perf_collection.QAIHM_MODELS_ROOT",
             tmp_path,
@@ -95,11 +93,11 @@ def _key(reference_device_name: str) -> str:
 
 
 def _devices_with(path: ScorecardInferencePath) -> set[str]:
-    perf = QAIHMModelPerf.from_model(MODEL, not_exists_ok=True)
+    perf = get_model_perf(MODEL)
     return {
-        params.device.name
-        for params, entry in perf.entries.items()
-        if params.path == path and entry.llm_metrics and params.device is not None
+        key.device.name
+        for key, entry in perf_entries(perf).items()
+        if key.runtime == path.runtime and entry.llm_metrics
     }
 
 
@@ -153,12 +151,12 @@ def test_other_runtime_is_untouched(perf_dir: Path) -> None:
     assert _devices_with(ScorecardInferencePath.GENIEX_QAIRT) == set()
 
 
-def _assets_with(model_id: str, path: ScorecardInferencePath) -> set[str]:
+def _assets_with(model_id: str, runtime: TargetRuntime) -> set[str]:
     assets = get_model_release_assets(model_id)
     return {
         chipset or "<universal>"
-        for (_, chipset, asset_path), _a in iter_assets(assets)
-        if asset_path == path
+        for (_, chipset, asset_runtime), _a in iter_assets(assets)
+        if asset_runtime == runtime
     }
 
 
@@ -169,23 +167,20 @@ def _write_assets(root: Path, model_id: str) -> None:
     """Seed genie + geniex_qairt + llamacpp assets at w4a16 / q4_0."""
     assets = ModelReleaseAssets()
     for chipset in sorted(CHIPSETS):
-        for path in (
-            ScorecardInferencePath.GENIE,
-            ScorecardInferencePath.GENIEX_QAIRT,
-        ):
+        for runtime in (TargetRuntime.GENIE, TargetRuntime.GENIEX_QAIRT):
             add_asset(
                 assets,
-                AssetDetails(s3_key=f"k/{chipset}-{path.name}"),
+                AssetDetails(s3_key=f"k/{chipset}-{runtime.name}"),
                 precision=Precision.w4a16,
                 chipset=chipset,
-                path=path,
+                runtime=runtime,
             )
     add_asset(
         assets,
         AssetDetails(download_url="https://hf/m.gguf"),
         precision=Precision.q4_0,
         chipset=None,
-        path=ScorecardInferencePath.GENIEX_LLAMACPP,
+        runtime=TargetRuntime.GENIEX_LLAMACPP,
     )
     (root / model_id).mkdir(exist_ok=True)
     write_model_release_assets(assets, model_id)
@@ -194,25 +189,23 @@ def _write_assets(root: Path, model_id: str) -> None:
 def test_genie_failure_on_default_device_removes_every_asset(perf_dir: Path) -> None:
     """The one X Elite genie job decides all of a precision's release assets."""
     _write_assets(perf_dir, MODEL)
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIE) == CHIPSETS
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIEX_QAIRT) == CHIPSETS
+    assert _assets_with(MODEL, TargetRuntime.GENIE) == CHIPSETS
+    assert _assets_with(MODEL, TargetRuntime.GENIEX_QAIRT) == CHIPSETS
 
     mod.apply_updates([_scope(DEV_OK, ScorecardInferencePath.GENIE)])
 
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIE) == set()
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIEX_QAIRT) == set()
+    assert _assets_with(MODEL, TargetRuntime.GENIE) == set()
+    assert _assets_with(MODEL, TargetRuntime.GENIEX_QAIRT) == set()
     # The hand-authored GGUF url is never collateral.
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIEX_LLAMACPP) == {
-        "<universal>"
-    }
+    assert _assets_with(MODEL, TargetRuntime.GENIEX_LLAMACPP) == {"<universal>"}
 
 
 def test_genie_failure_on_other_device_keeps_assets(perf_dir: Path) -> None:
     """Only the default QDC device triggers the rule."""
     _write_assets(perf_dir, MODEL)
     mod.apply_updates([_scope(DEV_FAILED, ScorecardInferencePath.GENIE)])
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIE) == CHIPSETS
-    assert _assets_with(MODEL, ScorecardInferencePath.GENIEX_QAIRT) == CHIPSETS
+    assert _assets_with(MODEL, TargetRuntime.GENIE) == CHIPSETS
+    assert _assets_with(MODEL, TargetRuntime.GENIEX_QAIRT) == CHIPSETS
 
 
 def test_exempt_model_keeps_all_assets(perf_dir: Path) -> None:
@@ -223,12 +216,12 @@ def test_exempt_model_keeps_all_assets(perf_dir: Path) -> None:
     update = dict(_scope(DEV_OK, ScorecardInferencePath.GENIE), model_id=exempt)
     mod.apply_updates([update])
 
-    assert _assets_with(exempt, ScorecardInferencePath.GENIE) == CHIPSETS
-    assert _assets_with(exempt, ScorecardInferencePath.GENIEX_QAIRT) == CHIPSETS
+    assert _assets_with(exempt, TargetRuntime.GENIE) == CHIPSETS
+    assert _assets_with(exempt, TargetRuntime.GENIEX_QAIRT) == CHIPSETS
 
 
 def _supported(model_id: str) -> tuple[list[str], list[str]]:
-    perf = QAIHMModelPerf.from_model(model_id, not_exists_ok=True)
+    perf = get_model_perf(model_id)
     return list(perf.supported_chipsets), list(perf.supported_devices)
 
 
