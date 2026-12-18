@@ -2,19 +2,10 @@ description: LightGlue is a deep neural network that matches sparse local featur
 disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_accuracy_failure: 'Torch and on-device accuracy diff (-22.0
-    Homography@3px) above threshold (5 pp). PSNR vs torch is 11.5/11.5/4.2/4.2 dB
-    across the four outputs, where qnn_dlc float gets 29.3/31.1/39.5/40.7 dB on the
-    same tensors -- the TFLite float output is numerically wrong, not merely slow.
-    CPU fallback ruled out: the 37 non-NPU lightglue ops are 36x NEG + 1x GATHER
-    (~700us), which are numerically exact. Root cause in the TFLite float lowering
-    not identified.'
+  scorecard_accuracy_failure: 'Torch and on-device accuracy diff (-22.0 Homography@3px) above threshold (5 pp). PSNR vs torch is 11.5/11.5/4.2/4.2 dB across the four outputs, where qnn_dlc float gets 29.3/31.1/39.5/40.7 dB on the same tensors -- the TFLite float output is numerically wrong, not merely slow. CPU fallback ruled out: the 37 non-NPU lightglue ops are 36x NEG + 1x GATHER (~700us), which are numerically exact. Root cause in the TFLite float lowering not identified.'
 - precision: PRECISION_MIXED_WITH_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Compile failed: QuantizeLinear layer
-    ''QcQuantizeOp_keypoints0_q'' cannot have output dtype ''uint16''. TFLite
-    supports only w8a8, and SuperPointLightGlue''s get_component_mixed_precision()
-    resolves mixed_with_float to w8a16 for the lightglue component.'
+  scorecard_failure: "Compile failed: QuantizeLinear layer 'QcQuantizeOp_keypoints0_q' cannot have output dtype 'uint16'. TFLite supports only w8a8, and SuperPointLightGlue's get_component_mixed_precision() resolves mixed_with_float to w8a16 for the lightglue component."
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
 - commit_sha: eb42fee2d71449efb0aa5c10549752b5d75384d8

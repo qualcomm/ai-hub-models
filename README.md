@@ -458,6 +458,8 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | | |
 | **Robotics**
 | [ACT](https://aihub.qualcomm.com/models/act) | [qai_hub_models.models.act](src/qai_hub_models/models/act/README.md) |
+| [CosPlace](https://aihub.qualcomm.com/models/cosplace) | [qai_hub_models.models.cosplace](src/qai_hub_models/models/cosplace/README.md) |
+| [DexGrasp-Anything](https://aihub.qualcomm.com/models/dexgrasp_anything) | [qai_hub_models.models.dexgrasp_anything](src/qai_hub_models/models/dexgrasp_anything/README.md) |
 | [HFNet](https://aihub.qualcomm.com/models/hfnet) | [qai_hub_models.models.hfnet](src/qai_hub_models/models/hfnet/README.md) |
 | [OverlapTransformer](https://aihub.qualcomm.com/models/overlap_transformer) | [qai_hub_models.models.overlap_transformer](src/qai_hub_models/models/overlap_transformer/README.md) |
 
@@ -485,6 +487,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [OpusMT-Ja-En](https://aihub.qualcomm.com/models/opus_mt_ja_en) | [qai_hub_models.models.opus_mt_ja_en](src/qai_hub_models/models/opus_mt_ja_en/README.md) |
 | [OpusMT-Ko-En](https://aihub.qualcomm.com/models/opus_mt_ko_en) | [qai_hub_models.models.opus_mt_ko_en](src/qai_hub_models/models/opus_mt_ko_en/README.md) |
 | [OpusMT-Zh-En](https://aihub.qualcomm.com/models/opus_mt_zh_en) | [qai_hub_models.models.opus_mt_zh_en](src/qai_hub_models/models/opus_mt_zh_en/README.md) |
+| [Pi0.5](https://aihub.qualcomm.com/models/pi05) | [qai_hub_models.models.pi05](src/qai_hub_models/models/pi05/README.md) |
 | [Qwen3-Embedding-0.6B](https://aihub.qualcomm.com/models/qwen3_embedding_0_6b) | [qai_hub_models.models.qwen3_embedding_0_6b](src/qai_hub_models/models/qwen3_embedding_0_6b/README.md) |
 | [SigLIP2](https://aihub.qualcomm.com/models/siglip2) | [qai_hub_models.models.siglip2](src/qai_hub_models/models/siglip2/README.md) |
 | [TrOCR](https://aihub.qualcomm.com/models/trocr) | [qai_hub_models.models.trocr](src/qai_hub_models/models/trocr/README.md) |

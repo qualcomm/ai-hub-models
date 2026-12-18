@@ -2,13 +2,13 @@ description: WAFT-Stereo estimates per-pixel disparity from a rectified stereo p
 disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Regression module profile fails on device with a memory allocation error (jgn4e6rvp)'
+  scorecard_failure: Regression module profile fails on device with a memory allocation error (jgn4e6rvp)
 - precision: PRECISION_MIXED_WITH_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Hub TFLite converter rejects the uint16 QuantizeLinear on the w8a16 encoder input (jp46nw6l5)'
+  scorecard_failure: Hub TFLite converter rejects the uint16 QuantizeLinear on the w8a16 encoder input (jp46nw6l5)
 - precision: PRECISION_MIXED_WITH_FLOAT
   runtime: RUNTIME_ONNX
-  scorecard_failure: 'Encoder profile fails on device with a memory allocation error (jgdyq3zzg)'
+  scorecard_failure: Encoder profile fails on device with a memory allocation error (jgdyq3zzg)
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
 - commit_sha: c534320860f4bbb2c0df896e3ccb95de49284aec

@@ -409,6 +409,25 @@ performance_metrics:
   tool_versions:
     qairt: 2.51.0.260929181845
 - component: YOLOv8-Segmentation
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 81
+      min: 0
+    htp_core_count: 4
+    inference_time_milliseconds: 3.334
+    layer_counts:
+      npu: 300
+      total: 300
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgz1vom6p
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: YOLOv8-Segmentation
   device: Samsung Galaxy S22 5G
   metrics:
     estimated_peak_memory_range_mb:
@@ -2122,6 +2141,25 @@ performance_metrics:
   tool_versions:
     qairt: 2.51.0.260929181845
 - component: YOLOv8-Segmentation
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 91
+      min: 0
+    htp_core_count: 4
+    inference_time_milliseconds: 3.948
+    layer_counts:
+      npu: 345
+      total: 345
+    primary_compute_unit: NPU
+  precision: PRECISION_W8A16
+  profile_job:
+    id: j5wjm27jg
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: YOLOv8-Segmentation
   device: Samsung Galaxy S22 5G
   metrics:
     estimated_peak_memory_range_mb:
@@ -2479,6 +2517,7 @@ supported_chipsets:
 - qualcomm-qcs9075
 - qualcomm-sa7255p
 - qualcomm-sa8295p
+- qualcomm-sa8797
 - qualcomm-snapdragon-7gen4
 - qualcomm-snapdragon-8-elite-extreme-gen6
 - qualcomm-snapdragon-8-elite-gen6
@@ -2519,6 +2558,7 @@ supported_devices:
 - Dragonwing IQ-9075 EVK
 - SA7255P ADP
 - SA8295P ADP
+- SA8797P ADP
 - Snapdragon 7 Gen 4 QRD
 - Dragonwing Q-7790
 - Snapdragon 8 Elite Extreme Gen 6 QRD

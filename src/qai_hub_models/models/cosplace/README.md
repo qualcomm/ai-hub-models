@@ -1,6 +1,3 @@
-> [!WARNING]
-> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
-
 # [CosPlace: Scalable visual place recognition for large-scale geo-localization](https://aihub.qualcomm.com/models/cosplace)
 
 CosPlace extracts a compact descriptor from a street-level image that can be matched against a database of geo-tagged images to estimate where the photo was taken, enabling large-scale visual place recognition. A quantized (w8a8_mixed_fp16) variant is also available, which keeps GeM's Pow ops in fp16 to preserve accuracy.

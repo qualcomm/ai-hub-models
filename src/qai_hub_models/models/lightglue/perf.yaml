@@ -40,6 +40,25 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: lightglue
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 717
+      min: 0
+    htp_core_count: 4
+    inference_time_milliseconds: 70.337
+    layer_counts:
+      npu: 1498
+      total: 1498
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jpy9m8nl5
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: lightglue
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -198,6 +217,25 @@ performance_metrics:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
 - component: superpoint
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 62
+      min: 0
+    htp_core_count: 4
+    inference_time_milliseconds: 6.246
+    layer_counts:
+      npu: 100
+      total: 100
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jp22eojqp
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: superpoint
   device: Samsung Galaxy S25
   metrics:
     estimated_peak_memory_range_mb:
@@ -311,6 +349,46 @@ performance_metrics:
   tool_versions:
     onnx_runtime: 1.30.0
     qairt: 2.51.0.260929181845
+- component: lightglue
+  component_precision: PRECISION_W8A16
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 1780
+      min: 1
+    htp_core_count: 4
+    inference_time_milliseconds: 78.513
+    layer_counts:
+      npu: 1809
+      total: 1809
+    primary_compute_unit: NPU
+  precision: PRECISION_MIXED_WITH_FLOAT
+  profile_job:
+    id: jgnjk1njp
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: superpoint
+  component_precision: PRECISION_FLOAT
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 62
+      min: 0
+    htp_core_count: 4
+    inference_time_milliseconds: 6.202
+    layer_counts:
+      npu: 100
+      total: 100
+    primary_compute_unit: NPU
+  precision: PRECISION_MIXED_WITH_FLOAT
+  profile_job:
+    id: j5mj89m75
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
 supported_chipsets:
 - qualcomm-snapdragon-8-elite-gen5-for-galaxy
 - qualcomm-snapdragon-8-elite-for-galaxy
@@ -332,6 +410,7 @@ supported_chipsets:
 - qualcomm-qcs8750
 - qualcomm-qcs9075
 - qualcomm-sa8295p
+- qualcomm-sa8797
 - qualcomm-snapdragon-8-elite-extreme-gen6
 - qualcomm-snapdragon-8-elite-gen6
 supported_devices:
@@ -368,5 +447,6 @@ supported_devices:
 - SA8650P ADP
 - Dragonwing IQ-9075 EVK
 - SA8295P ADP
+- SA8797P ADP
 - Snapdragon 8 Elite Extreme Gen 6 QRD
 - Snapdragon 8 Elite Gen 6 QRD

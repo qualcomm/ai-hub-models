@@ -1,6 +1,3 @@
-> [!WARNING]
-> This model is not published. Use with caution; it may not meet performance/accuracy standards and may not support some runtimes or chipsets/devices. We do not provide support for unpublished models. If this model was previously published, use earlier releases.
-
 # [DexGrasp-Anything: Diffusion-based model that generates diverse dexterous robotic grasps conditioned on an object's point cloud](https://aihub.qualcomm.com/models/dexgrasp_anything)
 
 DexGrasp-Anything is a diffusion-based model that generates diverse dexterous robotic hand grasps conditioned on an object's point cloud, denoising a random grasp pose over 100 reverse-diffusion steps.

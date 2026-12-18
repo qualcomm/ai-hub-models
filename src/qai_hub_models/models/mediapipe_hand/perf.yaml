@@ -371,6 +371,25 @@ performance_metrics:
   tool_versions:
     qairt: 2.51.0.260929181845
 - component: hand_detector
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 53
+      min: 0
+    inference_time_milliseconds: 1.111
+    layer_counts:
+      npu: 195
+      total: 195
+    htp_core_count: 4
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: jgdj7eo6g
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: hand_detector
   device: Samsung Galaxy S22 5G
   metrics:
     estimated_peak_memory_range_mb:
@@ -1151,6 +1170,25 @@ performance_metrics:
   tool_versions:
     qairt: 2.51.0.260929181845
 - component: hand_landmark_detector
+  device: SA8797P ADP
+  metrics:
+    estimated_peak_memory_range_mb:
+      max: 49
+      min: 0
+    inference_time_milliseconds: 1.453
+    layer_counts:
+      npu: 208
+      total: 208
+    htp_core_count: 4
+    primary_compute_unit: NPU
+  precision: PRECISION_FLOAT
+  profile_job:
+    id: j57qv0xnp
+    status: Passed
+  runtime: RUNTIME_QNN_DLC
+  tool_versions:
+    qairt: 2.51.0.260929181845
+- component: hand_landmark_detector
   device: Samsung Galaxy S22 5G
   metrics:
     estimated_peak_memory_range_mb:
@@ -1582,6 +1620,7 @@ supported_chipsets:
 - qualcomm-qcs9075
 - qualcomm-sa7255p
 - qualcomm-sa8295p
+- qualcomm-sa8797
 - qualcomm-snapdragon-8-elite-extreme-gen6
 - qualcomm-snapdragon-8-elite-gen6
 supported_devices:
@@ -1619,5 +1658,6 @@ supported_devices:
 - Dragonwing IQ-9075 EVK
 - SA7255P ADP
 - SA8295P ADP
+- SA8797P ADP
 - Snapdragon 8 Elite Extreme Gen 6 QRD
 - Snapdragon 8 Elite Gen 6 QRD
