@@ -667,11 +667,7 @@ class GrootDiT(LoadGrootMixin, BaseModel):
         vlm_proj_values_15: torch.Tensor,
         timestep_indices: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        exporting = (
-            torch.onnx.is_in_onnx_export()
-            or torch.jit.is_tracing()
-            or torch.compiler.is_compiling()
-        )
+        exporting = torch.compiler.is_compiling()
         if timestep_indices is None:
             if exporting:
                 raise ValueError("DiT export requires the timestep_indices input.")
@@ -762,16 +758,6 @@ class GrootDiT(LoadGrootMixin, BaseModel):
 
     def get_output_spec(self) -> OutputSpec:
         return {"actions_out": TensorSpec()}
-
-    def convert_to_torchscript(
-        self, input_spec: InputSpec | None = None, check_trace: bool = True
-    ) -> torch.jit.ScriptModule:
-        """Trace with valid runtime selectors instead of random integer inputs."""
-        input_spec = input_spec or self.get_input_spec()
-        self.eval()
-        device = next(self.parameters()).device
-        inputs = [tensor.to(device) for tensor in _make_groot_export_inputs(input_spec)]
-        return torch.jit.trace(self, inputs, check_trace=check_trace)
 
     def get_hub_qairt_prepare_options(
         self, target_runtime: TargetRuntime, device: Device

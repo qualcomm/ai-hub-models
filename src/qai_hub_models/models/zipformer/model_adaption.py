@@ -341,7 +341,7 @@ class QcAttentionDownsample(nn.Module):
         # scores = (src * self.query).sum(dim=-1, keepdim=True)
         scores = torch.matmul(src, self.query.unsqueeze(-1))
 
-        if not torch.jit.is_scripting() and not torch.jit.is_tracing():
+        if not torch.compiler.is_exporting():
             scores = penalize_abs_values_gt(scores, limit=10.0, penalty=1.0e-04)
 
         weights = scores.softmax(dim=1)

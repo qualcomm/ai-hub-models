@@ -42,8 +42,7 @@ def dense_moe_forward(
 
     Upstream loops over `expert_hit`, the nonzero rows of the routing mask, so
     the set of experts evaluated depends on the input values. torch.export
-    cannot guard on that, and torch.jit.trace silently bakes in whichever
-    experts the tracing input happened to route to.
+    cannot guard on that.
 
     Running every expert and weighting by the (zero-padded) gate matrix is
     mathematically identical, since a token's gate for an unselected expert

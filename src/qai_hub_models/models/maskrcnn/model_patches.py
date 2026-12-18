@@ -8,7 +8,6 @@ from __future__ import annotations
 import torch
 
 
-@torch.jit.unused
 def _onnx_merge_levels_optimized(
     levels: torch.Tensor, unmerged_results: list[torch.Tensor]
 ) -> torch.Tensor:

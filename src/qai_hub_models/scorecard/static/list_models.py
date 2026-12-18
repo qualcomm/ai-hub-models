@@ -25,10 +25,6 @@ from qai_hub_models.utils.path_helpers import MODEL_IDS as PYTORCH_RECIPE_MODEL_
 from qai_hub_models.utils.path_helpers import QAIHM_PACKAGE_ROOT
 
 
-def get_static_bench_models_path() -> Path:
-    return QAIHM_PACKAGE_ROOT / "scorecard" / "static" / "static_bench_models.txt"
-
-
 def get_pytorch_bench_models_path() -> Path:
     return (
         QAIHM_PACKAGE_ROOT / "scorecard" / "static" / "pytorch_bench_models_float.txt"
@@ -55,11 +51,6 @@ def get_all_static_models(
     ]
 
 
-def get_bench_static_models() -> list[str]:
-    with open(get_static_bench_models_path()) as f:
-        return f.read().strip().split("\n")
-
-
 @lru_cache
 def get_bench_pytorch_w8a8_models() -> list[str]:
     with open(get_pytorch_w8a8_bench_models_path()) as f:
@@ -75,10 +66,6 @@ def get_bench_pytorch_w8a16_models() -> list[str]:
 def get_bench_pytorch_models() -> list[str]:
     with open(get_pytorch_bench_models_path()) as f:
         return f.read().strip().split("\n")
-
-
-def get_all_bench_models() -> list[str]:
-    return get_bench_static_models() + get_bench_pytorch_models()
 
 
 @lru_cache
@@ -139,9 +126,6 @@ def validate_and_split_enabled_models(
         if model_id == SpecialModelSetting.STATIC:
             enabled_static_model_ids = all_static_model_ids
         elif model_id == SpecialModelSetting.BENCH:
-            enabled_static_model_ids = enabled_static_model_ids.union(
-                get_bench_static_models()
-            )
             enabled_torch_model_ids = enabled_torch_model_ids.union(
                 get_bench_pytorch_models()
             )

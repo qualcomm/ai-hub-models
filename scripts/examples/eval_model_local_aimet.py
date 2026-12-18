@@ -34,7 +34,7 @@ from qai_hub_models.utils.evaluate import (
 from qai_hub_models.utils.input_spec import make_torch_inputs
 from qai_hub_models.utils.onnx.helpers import mock_torch_onnx_inference
 from qai_hub_models.utils.path_helpers import MODEL_IDS
-from qai_hub_models.utils.qai_hub_helpers import download_model_in_memory
+from qai_hub_models.utils.qai_hub_helpers import export_torch_to_onnx_zip
 
 QUANT_RESULTS_PATH = os.environ.get("QUANT_RESULTS_PATH", os.path.expanduser("~"))
 RESULTS_FOLDER = Path(QUANT_RESULTS_PATH) / "quant_debug"
@@ -295,11 +295,15 @@ def debug_quant_accuracy(
         onnx_model = onnx.load(str(onnx_model_path))
     else:
         # Export model to ONNX
-        traced_model = torch.jit.trace(
-            model.to("cpu"), make_torch_inputs(input_spec), check_trace=False
+        onnx_model_path.parent.mkdir(parents=True, exist_ok=True)
+        exported_path = export_torch_to_onnx_zip(
+            model.to("cpu"),
+            RESULTS_FOLDER / model_name / f"{model_name}_export.onnx",
+            make_torch_inputs(input_spec),
+            input_names=list(input_spec.keys()),
         )
         compile_to_onnx_job: CompileJob = hub.submit_compile_job(
-            model=traced_model,
+            model=exported_path,
             input_specs=input_spec,
             device=DEVICE_TO_EVAL,
             name=model_name,
@@ -308,8 +312,8 @@ def debug_quant_accuracy(
 
         target_model = compile_to_onnx_job.get_target_model()
         assert target_model is not None
-        onnx_model = download_model_in_memory(target_model)
-        onnx.save(onnx_model, str(onnx_model_path))
+        target_model.download(str(onnx_model_path))
+        onnx_model = onnx.load(str(onnx_model_path))
 
     fp_inputs, _, fp_session = _collect_inputs_and_fp_outputs(
         onnx_model, dataloader, 5, exec_providers

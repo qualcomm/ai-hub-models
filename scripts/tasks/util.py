@@ -74,7 +74,7 @@ def check_scorecard_config_field(model_name: str, field_name: str) -> bool:
     yaml_path = (
         Path(SCORECARD_PACKAGE_MODELS_ROOT) / model_name / "internal-config.yaml"
     )
-    # Static bench models have no config. For a recipe, returning False would
+    # Static models have no config. For a recipe, returning False would
     # silently *enable* scorecard when its author set skip_scorecard, so refuse.
     if not yaml_path.exists():
         if not (Path(PY_PACKAGE_MODELS_ROOT) / model_name / "manifest.yaml").exists():

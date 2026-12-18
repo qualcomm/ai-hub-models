@@ -144,9 +144,7 @@ class StateTransformer(BaseModel):
             "low_res_raster": low_res_raster,
             "context_actions": context_actions,
         }
-        # torch.jit.is_tracing() is False under torch.export, which would send
-        # serialization down the eager generate() path instead of this one.
-        serializing = torch.jit.is_tracing() or torch.compiler.is_exporting()
+        serializing = torch.compiler.is_exporting()
         F.one_hot = custom_one_hot if serializing else F.one_hot
         if not serializing:
             out_dict = self.generate(**prepared_data)

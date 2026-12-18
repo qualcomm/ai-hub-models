@@ -579,7 +579,7 @@ class Pi05PaliGemmaTokenEmbed(LoadPolicyMixin, BaseModel):
             camera_mask = torch.ones(bsize, NUM_CAMERAS, device=base_device)
         if not torch.is_floating_point(camera_mask):
             raise TypeError("camera_mask must be a float tensor in {0,1}.")
-        if not torch.jit.is_tracing():
+        if not torch.compiler.is_exporting():
             if camera_mask.shape != (bsize, NUM_CAMERAS):
                 raise ValueError("camera_mask must be shaped [B, NUM_CAMERAS].")
             if not torch.all((camera_mask == 0) | (camera_mask == 1)).item():

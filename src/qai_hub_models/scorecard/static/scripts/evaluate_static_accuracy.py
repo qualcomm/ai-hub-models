@@ -10,9 +10,6 @@ import os
 import qai_hub as hub
 import torch
 
-# Some torchscript modules have an implicit dependency on this to load it
-import torchvision  # noqa: F401
-
 from qai_hub_models.scorecard import ScorecardInferencePath
 from qai_hub_models.scorecard.envvars import (
     ArtifactsDirEnvvar,
@@ -32,10 +29,7 @@ from qai_hub_models.utils.asset_loaders import qaihm_temp_dir
 from qai_hub_models.utils.compare import compute_psnr
 from qai_hub_models.utils.onnx.torch_wrapper import OnnxModelTorchWrapper
 from qai_hub_models.utils.printing import format_metric
-from qai_hub_models.utils.qai_hub_helpers import (
-    download_model_in_memory,
-    parse_compile_options,
-)
+from qai_hub_models.utils.qai_hub_helpers import parse_compile_options
 from qai_hub_models.utils.transpose_channel import transpose_channel_last_to_first
 
 
@@ -46,14 +40,10 @@ def evaluate_model_accuracy(
     dataset = hub.get_dataset(
         config.hub_input_dataset_ids_automated[deployment]
     ).download()
-    model_type = config.type
     hub_model = hub.get_model(config.hub_model_ids_automated[deployment])
-    if model_type == hub.SourceModelType.TORCHSCRIPT:
-        model = download_model_in_memory(hub_model)
-    else:
-        with qaihm_temp_dir() as tmp_dir:
-            model_file = hub_model.download(os.path.join(tmp_dir, "model.onnx"))
-            model = OnnxModelTorchWrapper.OnCPU(model_file)
+    with qaihm_temp_dir() as tmp_dir:
+        model_file = hub_model.download(os.path.join(tmp_dir, "model.onnx"))
+        model = OnnxModelTorchWrapper.OnCPU(model_file)
 
     for device in config.devices:
         for runtime in config.enabled_profile_runtimes:

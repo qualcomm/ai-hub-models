@@ -107,7 +107,7 @@ def test_count_inference_jobs_filtering() -> None:
 
 def test_count_inference_jobs_static_models() -> None:
     with set_temp_env(get_test_env()):
-        total_jobs, *_ = count_inference_jobs({"cdcn_torchscript"})
+        total_jobs, *_ = count_inference_jobs({"efficientformer_onnx"})
     assert total_jobs > 0
 
 

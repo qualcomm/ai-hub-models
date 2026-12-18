@@ -71,7 +71,7 @@ class EnabledModelsEnvvar(QAIHMStrSetWithEnumEnvvar[SpecialModelSetting]):
                         * the id (folder name) of a pyTorch recipe in qai_hub_models.models
                         * the name of a static model yaml file in qai_hub_models.scorecard
                     Examples:
-                        mobilenet_v2, sam2, retinanet_torchscript
+                        mobilenet_v2, sam2, vad_tiny_onnx
 
                 Special Model Setting:
                     See SpecialModelSetting

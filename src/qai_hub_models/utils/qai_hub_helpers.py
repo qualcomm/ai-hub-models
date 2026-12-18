@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import time
@@ -47,7 +46,6 @@ from qai_hub_models.utils.input_spec import (
 from qai_hub_models.utils.onnx.helpers import (
     safe_torch_onnx_export,
 )
-from qai_hub_models.utils.onnx.torch_wrapper import extract_onnx_zip
 from qai_hub_models.utils.transpose_channel import (
     transpose_channel_first_to_last,
 )
@@ -333,28 +331,6 @@ def ensure_hexagon_version(
     if hex_version < min_version:
         return f"{model_name} requires hexagon v{min_version} or above."
     return None
-
-
-def download_model_in_memory(model: hub.Model) -> Any:
-    """
-    Download the model to a file and load it into memory.
-    This replicates functionality that used to exist natively in the workbench client.
-    """
-    if model.model_type not in [
-        hub.SourceModelType.TORCHSCRIPT,
-        hub.SourceModelType.ONNX,
-    ]:
-        raise ValueError(
-            "Downloading model in memory is currently only supported for torchscript and onnx."
-        )
-    with qaihm_temp_dir() as tmp_dir:
-        model_file = model.download(os.path.join(tmp_dir, "tmp_model"))
-        if model.model_type == hub.SourceModelType.TORCHSCRIPT:
-            return torch.jit.load(model_file)
-        if os.path.splitext(model_file)[1] == ".zip":
-            onnx_path, _ = extract_onnx_zip(model_file)
-            return onnx.load(onnx_path)
-        return onnx.load(model_file)
 
 
 def raise_if_fp_is_unsupported(device: hub.Device, precision: Precision) -> None:

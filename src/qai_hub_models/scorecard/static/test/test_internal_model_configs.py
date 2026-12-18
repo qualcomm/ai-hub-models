@@ -17,13 +17,11 @@ from qai_hub_models.scorecard.static.model_config import (
 )
 from qai_hub_models.utils.asset_loaders import load_yaml
 
-TORCHSCRIPT_EXAMPLE_PATH = DEFAULT_MODELS_DIR / "_mobilenetv2_torchscript_example.yaml"
+ONNX_EXAMPLE_PATH = DEFAULT_MODELS_DIR / "_mobilenetv2_onnx_example.yaml"
 
 
 def test_load_validate_example_onnx() -> None:
-    model_config = ScorecardModelConfig.from_yaml(
-        DEFAULT_MODELS_DIR / "_mobilenetv2_onnx_example.yaml"
-    )
+    model_config = ScorecardModelConfig.from_yaml(ONNX_EXAMPLE_PATH)
     assert model_config.enabled_devices == [cs_8_gen_3, DEFAULT_SCORECARD_DEVICE]
 
     model_config.enabled_devices.append(DEFAULT_SCORECARD_DEVICE)
@@ -31,17 +29,13 @@ def test_load_validate_example_onnx() -> None:
         model_config.check_fields(MagicMock())  # type: ignore[operator]
 
 
-def test_load_validate_example_torchscript() -> None:
-    ScorecardModelConfig.from_yaml(TORCHSCRIPT_EXAMPLE_PATH)
-
-
 def test_yaml_roundtrip() -> None:
     # Read from YAML and export back to YAML.
     # Compare both YAML dictionaries to make sure they're the same.
-    x_dict = load_yaml(TORCHSCRIPT_EXAMPLE_PATH)
+    x_dict = load_yaml(ONNX_EXAMPLE_PATH)
 
     # Dict is copied because the constructor modifies it in place
-    x = ScorecardModelConfig.from_yaml(TORCHSCRIPT_EXAMPLE_PATH)
+    x = ScorecardModelConfig.from_yaml(ONNX_EXAMPLE_PATH)
 
     # Roundtrip back to dict
     with tempfile.TemporaryDirectory() as tmp:

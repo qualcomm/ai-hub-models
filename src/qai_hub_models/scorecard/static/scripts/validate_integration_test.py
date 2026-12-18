@@ -32,7 +32,6 @@ EXPECTED_MODEL_SETS = {
         "float": ["onnx", "qnn", "tflite"],
         "w8a8": ["onnx", "qnn", "tflite"],
     },
-    "cdcn_torchscript": {"float": ["onnx", "qnn", "tflite"]},
     "efficientformer_onnx": {"float": ["qnn", "tflite"]},
 }
 
@@ -45,7 +44,6 @@ SELECTED_DEVICES = {
     ("mediapipe_face::face_landmark_detector", DEFAULT_CHIPSET),
     ("mediapipe_face::face_detector", DEFAULT_CHIPSET),
     ("yolov8_det", DEFAULT_CHIPSET),
-    ("cdcn_torchscript", DEFAULT_CHIPSET),
     ("efficientformer_onnx", EFFICIENTFORMER_CHIPSET),
 }
 
@@ -75,9 +73,6 @@ _RELIABLE_RESULTS_COMBOS: list[tuple[str, str, str, str]] = [
     ("yolov8_det", "w8a16", "qnn", DEFAULT_CHIPSET),
     ("yolov8_det", "w8a8_mixed_int16", "onnx", DEFAULT_CHIPSET),
     ("yolov8_det", "w8a8_mixed_int16", "qnn", DEFAULT_CHIPSET),
-    ("cdcn_torchscript", "float", "onnx", DEFAULT_CHIPSET),
-    ("cdcn_torchscript", "float", "qnn", DEFAULT_CHIPSET),
-    ("cdcn_torchscript", "float", "tflite", DEFAULT_CHIPSET),
 ]
 
 EXPECTED_RESULTS_STAGE_STATUS: dict[tuple[str, str, str, str], dict[str, str]] = {
@@ -115,9 +110,6 @@ EXPECTED_ACCURACY_KEYS: set[tuple[str, str, str]] = {
     ("yolov8_det", "w8a16", "qnn_dlc"),
     ("yolov8_det", "w8a8_mixed_int16", "onnx"),
     ("yolov8_det", "w8a8_mixed_int16", "qnn_dlc"),
-    ("cdcn_torchscript", "float", "onnx"),
-    ("cdcn_torchscript", "float", "qnn_dlc"),
-    ("cdcn_torchscript", "float", "tflite"),
 }
 
 

@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import scipy.io.wavfile
 import torch
-from silero_vad import load_silero_vad
 
 from qai_hub_models.models.silero_vad.app import SileroVADApp
 from qai_hub_models.models.silero_vad.demo import main as demo_main
@@ -19,7 +18,6 @@ from qai_hub_models.models.silero_vad.model import (
     CONTEXT_SIZE,
     STATE_SHAPE,
     SileroVAD,
-    _SileroInnerNative,
 )
 
 
@@ -35,9 +33,7 @@ def test_task(tmp_path: Path) -> None:
     """Model produces correctly shaped outputs with values in [0, 1].
 
     Also verifies that state and context thread correctly across consecutive
-    chunks, that _SileroInnerNative output is bit-exact vs the upstream
-    JIT model for the same input, and that SileroVADApp.predict returns
-    valid speech segments.
+    chunks and that SileroVADApp.predict returns valid speech segments.
     """
     model = SileroVAD.from_pretrained()
     chunk, state, context = _make_inputs()
@@ -68,46 +64,6 @@ def test_task(tmp_path: Path) -> None:
         assert context_loop.shape == (1, CONTEXT_SIZE)
     assert state_loop.abs().sum() > 0, "State unchanged after 10 chunks"
     assert all(0.0 <= p <= 1.0 for p in probs), "Probabilities out of range"
-
-    # Verify _SileroInnerNative is bit-exact vs the upstream JIT model
-    jit_model = load_silero_vad(onnx=False)
-    jit_inner = jit_model._model
-    native_inner = _SileroInnerNative(jit_inner)
-    native_inner.eval()
-
-    x = torch.randn(1, CONTEXT_SIZE + CHUNK_SIZE) * 0.01
-    h = torch.zeros(1, 128)
-    c = torch.zeros(1, 128)
-
-    with torch.no_grad():
-        _, h_native, c_native = native_inner(x, h, c)
-        # Run the upstream JIT inner model with the same inputs
-        x0 = jit_inner.stft(x)
-        x1 = jit_inner.encoder(x0)
-        x2 = x1.squeeze(-1)
-        h_jit, c_jit = torch.lstm_cell(
-            x2,
-            (h, c),
-            jit_inner.decoder.rnn.weight_ih,
-            jit_inner.decoder.rnn.weight_hh,
-            jit_inner.decoder.rnn.bias_ih,
-            jit_inner.decoder.rnn.bias_hh,
-        )
-
-    np.testing.assert_allclose(
-        h_native.numpy(),
-        h_jit.numpy(),
-        rtol=1e-5,
-        atol=1e-5,
-        err_msg="_SileroInnerNative hidden state differs from upstream JIT",
-    )
-    np.testing.assert_allclose(
-        c_native.numpy(),
-        c_jit.numpy(),
-        rtol=1e-5,
-        atol=1e-5,
-        err_msg="_SileroInnerNative cell state differs from upstream JIT",
-    )
 
     # App.predict returns a list of dicts with start/end keys
     sr = 16000
