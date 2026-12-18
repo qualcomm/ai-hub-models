@@ -1,0 +1,45 @@
+description: CosPlace extracts a compact descriptor from a street-level image that can be matched against a database of geo-tagged images to estimate where the photo was taken, enabling large-scale visual place recognition. A quantized (w8a8_mixed_fp16) variant is also available, which keeps GeM's Pow ops in fp16 to preserve accuracy.
+domain: MODEL_DOMAIN_COMPUTER_VISION
+external_repos:
+- commit_sha: 52b56e95ea62245281281f3bafd7b9390d19a0fd
+  name: cosplace
+  repo_url: https://github.com/gmberton/CosPlace.git
+has_on_target_demo: false
+headline: Scalable visual place recognition for large-scale geo-localization.
+id: cosplace
+license_type: MODEL_LICENSE_MIT
+license_url: https://github.com/gmberton/CosPlace/blob/main/LICENSE
+name: CosPlace
+# SF-XL (the paper's benchmark) is gated, so the public Tiny Tokyo set is used.
+# Torch float scores 100.0 on its 31 queries (saturated: catches regressions only).
+numerics_benchmark:
+  dataset_name: tiny_tokyo_time_machine
+  metric_name: Recall@1
+  source: AI Hub Models Reference Eval
+  unit: '%'
+  value: 100.0
+research_paper: https://arxiv.org/abs/2204.02287
+research_paper_title: Rethinking Visual Geo-localization for Large-Scale Applications
+source_repo: https://github.com/gmberton/CosPlace
+supported_precisions:
+- PRECISION_FLOAT
+- PRECISION_W8A8_MIXED_FP16
+tags:
+- MODEL_TAG_BACKBONE
+technical_details:
+- key: Backbone
+  string_value: ResNet18
+- key: Descriptor dimension
+  string_value: '512'
+- key: Input resolution
+  string_value: 512x512
+- key: Model checkpoint
+  string_value: ResNet18_512_cosplace.pth
+- key: Number of parameters
+  string_value: 11.6M
+- key: Model size (float)
+  string_value: 43.6 MB
+templates:
+- corevision
+- place_recognition
+use_case: MODEL_USE_CASE_ROBOTICS

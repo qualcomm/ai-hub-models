@@ -13,11 +13,13 @@ from pathlib import Path
 import numpy as np
 import scipy.io
 import torch
-import torch.nn.functional as F
 from PIL import Image
 
 from qai_hub_models.models.templates.corevision.image_processing import (
     preprocess_PIL_image,
+)
+from qai_hub_models.models.templates.place_recognition.image_utils import (
+    resize_to_input_spec,
 )
 from qai_hub_models.utils.asset_loaders import CachedWebDatasetAsset
 from qai_hub_models.utils.base_dataset import BaseDataset, DatasetMetadata, DatasetSplit
@@ -56,7 +58,8 @@ class TinyTokyoTimeMachineDataset(BaseDataset):
     360 street-view images from Tokyo across multiple panorama locations and
     dates. Uses GPS coordinates from the official NetVLAD dataset specs
     (tokyoTM_val.mat) to define the query/database split and compute
-    Recall at K.
+    Recall at K. The TRAIN split (used for calibration) holds only the
+    database images; VAL and TEST hold queries followed by database images.
 
     Dataset: https://www.di.ens.fr/willow/research/netvlad/
     """
@@ -100,7 +103,8 @@ class TinyTokyoTimeMachineDataset(BaseDataset):
             link="https://www.di.ens.fr/willow/research/netvlad/",
             split_description=(
                 "360-image Tokyo Time Machine subset with GPS-based query/db split "
-                "from tokyoTM_val.mat. Evaluation metric: Recall@1/5/10."
+                "from tokyoTM_val.mat. Evaluation metric: Recall@1/5/10. "
+                "The train split used for calibration excludes the queries."
             ),
         )
 
@@ -133,11 +137,8 @@ class TinyTokyoTimeMachineDataset(BaseDataset):
         """
         path, utm, is_query = self._samples[index]
         img = Image.open(path).convert("RGB")
-        tensor = F.interpolate(
-            preprocess_PIL_image(img),
-            size=(self.input_height, self.input_width),
-            mode="bilinear",
-            align_corners=False,
+        tensor = resize_to_input_spec(
+            preprocess_PIL_image(img), self.input_height, self.input_width
         ).squeeze(0)
         return tensor, (utm, is_query)
 
@@ -211,6 +212,10 @@ class TinyTokyoTimeMachineDataset(BaseDataset):
         # Queries first, then database — consistent ordering for evaluator.
         queries = [(p, u, True) for p, u, q in samples if q]
         dbs = [(p, u, False) for p, u, q in samples if not q]
+        # Calibration (TRAIN) must not see the queries Recall@K is measured on.
+        if self.split == DatasetSplit.TRAIN:
+            queries = []
+            utm_q_list = []
         self._samples = queries + dbs
         self._utm_q = np.stack(utm_q_list) if utm_q_list else np.zeros((0, 2))
         self._utm_db = np.stack(utm_db_list) if utm_db_list else np.zeros((0, 2))

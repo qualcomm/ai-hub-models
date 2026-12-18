@@ -17,13 +17,14 @@ from torch import nn
 from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
-from qai_hub_models.models.netvlad.dataset import TinyTokyoTimeMachineDataset
-from qai_hub_models.models.netvlad.evaluator import PlaceRecognitionEvaluator
+from qai_hub_models.models.templates.place_recognition.dataset import (
+    TinyTokyoTimeMachineDataset,
+)
+from qai_hub_models.models.templates.place_recognition.model import (
+    PlaceRecognitionModel,
+)
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
 from qai_hub_models.utils.base_dataset import BaseDataset
-from qai_hub_models.utils.base_evaluator import BaseEvaluator
-from qai_hub_models.utils.base_model import BaseModel
-from qai_hub_models.utils.input_spec import InputSpec, OutputSpec, TensorSpec
 
 MODEL_ID = __name__.split(".")[-2]
 MODEL_ASSET_VERSION = 1
@@ -32,9 +33,6 @@ MODEL_ASSET_VERSION = 1
 NUM_CLUSTERS = 64
 # VGG-16 conv5_3 output channels.
 ENCODER_DIM = 512
-# Default canonical input shape (H, W).
-DEFAULT_HEIGHT = 480
-DEFAULT_WIDTH = 640
 # Added to each cluster's sum of squares before intra-normalization.
 INTRA_NORM_EPS = 1e-3
 
@@ -123,7 +121,7 @@ class _NetVLADLayer(nn.Module):
         return F.normalize(vlad.view(N, -1), p=2, dim=1)
 
 
-class NetVLAD(BaseModel):
+class NetVLAD(PlaceRecognitionModel):
     """
     NetVLAD place-recognition descriptor model.
 
@@ -133,6 +131,10 @@ class NetVLAD(BaseModel):
 
     Pretrained weights are downloaded from the asset store by default.
     """
+
+    default_height = 480
+    default_width = 640
+    recall_values = (1, 5, 10)
 
     def __init__(self, encoder: nn.Sequential, pool: _NetVLADLayer) -> None:
         super().__init__()
@@ -215,25 +217,6 @@ class NetVLAD(BaseModel):
 
         x = self.encoder(x)
         return self.pool(x)
-
-    def get_input_spec(
-        self,
-        batch_size: int = 1,
-        height: int = DEFAULT_HEIGHT,
-        width: int = DEFAULT_WIDTH,
-    ) -> InputSpec:
-        return {
-            "image": TensorSpec(
-                shape=(batch_size, 3, height, width),
-                dtype="float32",
-            )
-        }
-
-    def get_output_spec(self) -> OutputSpec:
-        return {"descriptor": TensorSpec()}
-
-    def get_evaluator(self) -> BaseEvaluator:
-        return PlaceRecognitionEvaluator()
 
     @classmethod
     def get_eval_dataset_classes(cls) -> Sequence[type[BaseDataset]]:
