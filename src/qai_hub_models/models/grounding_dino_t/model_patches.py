@@ -142,7 +142,8 @@ P12 ``TransformerDecoder.forward`` is overridden (``TransformerDecoder_forward``
     outputs/accuracy, so dropping it is safe.
 
 P13 ``GroundingDINOTCollectionVision``'s ``input_proj`` FPN projections:
-    replace ``nn.GroupNorm(32, 256)`` with ``_ExportSafeGroupNorm``, a
+    replace ``nn.GroupNorm(32, 256)`` with ``DecomposedGroupNorm`` (shared in
+    ``templates/optimizations/group_norm.py``), a
     manual reimplementation of the exact same math (reshape into groups,
     per-group mean/variance, normalize, per-channel affine) using only
     ``reshape``/``mean``/elementwise ops. AI Hub's ONNX backend returns an
@@ -1459,43 +1460,6 @@ def _multi_scale_deformable_attn_pytorch(
         .view(bs, num_heads * embed_dims, num_queries)
     )
     return output.transpose(1, 2).contiguous()
-
-
-# End Qualcomm modification
-
-
-# -------------------------------------------------------------------------
-# P13: GroupNorm reimplementation (no native ONNX GroupNormalization op)
-# -------------------------------------------------------------------------
-# Begin Qualcomm modification
-# ref: torch.nn.GroupNorm
-class _ExportSafeGroupNorm(nn.Module):
-    """Drop-in replacement for nn.GroupNorm(num_groups, num_channels).
-
-    P13: see module docstring.
-    """
-
-    def __init__(self, num_groups: int, num_channels: int, eps: float = 1e-5) -> None:
-        """Store group/channel counts and allocate per-channel affine params, matching nn.GroupNorm's defaults."""
-        super().__init__()
-        assert num_channels % num_groups == 0, (
-            "num_channels must be divisible by num_groups"
-        )
-        self.num_groups = num_groups
-        self.num_channels = num_channels
-        self.eps = eps
-        self.weight = nn.Parameter(torch.ones(num_channels))
-        self.bias = nn.Parameter(torch.zeros(num_channels))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Normalize x (shape [N,C,H,W]) per-group over (C/G, H, W), then apply the per-channel affine transform."""
-        n, c, h, w = x.shape
-        x_grouped = x.reshape(n, self.num_groups, c // self.num_groups * h * w)
-        mean = x_grouped.mean(dim=2, keepdim=True)
-        var = (x_grouped - mean).pow(2).mean(dim=2, keepdim=True)
-        x_grouped = (x_grouped - mean) / torch.sqrt(var + self.eps)
-        x = x_grouped.reshape(n, c, h, w)
-        return x * self.weight.view(1, c, 1, 1) + self.bias.view(1, c, 1, 1)
 
 
 # End Qualcomm modification

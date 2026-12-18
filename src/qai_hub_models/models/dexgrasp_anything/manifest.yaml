@@ -1,0 +1,48 @@
+additional_readme_section: |
+  ## Model output
+
+  The model generates grasp pose parameters normalized to [-1, 1] (3
+  translation + 24 ShadowHand joint angles). The demo denormalizes this to
+  metres and radians before printing. The output is not physics-refined:
+  this repo does not ship DexGrasp-Anything's upstream physics-guided
+  refinement step, so a generated grasp may not be collision-free.
+description: DexGrasp-Anything is a diffusion-based model that generates diverse dexterous robotic hand grasps conditioned on an object's point cloud, denoising a random grasp pose over 100 reverse-diffusion steps.
+domain: MODEL_DOMAIN_COMPUTER_VISION
+external_repos:
+- commit_sha: 86353d710ca71d0f547f0d8b15cc8ca959c78163
+  name: dexgrasp_anything
+  patches_filename: dexgrasp_anything_patches.diff
+  repo_url: https://github.com/4DVLab/DexGrasp-Anything.git
+headline: Diffusion-based model that generates diverse dexterous robotic grasps conditioned on an object's point cloud.
+id: dexgrasp_anything
+is_collection_model: true
+license_type: MODEL_LICENSE_MIT
+license_url: https://github.com/4DVLab/DexGrasp-Anything/blob/main/LICENSE
+name: DexGrasp-Anything
+research_paper: https://arxiv.org/abs/2503.08257
+research_paper_title: 'DexGrasp-Anything: Towards Universal Robotic Dexterous Grasping with Physics Awareness'
+source_repo: https://github.com/4DVLab/DexGrasp-Anything
+supported_precisions:
+- PRECISION_FLOAT
+- PRECISION_W8A16
+tags:
+- MODEL_TAG_ROBOTICS
+- MODEL_TAG_GENERATIVE_AI
+technical_details:
+- key: Model checkpoint
+  string_value: GaussionZhong/Dexgraspanyting
+- key: Model size (eps_denoiser) (float)
+  string_value: 86.5 MB
+- key: Model size (eps_denoiser) (w8a16)
+  string_value: 23.2 MB
+- key: Model size (scene_encoder) (float)
+  string_value: 19.0 MB
+- key: Model size (scene_encoder) (w8a16)
+  string_value: 5.80 MB
+- key: Number of parameters (eps_denoiser)
+  string_value: 22.62M
+- key: Number of parameters (scene_encoder)
+  string_value: 4.90M
+templates:
+- optimizations
+use_case: MODEL_USE_CASE_ROBOTICS

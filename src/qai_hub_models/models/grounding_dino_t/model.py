@@ -41,12 +41,12 @@ from qai_hub_models.models.grounding_dino_t.model_patches import (
     ContrastiveEmbed,
     NestedTensor,
     PositionEmbeddingSineHW,
-    _ExportSafeGroupNorm,
     apply_patches,
 )
 from qai_hub_models.models.templates.corevision.image_processing import (
     normalize_image_torchvision,
 )
+from qai_hub_models.models.templates.optimizations.group_norm import DecomposedGroupNorm
 from qai_hub_models.utils.asset_loaders import CachedWebModelAsset
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_dataset import BaseDataset
@@ -248,22 +248,19 @@ class GroundingDINOTLoader:
 
         # FPN input projections: Swin-T outputs channels [192, 384, 768] at
         # indices 1,2,3; we need 4 levels (256 dim each). GroupNorm uses
-        # _ExportSafeGroupNorm (P13 in model_patches.py), not nn.GroupNorm --
+        # DecomposedGroupNorm (P13 in model_patches.py), not nn.GroupNorm --
         # see model_patches.py's module docstring for why.
+        def group_norm() -> DecomposedGroupNorm:
+            return DecomposedGroupNorm(nn.GroupNorm(32, 256))
+
         input_proj = nn.ModuleList(
             [
-                nn.Sequential(
-                    nn.Conv2d(192, 256, kernel_size=1), _ExportSafeGroupNorm(32, 256)
-                ),
-                nn.Sequential(
-                    nn.Conv2d(384, 256, kernel_size=1), _ExportSafeGroupNorm(32, 256)
-                ),
-                nn.Sequential(
-                    nn.Conv2d(768, 256, kernel_size=1), _ExportSafeGroupNorm(32, 256)
-                ),
+                nn.Sequential(nn.Conv2d(192, 256, kernel_size=1), group_norm()),
+                nn.Sequential(nn.Conv2d(384, 256, kernel_size=1), group_norm()),
+                nn.Sequential(nn.Conv2d(768, 256, kernel_size=1), group_norm()),
                 nn.Sequential(
                     nn.Conv2d(768, 256, kernel_size=3, stride=2, padding=1),
-                    _ExportSafeGroupNorm(32, 256),
+                    group_norm(),
                 ),
             ]
         )
