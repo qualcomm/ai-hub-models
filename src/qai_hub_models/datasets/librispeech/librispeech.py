@@ -4,6 +4,9 @@
 # ---------------------------------------------------------------------
 
 
+from pathlib import Path
+
+import soundfile as sf
 import torch
 import torchaudio
 from torch.nn import functional as F
@@ -27,6 +30,9 @@ DEFAULT_MAX_TEXT_LENGTH = (
 
 
 class LibriSpeechDataset(BaseDataset):
+    audio_files: list[Path]
+    transcriptions: list[str]
+
     def __init__(
         self,
         split: DatasetSplit = DatasetSplit.TEST,
@@ -42,6 +48,17 @@ class LibriSpeechDataset(BaseDataset):
             max_sequence_length = input_spec["input"][0][1]
         self.max_sequence_length = max_sequence_length
         self.max_text_length = max_text_length
+
+        # Drop clips longer than the model input: truncating them would score
+        # every cut-off word as an error.
+        max_seconds = max_sequence_length / target_sample_rate
+        keep = [
+            i
+            for i, path in enumerate(self.audio_files)
+            if sf.info(str(path)).duration <= max_seconds
+        ]
+        self.audio_files = [self.audio_files[i] for i in keep]
+        self.transcriptions = [self.transcriptions[i] for i in keep]
 
     def __getitem__(
         self, index: int
