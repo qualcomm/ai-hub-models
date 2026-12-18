@@ -218,7 +218,7 @@ class DeviceInfo(google.protobuf.message.Message):
     `num-htp-cores` attribute. This is not the total across the device, which
     is npu_count * htp_core_count (npu_count is the number of NPUs).
 
-    Not recorded in releases up to and including 0.69.0, where it is unset.
+    Not recorded in releases up to and including 0.70.0, where it is unset.
     If unset, assume 1.
     """
     @property

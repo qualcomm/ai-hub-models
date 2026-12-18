@@ -10,8 +10,9 @@ from unittest import mock
 import numpy as np
 import torch
 import torchvision
+from qai_hub.client import Device
 
-from qai_hub_models import Precision
+from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.cosplace.external_repos.cosplace.cosplace_model import (
     cosplace_network,
 )
@@ -163,3 +164,8 @@ class CosPlace(PlaceRecognitionModel):
 
     def get_calibration_dataset_cls(self) -> type[BaseDataset]:
         return TinyTokyoTimeMachineDataset
+
+    def get_hub_qairt_prepare_options(
+        self, target_runtime: TargetRuntime, device: Device
+    ) -> str:
+        return "--qnn_options default_graph_htp_num_cores=4"

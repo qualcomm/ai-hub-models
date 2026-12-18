@@ -624,7 +624,7 @@ class ModelManifest(google.protobuf.message.Message):
             (e.g. GenieX llama.cpp). Ignored by runtimes whose context lengths are
             fixed when the model is prepared (e.g. QAIRT). Empty means the
             benchmark script's default (512, 4096).
-            Appears first in v0.70.0.
+            Appears first in v0.71.0.
             """
 
         def __init__(

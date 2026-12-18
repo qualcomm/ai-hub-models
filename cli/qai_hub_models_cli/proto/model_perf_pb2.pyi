@@ -143,7 +143,7 @@ class ModelPerf(google.protobuf.message.Message):
         htp_core_count: builtins.int
         """Number of HTP cores the job ran on. Unset if no layers ran on the NPU.
 
-        This is always unset on perf.yamls released with v0.69.0 and earlier.
+        This is always unset on perf.yamls released with v0.70.0 and earlier.
         In these older releases, 1 HTP core was always used.
         """
         @property

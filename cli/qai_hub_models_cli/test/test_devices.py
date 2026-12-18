@@ -147,7 +147,7 @@ def test_devices_table_shows_npu_and_core_counts(
         )
         for row in devices
     }
-    # The S24 has no core count (as in releases up to 0.69.0), which means one.
+    # The S24 has no core count (as in releases up to 0.70.0), which means one.
     assert counts == {
         "Samsung Galaxy S24": ("1", "1"),
         "Snapdragon X Elite CRD": ("1", "1"),

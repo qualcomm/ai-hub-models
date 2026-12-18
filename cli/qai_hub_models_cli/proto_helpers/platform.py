@@ -468,7 +468,7 @@ def format_devices_table(
             chipset_name(device.chipset),
             fp16,
             str(device.npu_count) if device.npu_count else "",
-            # Unset in releases up to 0.69.0, which had one core per NPU.
+            # Unset in releases up to 0.70.0, which had one core per NPU.
             str(device.htp_core_count or 1),
             *other_attributes,
         ]
