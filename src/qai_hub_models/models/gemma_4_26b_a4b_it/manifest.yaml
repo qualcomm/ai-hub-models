@@ -1,0 +1,54 @@
+description: Gemma 4 26B A4B is an instruction-tuned mixture-of-experts model from Google DeepMind with 25.2 billion total parameters and 3.8 billion active parameters. It supports text and image input, text output, and a context window of up to 256K tokens. This model card uses Google's quantization-aware trained Q4_0 GGUF checkpoint for GenieX llama.cpp.
+disabled_paths:
+- disable_devices:
+  - Samsung Galaxy S25 (Family)
+  - Samsung Galaxy S26 (Family)
+  - Snapdragon 8 Elite Gen 6 QRD
+  - Snapdragon 8 Elite Extreme Gen 6 QRD
+  - SA8775P ADP
+  - Arduino VENTUNO Q
+  - Dragonwing IQ-9075 EVK
+  issue: https://github.com/qcom-ai-hub/tetracode/issues/22861
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+domain: MODEL_DOMAIN_GENERATIVE_AI
+headline: Multimodal mixture-of-experts model from Google DeepMind for text generation and reasoning.
+id: gemma_4_26b_a4b_it
+license_type: MODEL_LICENSE_APACHE_2_0
+license_url: https://ai.google.dev/gemma/apache_2
+model_type_llm: true
+name: Gemma-4-26B-A4B-it
+orchestrator_runtimes:
+- RUNTIME_GENIEX_LLAMACPP
+research_paper: https://arxiv.org/abs/2607.02770
+research_paper_title: Gemma 4 Technical Report
+runtime_technical_details:
+- runtime: RUNTIME_GENIEX_LLAMACPP
+  technical_details:
+  - key: Quantization Type
+    string_value: Q4_0 (GGUF)
+  - key: Supported Input Modalities
+    string_value: image, text
+  - key: Supported Output Modalities
+    string_value: text
+  - key: model_infer_id
+    string_value: google/gemma-4-26B-A4B-it-qat-q4_0-gguf
+skip_example_usage: true
+source_repo: https://huggingface.co/google/gemma-4-26B-A4B-it
+supported_precisions:
+- PRECISION_Q4_0
+tags:
+- MODEL_TAG_LLM
+- MODEL_TAG_VLM
+- MODEL_TAG_GENERATIVE_AI
+- MODEL_TAG_MOE
+technical_details:
+- key: Context length
+  string_value: 256K tokens
+- key: Model architecture
+  string_value: Mixture-of-Experts (MoE) Transformer with a vision encoder.
+- key: Number of parameters
+  string_value: 25.2B total, 3.8B active
+- key: Supported languages
+  string_value: Multilingual (trained on 140+ languages)
+use_case: MODEL_USE_CASE_TEXT_GENERATION

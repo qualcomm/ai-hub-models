@@ -1,0 +1,69 @@
+performance_metrics:
+- component: Gemma-4-26B-A4B-it
+  device: Snapdragon X Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 99.845526
+    tokens_per_second: 10.693575
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 58.633823
+    tokens_per_second: 23.112937
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 73.228205
+    tokens_per_second: 12.163513
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 84.159053
+    tokens_per_second: 13.876721
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 587.67581
+    tokens_per_second: 13.387155
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 418.157168
+    tokens_per_second: 14.806467
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.13.0
+- component: Gemma-4-26B-A4B-it
+  device: Snapdragon X2 Elite CRD
+  llm_metrics:
+  - context_length: 4096
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 199.452982
+    tokens_per_second: 23.009949
+  - context_length: 512
+    desired_compute_unit: cpu
+    prefill_tokens_per_second: 192.963951
+    tokens_per_second: 31.716368
+  - context_length: 4096
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 342.826079
+    tokens_per_second: 23.123058
+  - context_length: 512
+    desired_compute_unit: gpu
+    prefill_tokens_per_second: 421.023548
+    tokens_per_second: 28.460623
+  - context_length: 4096
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1370.234825
+    tokens_per_second: 28.912591
+  - context_length: 512
+    desired_compute_unit: npu
+    prefill_tokens_per_second: 1054.108139
+    tokens_per_second: 31.020873
+  precision: PRECISION_Q4_0
+  runtime: RUNTIME_GENIEX_LLAMACPP
+  tool_versions:
+    geniex: v0.13.0
+supported_chipsets:
+- qualcomm-snapdragon-x2-elite
+- qualcomm-snapdragon-x-elite
+supported_devices:
+- Snapdragon X2 Elite CRD
+- Snapdragon X Elite CRD

@@ -208,6 +208,7 @@ Want to onboard your own model? Follow the instructions in [EXTERNAL_ONBOARDING.
 | [Electra-Bert-Base-Discrim-Google](https://aihub.qualcomm.com/models/electra_bert_base_discrim_google) | `qai_hub_models.models.electra_bert_base_discrim_google` |
 | [Falcon3-7B-Instruct](https://aihub.qualcomm.com/models/falcon_v3_7b_instruct) | `qai_hub_models.models.falcon_v3_7b_instruct` |
 | [GPT-OSS-20B](https://aihub.qualcomm.com/models/gpt_oss_20b) | `qai_hub_models.models.gpt_oss_20b` |
+| [Gemma-4-26B-A4B-it](https://aihub.qualcomm.com/models/gemma_4_26b_a4b_it) | `qai_hub_models.models.gemma_4_26b_a4b_it` |
 | [Gemma-4-E2B-it](https://aihub.qualcomm.com/models/gemma_4_e2b_it) | `qai_hub_models.models.gemma_4_e2b_it` |
 | [Gemma-4-E4B-it](https://aihub.qualcomm.com/models/gemma_4_e4b_it) | `qai_hub_models.models.gemma_4_e4b_it` |
 | [Granite-4.0-Micro](https://aihub.qualcomm.com/models/granite_4_0_micro) | `qai_hub_models.models.granite_4_0_micro` |
