@@ -901,9 +901,22 @@ def evaluate(
             output_gen = collection_executor.run_model_for_eval(
                 device_inputs, model_batch_size
             )
-            # Advance past the first yield so the first component's hub job is submitted.
-            next(output_gen)
-            collection_model_generators[model_name].append(output_gen)
+            if getattr(collection_executor, "is_recurring", False):
+                # Recurring models feed each frame's output into the next frame's
+                # input, so they must run strictly serially: fully drive this
+                # frame's generator (submit -> wait -> carry state) before the next
+                # frame starts, rather than the parallel round-robin below (which
+                # would submit later frames before this frame's state is ready).
+                try:
+                    while True:
+                        next(output_gen)
+                except StopIteration as e:
+                    async_outputs[model_name].append(e.value)
+            else:
+                # Stateless collections: advance past the first yield so the first
+                # component's hub job is submitted, then drain round-robin later.
+                next(output_gen)
+                collection_model_generators[model_name].append(output_gen)
 
         # Run the remaining local models separately.
         if len(local_inference_models) == 0:

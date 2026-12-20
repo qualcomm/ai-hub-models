@@ -4,7 +4,9 @@ mmcv-lite==2.1.0
 mmengine==0.10.7
 numba==0.62.1
 scikit-image>=0.25,<=0.25.2
-# einops is intentionally newer than global_requirements' einops==0.3.2: the
-# BEVFormer patch uses einops.rearrange APIs that need >=0.6.0. Permitted by
-# global_requirements_incompatible: true in scorecard-config.yaml.
 einops>=0.6.0
+nuscenes-devkit>=1.1.11
+pyquaternion==0.9.9
+aimet-onnx==2.30.0
+onnxsim==0.4.36;python_version<'3.12'
+onnxsim-prebuilt==0.4.36.post1;python_version>='3.12'

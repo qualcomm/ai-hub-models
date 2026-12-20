@@ -16,20 +16,13 @@ from qai_hub_models.extern.mmdet import patch_mmdet_no_build_deps
 
 with patch_mmdet_no_build_deps():
     from mmdet.models.task_modules import BaseBBoxCoder
-from nuscenes.eval.common.config import config_factory
-from nuscenes.eval.common.data_classes import EvalBoxes
-from nuscenes.eval.common.loaders import add_center_dist, filter_eval_boxes, load_gt
-from nuscenes.eval.detection.algo import accumulate, calc_ap, calc_tp
-from nuscenes.eval.detection.constants import TP_METRICS
-from nuscenes.eval.detection.data_classes import (
-    DetectionBox,
-    DetectionMetricDataList,
-    DetectionMetrics,
-)
 from nuscenes.utils.data_classes import Box as NuScenesBox
 from pyquaternion import Quaternion
 
 from qai_hub_models.datasets.nuscenes import NuscenesDataset
+from qai_hub_models.datasets.nuscenes.detection_scoring import (
+    score_nuscenes_detection,
+)
 from qai_hub_models.models.templates.corevision.bounding_box_processing_3d import (
     circle_nms,
 )
@@ -299,101 +292,18 @@ class NuscenesObjectDetectionEvaluator(BaseEvaluator):
         return ret
 
     def evaluate(self) -> tuple[float, float]:
-        """
-        Performs the actual evaluation.
+        """Score accumulated predictions via the shared nuScenes devkit scorer.
+
+        Delegates to
+        ``datasets.nuscenes.detection_scoring.score_nuscenes_detection`` (shared
+        with the BEVFormer evaluator).
 
         Returns
         -------
-        mAP : float
-            Mean Average Precision value.
-        NDS : float
-            NuScenes Detection Score.
+        tuple[float, float]
+            ``(mAP * 100, NDS * 100)`` -- percentages.
         """
-        cfg = config_factory("detection_cvpr_2019")
-        max_boxes_per_sample = cfg.max_boxes_per_sample
-
-        # Deserialize results and get meta data.
-        pred_boxes = EvalBoxes.deserialize(self.nusc_annos, DetectionBox)
-
-        # Check that each sample has no more than x predicted boxes.
-        for sample_token in pred_boxes.sample_tokens:
-            assert len(pred_boxes.boxes[sample_token]) <= max_boxes_per_sample, (
-                f"Error: Only {max_boxes_per_sample} boxes per sample allowed!"
-            )
-
-        all_gt_boxes = load_gt(self.nusc, "mini_val", DetectionBox, verbose=False)
-
-        pred_sample_tokens = pred_boxes.sample_tokens
-
-        gt_boxes = EvalBoxes()
-        for sample_token in pred_sample_tokens:
-            boxes = all_gt_boxes[sample_token].copy()
-            gt_boxes.add_boxes(sample_token, boxes)
-
-        assert set(pred_boxes.sample_tokens) == set(gt_boxes.sample_tokens), (
-            "Samples in split doesn't match samples in predictions."
-        )
-
-        # Calculates and adds the distance of each box's center from the ego vehicle.
-        pred_boxes = add_center_dist(self.nusc, pred_boxes)
-        gt_boxes = add_center_dist(self.nusc, gt_boxes)
-
-        # Filter boxes (distance, points per box, etc.).
-        pred_boxes = filter_eval_boxes(
-            self.nusc, pred_boxes, cfg.class_range, verbose=False
-        )
-        gt_boxes = filter_eval_boxes(
-            self.nusc, gt_boxes, cfg.class_range, verbose=False
-        )
-
-        # Accumulate metric data for all classes and distance thresholds.
-        metric_data_list = DetectionMetricDataList()
-        for class_name in cfg.class_names:
-            for dist_th in cfg.dist_ths:
-                md = accumulate(
-                    gt_boxes, pred_boxes, class_name, cfg.dist_fcn_callable, dist_th
-                )
-                metric_data_list.set(class_name, dist_th, md)
-
-        # Calculate metrics from the data.
-        metrics = DetectionMetrics(cfg)
-        for class_name in cfg.class_names:
-            # Compute APs.
-            for dist_th in cfg.dist_ths:
-                metric_data = metric_data_list[(class_name, dist_th)]
-                ap = calc_ap(metric_data, cfg.min_recall, cfg.min_precision)
-                metrics.add_label_ap(class_name, dist_th, ap)
-
-            # Compute TP metrics.
-            for metric_name in TP_METRICS:
-                metric_data = metric_data_list[(class_name, cfg.dist_th_tp)]
-                # Barrier and traffic_cone are static objects with no meaningful motion attributes:
-                # - attr_err: Not applicable (only vehicles have motion attributes like "moving/parked")
-                # - vel_err: Not applicable (static objects have zero velocity by definition)
-                # - orient_err: Not applicable for traffic_cone (symmetric shape makes orientation undefined)
-                # Per nuScenes evaluation protocol, these metrics are set to NaN for static classes
-                if (
-                    class_name in ["traffic_cone"]
-                    and metric_name
-                    in [
-                        "attr_err",
-                        "vel_err",
-                        "orient_err",
-                    ]
-                ) or (
-                    class_name in ["barrier"]
-                    and metric_name
-                    in [
-                        "attr_err",
-                        "vel_err",
-                    ]
-                ):
-                    tp = np.nan
-                else:
-                    tp = calc_tp(metric_data, cfg.min_recall, metric_name)
-                metrics.add_label_tp(class_name, metric_name, tp)
-
-        return metrics.mean_ap * 100, metrics.nd_score * 100
+        return score_nuscenes_detection(self.nusc_annos, self.nusc, "mini_val")
 
     def get_accuracy_score(self) -> float:
         mAP, _NDS = self.evaluate()

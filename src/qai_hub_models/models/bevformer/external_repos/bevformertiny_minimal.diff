@@ -1,6 +1,6 @@
 diff --git a/projects/configs/bevformer/bevformer_tiny_baseline_optimized.py b/projects/configs/bevformer/bevformer_tiny_baseline_optimized.py
 new file mode 100644
-index 0000000..c79535c
+index 0000000..81b51b7
 --- /dev/null
 +++ b/projects/configs/bevformer/bevformer_tiny_baseline_optimized.py
 @@ -0,0 +1,249 @@
@@ -11,7 +11,7 @@ index 0000000..c79535c
 +# less encoder layers: 6 -> 3
 +# smaller input size: 1600*900 -> 800*450
 +# multi-scale feautres -> single scale features (C5)
-+from projects.mmdet3d_plugin.custom_utils import padded_query_len
++from qai_hub_models.models.bevformer.model_patches import padded_query_len
 +
 +
 +_base_ = [
@@ -270,7 +270,7 @@ index 48d0ee2..f2c8135 100755
  from .bevformer import *
 -from .dd3d import *
 diff --git a/projects/mmdet3d_plugin/bevformer/__init__.py b/projects/mmdet3d_plugin/bevformer/__init__.py
-index 27df18f..8676258 100644
+index 98d6e7e..745867b 100644
 --- a/projects/mmdet3d_plugin/bevformer/__init__.py
 +++ b/projects/mmdet3d_plugin/bevformer/__init__.py
 @@ -2,5 +2,3 @@
@@ -289,7 +289,7 @@ index 1008513..6823adf 100644
 +from .bevformer_head import BEVFormerHead
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/dense_heads/bevformer_head.py b/projects/mmdet3d_plugin/bevformer/dense_heads/bevformer_head.py
-index 93c7cd7..25bb4ca 100644
+index 93c7cd7..9724aaa 100644
 --- a/projects/mmdet3d_plugin/bevformer/dense_heads/bevformer_head.py
 +++ b/projects/mmdet3d_plugin/bevformer/dense_heads/bevformer_head.py
 @@ -1,20 +1,29 @@
@@ -324,7 +324,7 @@ index 93c7cd7..25bb4ca 100644
 -from mmcv.runner import force_fp32, auto_fp16
 +from mmdet.models.layers.transformer.utils import inverse_sigmoid
 +from mmdet.registry import MODELS as MMDET_MODELS, TASK_UTILS
-+from ...custom_utils import convert_tensor_format, OptimizedLinear
++from qai_hub_models.models.bevformer.model_patches import convert_tensor_format, OptimizedLinear
  
 -
 -@HEADS.register_module()
@@ -1115,7 +1115,7 @@ index 93c7cd7..25bb4ca 100644
 +        return ret_list
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/detectors/__init__.py b/projects/mmdet3d_plugin/bevformer/detectors/__init__.py
-index c1b5e2c..e23ca0e 100644
+index 059bffb..2d08b08 100644
 --- a/projects/mmdet3d_plugin/bevformer/detectors/__init__.py
 +++ b/projects/mmdet3d_plugin/bevformer/detectors/__init__.py
 @@ -1,3 +1 @@
@@ -1124,7 +1124,7 @@ index c1b5e2c..e23ca0e 100644
 -from .bevformerV2 import BEVFormerV2
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/detectors/bevformer.py b/projects/mmdet3d_plugin/bevformer/detectors/bevformer.py
-index c519b52..262ec0f 100644
+index d860e27..3b3e608 100644
 --- a/projects/mmdet3d_plugin/bevformer/detectors/bevformer.py
 +++ b/projects/mmdet3d_plugin/bevformer/detectors/bevformer.py
 @@ -4,22 +4,22 @@
@@ -1302,7 +1302,7 @@ index c519b52..262ec0f 100644
 -        Returns:
 -            dict: Losses of each branch.
 -        """
- 
+-
 -        outs = self.pts_bbox_head(
 -            pts_feats, img_metas, prev_bev)
 -        loss_inputs = [gt_bboxes_3d, gt_labels_3d, outs]
@@ -1312,7 +1312,7 @@ index c519b52..262ec0f 100644
 -    def forward_dummy(self, img):
 -        dummy_metas = None
 -        return self.forward_test(img=img, img_metas=[[dummy_metas]])
--
+ 
 -    def forward(self, return_loss=True, **kwargs):
 -        """Calls either forward_train or forward_test depending on whether
 -        return_loss=True.
@@ -1322,7 +1322,23 @@ index c519b52..262ec0f 100644
 -        img_metas should be double nested (i.e.  list[torch.Tensor],
 -        list[list[dict]]), with the outer list indicating test time
 -        augmentations.
--        """
++    def forward(self, *args, **kwargs):
++        """Export-only forward: img, use_prev_bev, prev_bev, can_bus, lidar2img."""
++        assert self.export_model, 'Only the export path is supported.'
++        img, use_prev_bev, prev_bev, can_bus, lidar2img = args
++
++        lidar2img = lidar2img[:,:self.num_cams]
++        img_metas = [{'can_bus':can_bus, 'lidar2img':lidar2img, 'img_shape': [img.shape[2:]]}]
++
++        return self.forward_export(img=img, img_metas=img_metas, use_prev_bev=use_prev_bev, prev_bev=prev_bev, export_model=self.export_model,
++                                   export_until_encoder=self.export_until_encoder, **kwargs)
++
++
++
++    def forward_export(self, img, img_metas, use_prev_bev, prev_bev, export_model, export_until_encoder):
++        """Executes the forward pass tailored for model export, handling
++        necessary transformations.
+         """
 -        if return_loss:
 -            return self.forward_train(**kwargs)
 -        else:
@@ -1385,23 +1401,7 @@ index c519b52..262ec0f 100644
 -                2D boxes in images to be ignored. Defaults to None.
 -        Returns:
 -            dict: Losses of different branches.
-+    def forward(self, *args, **kwargs):
-+        """Export-only forward: img, use_prev_bev, prev_bev, can_bus, lidar2img."""
-+        assert self.export_model, 'Only the export path is supported.'
-+        img, use_prev_bev, prev_bev, can_bus, lidar2img = args
-+
-+        lidar2img = lidar2img[:,:self.num_cams]
-+        img_metas = [{'can_bus':can_bus, 'lidar2img':lidar2img, 'img_shape': [img.shape[2:]]}]
-+
-+        return self.forward_export(img=img, img_metas=img_metas, use_prev_bev=use_prev_bev, prev_bev=prev_bev, export_model=self.export_model,
-+                                   export_until_encoder=self.export_until_encoder, **kwargs)
-+
-+
-+
-+    def forward_export(self, img, img_metas, use_prev_bev, prev_bev, export_model, export_until_encoder):
-+        """Executes the forward pass tailored for model export, handling
-+        necessary transformations.
-         """
+-        """
 -        
 -        len_queue = img.size(1)
 -        prev_img = img[:, :-1, ...]
@@ -1494,7 +1494,7 @@ index c519b52..262ec0f 100644
 +        return outs
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/detectors/bevformer_fp16.py b/projects/mmdet3d_plugin/bevformer/detectors/bevformer_fp16.py
-index 6f06281..9816750 100644
+index 5325e3c..7846584 100644
 --- a/projects/mmdet3d_plugin/bevformer/detectors/bevformer_fp16.py
 +++ b/projects/mmdet3d_plugin/bevformer/detectors/bevformer_fp16.py
 @@ -4,7 +4,7 @@
@@ -1506,481 +1506,8 @@ index 6f06281..9816750 100644
  import torch
  from mmcv.runner import force_fp32, auto_fp16
  from mmdet.models import DETECTORS
-diff --git a/projects/mmdet3d_plugin/bevformer/modules/MultiheadAttention.py b/projects/mmdet3d_plugin/bevformer/modules/MultiheadAttention.py
-new file mode 100644
-index 0000000..76508fb
---- /dev/null
-+++ b/projects/mmdet3d_plugin/bevformer/modules/MultiheadAttention.py
-@@ -0,0 +1,466 @@
-+import warnings
-+
-+import math
-+import torch
-+import torch.nn as nn
-+import torch.nn.functional as F
-+
-+from mmengine.model import BaseModule
-+from mmengine.registry import MODELS
-+from mmengine.utils import deprecated_api_warning
-+
-+from mmcv.cnn.bricks.drop import build_dropout
-+
-+from typing import Callable, List, Optional, Tuple, Union
-+
-+
-+from torch.overrides import (has_torch_function, handle_torch_function)
-+
-+from torch import Tensor
-+from torch.nn.modules.linear import NonDynamicallyQuantizableLinear
-+from torch.nn.init import constant_, xavier_normal_, xavier_uniform_
-+from torch.nn.parameter import Parameter
-+from torch.nn.modules.module import Module
-+from torch.nn import functional as F
-+from torch.nn.functional import softmax, dropout
-+from torch._C import _add_docstr
-+from projects.mmdet3d_plugin.custom_utils import OptimizedFunctionalLinear, convert_tensor_format
-+
-+
-+@MODELS.register_module()
-+class MultiheadAttention_Optimized(BaseModule):
-+    """
-+    Custom Multihead Attention module.
-+    Initializes the MultiheadAttention_Optimized layer.
-+    Args:
-+        embed_dims (int): Dimensionality of the input and output.
-+        num_heads (int): Number of attention heads.
-+        attn_drop (float, optional): Dropout rate for attention weights. Default is 0.
-+        proj_drop (float, optional): Dropout rate for projected output. Default is 0.
-+        dropout_layer (dict, optional): Dictionary specifying dropout layer type and drop probability. Default is no dropout.
-+        init_cfg (dict, optional): Initialization configuration. Default is None.
-+        batch_first (bool, optional): Whether the input data has batch dimension as the first dimension. Default is False.
-+        use_optimized_linear (bool): If set to True, the layer will use OptimizedLinear layers instead of standard nn.Linear layers.
-+        split_heads (bool): If set to True, the layer will use MSHA instead of MHA.
-+    """
-+    def __init__(self,
-+                 embed_dims,
-+                 num_heads,
-+                 attn_drop=0.,
-+                 proj_drop=0.,
-+                 dropout_layer=dict(type='Dropout', drop_prob=0.),
-+                 init_cfg=None,
-+                 batch_first=False,
-+                 **kwargs):
-+        super().__init__(init_cfg)
-+
-+        if 'dropout' in kwargs:
-+            attn_drop = kwargs['dropout']
-+            dropout_layer['drop_prob'] = kwargs.pop('dropout')
-+
-+        if 'use_optimized_linear' in kwargs:
-+            use_optimized_linear = kwargs['use_optimized_linear']
-+            kwargs.pop('use_optimized_linear')
-+
-+        if 'split_heads' in kwargs:
-+            split_heads = kwargs['split_heads']
-+            kwargs.pop('split_heads')
-+
-+        if 'original_code' in kwargs:
-+            original_code = kwargs['original_code']
-+            kwargs.pop('original_code')
-+
-+        self.num_heads = num_heads
-+        self.batch_first = batch_first
-+        self.embed_dims = embed_dims
-+
-+        if original_code:
-+            self.attn = nn.MultiheadAttention(embed_dims, num_heads, attn_drop,
-+                                          **kwargs)
-+        else:
-+            self.attn = Torch_nn_MultiheadAttention_Optimized(self.embed_dims, num_heads, attn_drop,
-+                                            use_optimized_linear, split_heads)
-+
-+        self.proj_drop = nn.Dropout(proj_drop)
-+        self.dropout_layer = build_dropout(
-+            dropout_layer) if dropout_layer else nn.Identity()
-+
-+    @deprecated_api_warning({'residual': 'identity'}, cls_name='MultiheadAttention_Optimized')
-+    def forward(self,
-+                query,
-+                key=None,
-+                value=None,
-+                identity=None,
-+                query_pos=None,
-+                key_pos=None,
-+                attn_mask=None,
-+                key_padding_mask=None,
-+                **kwargs):
-+
-+        """
-+        Forward pass of the Custom Multihead Attention module.
-+        Args:
-+            query (torch.Tensor): Query tensor.
-+            key (torch.Tensor, optional): Key tensor. If None, uses the query as key. Default is None.
-+            value (torch.Tensor, optional): Value tensor. If None, uses the key as value. Default is None.
-+            identity (torch.Tensor, optional): Identity tensor. Default is None.
-+            query_pos (torch.Tensor, optional): Position encoding for query. Default is None.
-+            key_pos (torch.Tensor, optional): Position encoding for key. Default is None.
-+            attn_mask (torch.Tensor, optional): Attention mask. Default is None.
-+            key_padding_mask (torch.Tensor, optional): Key padding mask. Default is None.
-+            **kwargs: Additional keyword arguments.
-+
-+        Returns:
-+            torch.Tensor: Output tensor after attention and projection.
-+        """
-+
-+        if key is None:
-+            key = query
-+        if value is None:
-+            value = key
-+        if identity is None:
-+            identity = query
-+        if key_pos is None:
-+            if query_pos is not None:
-+                # use query_pos if key_pos is not available
-+                if query_pos.shape == key.shape:
-+                    key_pos = query_pos
-+                else:
-+                    warnings.warn(f'position encoding of key is'
-+                                  f'missing in {self.__class__.__name__}.')
-+        if query_pos is not None:
-+            query = query + query_pos
-+        if key_pos is not None:
-+            key = key + key_pos
-+
-+        out = self.attn(
-+            query=query,
-+            key=key,
-+            value=value,
-+            attn_mask=attn_mask,
-+            key_padding_mask=key_padding_mask)[0]
-+
-+        return identity + self.dropout_layer(self.proj_drop(out))
-+
-+class Torch_nn_MultiheadAttention_Optimized(Module):
-+    """
-+    Custom Multihead Attention module implemented using PyTorch.
-+    Initializes the Torch_nn_MultiheadAttention_Optimized layer.
-+    Args:
-+        embed_dim (int): Dimensionality of the input and output.
-+        num_heads (int): Number of attention heads.
-+        dropout (float, optional): Dropout rate. Default is 0.
-+        use_optimized_linear (bool, optional): Whether to use optimized linear layers. Default is False.
-+        split_heads (bool, optional): Whether to split heads (MSHA) instead of using single-head attention (MHA). Default is True.
-+        bias (bool, optional): Whether to include bias terms. Default is True.
-+        add_bias_kv (bool, optional): Whether to add bias for key and value. Default is False.
-+        add_zero_attn (bool, optional): Whether to add zero attention. Default is False.
-+        batch_first (bool, optional): Whether the input data has batch dimension as the first dimension. Default is False.
-+        device (str, optional): Device for tensor storage. Default is None.
-+        dtype (torch.dtype, optional): Data type for tensor storage. Default is None.
-+    """
-+    __constants__ = ['batch_first']
-+    bias_k: Optional[torch.Tensor]
-+    bias_v: Optional[torch.Tensor]
-+
-+    def __init__(self, embed_dim, num_heads, dropout=0., use_optimized_linear=False, split_heads = True, bias=True, add_bias_kv=False, add_zero_attn=False,
-+            kdim=None, vdim=None, batch_first=False, device=None, dtype=None) -> None:
-+        factory_kwargs = {'device': device, 'dtype': dtype}
-+        super(Torch_nn_MultiheadAttention_Optimized, self).__init__()
-+        self.embed_dim = embed_dim
-+        self.use_optimized_linear = use_optimized_linear
-+        self.split_heads = split_heads
-+
-+        # OptimizedFunctionalLinear is a stateless nn.Module; build the two
-+        # layouts we need once here (registered as submodules) instead of
-+        # allocating a fresh module on every forward() call.
-+        if use_optimized_linear:
-+            self.in_proj_linear = OptimizedFunctionalLinear(output_layout='nchw')
-+            self.out_proj_linear = OptimizedFunctionalLinear(input_layout='nchw', output_layout='nhwc')
-+
-+        self.num_heads = num_heads
-+        self.dropout = dropout
-+        self.batch_first = batch_first
-+        self.head_dim = embed_dim // num_heads
-+        assert self.head_dim * num_heads == self.embed_dim, "embed_dim must be divisible by num_heads"
-+
-+        self.in_proj_weight = Parameter(torch.empty((3 * embed_dim, embed_dim), **factory_kwargs))
-+        self.register_parameter('q_proj_weight', None)
-+        self.register_parameter('k_proj_weight', None)
-+        self.register_parameter('v_proj_weight', None)
-+
-+        if bias:
-+            self.in_proj_bias = Parameter(torch.empty(3 * embed_dim, **factory_kwargs))
-+        else:
-+            self.register_parameter('in_proj_bias', None)
-+
-+        self.out_proj = NonDynamicallyQuantizableLinear(embed_dim, embed_dim, bias=bias, **factory_kwargs)
-+
-+        if add_bias_kv:
-+            self.bias_k = Parameter(torch.empty((1, 1, embed_dim), **factory_kwargs))
-+            self.bias_v = Parameter(torch.empty((1, 1, embed_dim), **factory_kwargs))
-+        else:
-+            self.bias_k = self.bias_v = None
-+
-+        self.add_zero_attn = add_zero_attn
-+
-+        self._reset_parameters()
-+
-+    def _reset_parameters(self):
-+        xavier_uniform_(self.in_proj_weight)
-+
-+        if self.in_proj_bias is not None:
-+            constant_(self.in_proj_bias, 0.)
-+            constant_(self.out_proj.bias, 0.)
-+        if self.bias_k is not None:
-+            xavier_normal_(self.bias_k)
-+        if self.bias_v is not None:
-+            xavier_normal_(self.bias_v)
-+
-+    def forward(self, query: Tensor, key: Tensor, value: Tensor, key_padding_mask: Optional[Tensor] = None,
-+                need_weights: bool = True, attn_mask: Optional[Tensor] = None,
-+                average_attn_weights: bool = True) -> Tuple[Tensor, Optional[Tensor]]:
-+        """
-+        Forward pass of the Custom Multihead Attention module.
-+        Args:
-+            query (torch.Tensor): Query tensor.
-+            key (torch.Tensor): Key tensor.
-+            value (torch.Tensor): Value tensor.
-+            key_padding_mask (torch.Tensor, optional): Mask to exclude certain positions from attention computation. Default is None.
-+            need_weights (bool, optional): Whether to compute attention weights. Default is True.
-+            attn_mask (torch.Tensor, optional): Mask for attention computation. Default is None.
-+            average_attn_weights (bool, optional): Whether to average attention weights. Default is True.
-+
-+        Returns:
-+            Tuple[torch.Tensor, Optional[torch.Tensor]]: Output tensor after attention and optional attention weights.
-+        """
-+
-+        attn_output, attn_output_weights = self.multi_head_attention_forward(
-+                query, key, value, self.embed_dim, self.num_heads,
-+                self.in_proj_weight, self.in_proj_bias,
-+                self.bias_k, self.bias_v, self.add_zero_attn,
-+                self.dropout, self.out_proj.weight, self.out_proj.bias,
-+                training=self.training,
-+                key_padding_mask=key_padding_mask, need_weights=need_weights,
-+                attn_mask=attn_mask, average_attn_weights=average_attn_weights)
-+
-+        return attn_output, attn_output_weights
-+
-+    def multi_head_attention_forward(
-+        self,
-+        query: Tensor,
-+        key: Tensor,
-+        value: Tensor,
-+        embed_dim_to_check: int,
-+        num_heads: int,
-+        in_proj_weight: Optional[Tensor],
-+        in_proj_bias: Optional[Tensor],
-+        bias_k: Optional[Tensor],
-+        bias_v: Optional[Tensor],
-+        add_zero_attn: bool,
-+        dropout_p: float,
-+        out_proj_weight: Tensor,
-+        out_proj_bias: Optional[Tensor],
-+        training: bool = True,
-+        key_padding_mask: Optional[Tensor] = None,
-+        need_weights: bool = True,
-+        attn_mask: Optional[Tensor] = None,
-+        use_separate_proj_weight: bool = False,
-+        q_proj_weight: Optional[Tensor] = None,
-+        k_proj_weight: Optional[Tensor] = None,
-+        v_proj_weight: Optional[Tensor] = None,
-+        static_k: Optional[Tensor] = None,
-+        static_v: Optional[Tensor] = None,
-+        average_attn_weights: bool = True,
-+    ) -> Tuple[Tensor, Optional[Tensor]]:
-+        """
-+        Forward pass for multi-head attention.
-+        Args:
-+            query (Tensor): Query tensor.
-+            key (Tensor): Key tensor.
-+            value (Tensor): Value tensor.
-+            num_heads (int): Number of attention heads.
-+            in_proj_weight (Optional[Tensor]): Input projection weight.
-+            in_proj_bias (Optional[Tensor]): Input projection bias.
-+            dropout_p (float): Dropout probability.
-+            out_proj_weight (Tensor): Output projection weight.
-+            out_proj_bias (Optional[Tensor]): Output projection bias.
-+            training (bool, optional): Whether the model is in training mode. Default is True.
-+            attn_mask (Optional[Tensor], optional): Attention mask. Default is None.
-+            average_attn_weights (bool, optional): Whether to average attention weights. Default is True.
-+
-+        Returns:
-+            Tuple[Tensor, Optional[Tensor]]: Attention output and optional attention weights.
-+        """
-+        batch_size, tgt_len1, tgt_len2, embed_dim = query.shape
-+        _, src_len1, src_len2, _ = key.shape
-+        src_len = src_len1 * src_len2
-+        tgt_len = tgt_len1 * tgt_len2
-+
-+        # Compute head dimension
-+        if isinstance(embed_dim, torch.Tensor):
-+            head_dim = embed_dim.div(num_heads, rounding_mode='trunc')
-+        else:
-+            head_dim = embed_dim // num_heads
-+
-+        assert head_dim * num_heads == embed_dim, f"embed_dim {embed_dim} not divisible by num_heads {num_heads}"
-+
-+        # Apply input projection
-+        q_proj, k_proj, v_proj = self._in_projection_packed(query, key, value, in_proj_weight, in_proj_bias)
-+
-+        if self.use_optimized_linear:
-+            # Convert tensor format for q_proj and v_proj
-+            q_proj = convert_tensor_format(q_proj, 'nhwc')
-+            v_proj = convert_tensor_format(v_proj, 'nhwc')
-+        else:
-+            k_proj = convert_tensor_format(k_proj, 'nchw')
-+
-+        # Reshape q_proj and v_proj for batch size > 1
-+        if batch_size > 1:
-+            q_proj = q_proj.permute(1, 2, 0, 3).reshape(1, tgt_len1, tgt_len2, -1)
-+            v_proj = v_proj.permute(1, 2, 0, 3)
-+
-+        # Reshape k_proj for attention computation
-+        k_proj = k_proj.reshape(batch_size * num_heads, head_dim, src_len)
-+        v_proj = v_proj.reshape(1, 1, src_len, -1)
-+
-+        # Adjust dropout probability
-+        if not training:
-+            dropout_p = 0.0
-+
-+        # Compute scaled dot product attention
-+        attn_output, attn_output_weights = self._scaled_dot_product_attention(q_proj, k_proj, v_proj, batch_size, num_heads, dropout_p)
-+        attn_output = convert_tensor_format(attn_output, 'nchw').reshape(batch_size, -1, tgt_len1, tgt_len2)
-+
-+        # Apply output projection
-+        if self.use_optimized_linear:
-+            attn_output = self.out_proj_linear(attn_output, out_proj_weight, out_proj_bias)
-+        else:
-+            attn_output = torch._C._nn.linear(convert_tensor_format(attn_output, 'nhwc'), out_proj_weight, out_proj_bias)
-+
-+        # Reshape attention output weights
-+        attn_output_weights = attn_output_weights.view(batch_size, num_heads, tgt_len, src_len)
-+        if average_attn_weights:
-+            attn_output_weights = attn_output_weights.sum(dim=1) / num_heads
-+
-+        return attn_output, attn_output_weights
-+
-+    def _in_projection_packed(
-+        self,
-+        query: Tensor,
-+        key: Tensor,
-+        value: Tensor,
-+        weight: Tensor,
-+        bias: Optional[Tensor] = None,
-+    ) -> List[Tensor]:
-+        """
-+        Compute input projection for packed tensors.
-+        Args:
-+            query (Tensor): Query tensor.
-+            key (Tensor): Key tensor.
-+            value (Tensor): Value tensor.
-+            weight (Tensor): Projection weight tensor.
-+            bias (Optional[Tensor]): Projection bias tensor. Default is None.
-+
-+        Returns:
-+            List[Tensor]: List of projected tensors (q_proj, k_proj, v_proj).
-+        """
-+        if self.use_optimized_linear:
-+            linear = self.in_proj_linear
-+        else:
-+            linear = torch._C._nn.linear
-+
-+        # Split weight tensor into q, k, and v projections
-+        weight_q, weight_k, weight_v = weight.chunk(3)
-+
-+        # Split bias tensor if provided
-+        if bias is None:
-+            bias_q = bias_k = bias_v = None
-+        else:
-+            bias_q, bias_k, bias_v = bias.chunk(3)
-+
-+        # Compute projected tensors
-+        q_proj = linear(query, weight_q, bias=bias_q)
-+        k_proj = linear(key, weight_k, bias=bias_k)
-+        v_proj = linear(value, weight_v, bias=bias_v)
-+
-+        return q_proj, k_proj, v_proj
-+
-+    def _scaled_dot_product_attention(
-+        self,
-+        query: Tensor,
-+        key: Tensor,
-+        value: Tensor,
-+        batch_size: int,
-+        num_heads: int,
-+        dropout_p: float = 0.0,
-+    ) -> Tuple[Tensor, Tensor]:
-+        """
-+        Compute scaled dot product attention.
-+        Args:
-+            query (Tensor): Query tensor.
-+            key (Tensor): Key tensor.
-+            value (Tensor): Value tensor.
-+            batch_size (int): Batch size.
-+            num_heads (int): Number of attention heads.
-+            dropout_p (float, optional): Dropout probability. Default is 0.0.
-+
-+        Returns:
-+            Tuple[Tensor, Tensor]: Attention output and attention weights.
-+        """
-+        E = int(query.shape[-1]) // (num_heads * batch_size)
-+        query = query / math.sqrt(E)
-+        query_len = query.shape[1] * query.shape[2]
-+        query_len_h, query_len_w = query.shape[1], query.shape[2]
-+
-+        if self.split_heads:
-+            """
-+            If split_heads is True:
-+            - Split the query and key tensors for each head.
-+            - Compute attention scores by matrix multiplication.
-+            - Apply softmax to obtain attention weights.
-+            - Optionally apply dropout.
-+            - Split the value tensor for each head.
-+            - Compute the output by multiplying attention scores with values.
-+            """
-+            # Split query and key for each head
-+            query_heads = [query[:, :, :, i * E: (i + 1) * E] for i in range(batch_size * num_heads)]
-+            key_heads = [key[i:i + 1] for i in range(key.shape[0])]
-+
-+            # Compute attention scores and apply softmax
-+            attn_scores = [torch.matmul(query_heads[i], key_heads[i]) for i in range(len(query_heads))]
-+            attn_scores = [i.softmax(dim=-1) for i in attn_scores]
-+
-+            # Apply dropout if specified
-+            if dropout_p > 0.0:
-+                attn_scores = dropout(torch.cat(attn_scores, dim=0), p=dropout_p)
-+                attn_scores = [attn_scores[i:i + 1] for i in range(attn_scores.shape[0])]
-+
-+            # Split value for each head
-+            value_heads = [value[:, :, :, i * E: (i + 1) * E] for i in range(batch_size * num_heads)]
-+
-+            # Compute output by multiplying attention scores with values
-+            output = [torch.matmul(attn_scores[i], value_heads[i]) for i in range(len(attn_scores))]
-+            output = torch.cat(output, dim=0)
-+            attn_scores = torch.cat(attn_scores, dim=0)
-+
-+        else:
-+            """
-+            If split_heads is False:
-+            - Compute attention scores by matrix multiplication.
-+            - Apply softmax to obtain attention weights.
-+            - Optionally apply dropout.
-+            - Compute the output by multiplying attention scores with values.
-+            """
-+            # Compute attention scores and apply softmax
-+            attn_scores = torch.matmul(query.reshape(query_len_h, query_len_w, batch_size * num_heads, -1).permute(2, 0, 1, 3), key.unsqueeze(1))
-+            attn_scores = softmax(attn_scores, dim=-1)
-+
-+            # Apply dropout if specified
-+            if dropout_p > 0.0:
-+                attn_scores = dropout(attn_scores, p=dropout_p)
-+
-+            # Compute output by multiplying attention scores with values
-+            output = torch.matmul(attn_scores, value.reshape(query_len, batch_size*num_heads, -1).permute(1, 0, 2).unsqueeze(1))
-+
-+        return output, attn_scores
-\ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/__init__.py b/projects/mmdet3d_plugin/bevformer/modules/__init__.py
-index 939862c..91e0757 100644
+index 9c8cc0d..133ba78 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/__init__.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/__init__.py
 @@ -1,8 +1,7 @@
@@ -1993,11 +1520,11 @@ index 939862c..91e0757 100644
  from .decoder import DetectionTransformerDecoder
 -from .group_attention import GroupMultiheadAttention
 -
-+from .MultiheadAttention import MultiheadAttention_Optimized
-+from .deformable_attention import MSDeformableAttention_TSA_Optimized, MSDeformableAttention3D_SCA_Optimized, CustomMSDeformableAttention_Decoder_Optimized
++from qai_hub_models.models.bevformer.model_patches import MultiheadAttention_Optimized
++from qai_hub_models.models.bevformer.model_patches import MSDeformableAttention_TSA_Optimized, MSDeformableAttention3D_SCA_Optimized, CustomMSDeformableAttention_Decoder_Optimized
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/custom_base_transformer_layer.py b/projects/mmdet3d_plugin/bevformer/modules/custom_base_transformer_layer.py
-index b7b088f..c47355d 100644
+index a5d994c..7df3cff 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/custom_base_transformer_layer.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/custom_base_transformer_layer.py
 @@ -10,31 +10,15 @@ import warnings
@@ -2038,7 +1565,7 @@ index b7b088f..c47355d 100644
      """Base `TransformerLayer` for vision transformer.
      It can be built from `mmcv.ConfigDict` and support more flexible
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/decoder.py b/projects/mmdet3d_plugin/bevformer/modules/decoder.py
-index d022eb7..f1081dd 100644
+index 33024f8..f4a2240 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/decoder.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/decoder.py
 @@ -4,6 +4,13 @@
@@ -2075,7 +1602,7 @@ index d022eb7..f1081dd 100644
  from mmcv.utils import ext_loader
  from .multi_scale_deformable_attn_function import MultiScaleDeformableAttnFunction_fp32, \
      MultiScaleDeformableAttnFunction_fp16
-+from projects.mmdet3d_plugin.custom_utils import convert_tensor_format, OptimizedLinear
++from qai_hub_models.models.bevformer.model_patches import convert_tensor_format, OptimizedLinear
  
  ext_module = ext_loader.load_ext(
      '_ext', ['ms_deform_attn_backward', 'ms_deform_attn_forward'])
@@ -2195,12 +1722,19 @@ index d022eb7..f1081dd 100644
  
              if reg_branches is not None:
 -                tmp = reg_branches[lid](output)
+-
+-                assert reference_points.shape[-1] == 3
+-
+-                new_reference_points = torch.zeros_like(reference_points)
+-                new_reference_points[..., :2] = tmp[
+-                    ..., :2] + inverse_sigmoid(reference_points[..., :2])
+-                new_reference_points[..., 2:3] = tmp[
+-                    ..., 4:5] + inverse_sigmoid(reference_points[..., 2:3])
 +                tmp = reg_branches[lid](reg_branches_input)
 +
 +                if self.original_code:
 +                    assert reference_points.shape[-1] == 3
- 
--                assert reference_points.shape[-1] == 3
++
 +                    new_reference_points = torch.zeros_like(reference_points)
 +                    new_reference_points[..., :2] = tmp[
 +                        ..., :2] + inverse_sigmoid(reference_points[..., :2])
@@ -2208,12 +1742,7 @@ index d022eb7..f1081dd 100644
 +                        ..., 4:5] + inverse_sigmoid(reference_points[..., 2:3])
 +                else:
 +                    assert reference_points.shape[1] == 3
- 
--                new_reference_points = torch.zeros_like(reference_points)
--                new_reference_points[..., :2] = tmp[
--                    ..., :2] + inverse_sigmoid(reference_points[..., :2])
--                new_reference_points[..., 2:3] = tmp[
--                    ..., 4:5] + inverse_sigmoid(reference_points[..., 2:3])
++
 +                    if not self.use_optimized_linear:
 +                        tmp = convert_tensor_format(tmp, "nchw")
 +
@@ -2278,880 +1807,8 @@ index d022eb7..f1081dd 100644
 -        return self.dropout(output) + identity
 +        return self.dropout(output) + identity
 \ No newline at end of file
-diff --git a/projects/mmdet3d_plugin/bevformer/modules/deformable_attention.py b/projects/mmdet3d_plugin/bevformer/modules/deformable_attention.py
-new file mode 100644
-index 0000000..5544b06
---- /dev/null
-+++ b/projects/mmdet3d_plugin/bevformer/modules/deformable_attention.py
-@@ -0,0 +1,866 @@
-+import torch
-+import math
-+import warnings
-+import torch.nn as nn
-+import torch.nn.functional as F
-+from mmengine.model import BaseModule, xavier_init, constant_init
-+from mmengine.registry import MODELS
-+from projects.mmdet3d_plugin.custom_utils import convert_tensor_format, OptimizedLinear
-+
-+def custom_multi_scale_deformable_attn_pytorch_single_grid(
-+            value: torch.Tensor,
-+            value_spatial_shapes: torch.Tensor,
-+            sampling_grid: torch.Tensor,
-+            attention_weights: torch.Tensor,
-+            num_heads: int,
-+            grid_sample_mode: str,
-+            is_training: bool) -> torch.Tensor:
-+        """Multi-scale deformable attention used on the ONNX/HTP export path.
-+
-+        Args:
-+            value (torch.Tensor): The value has shape (bs, embed_dims, num_key_h, num_key_w)
-+            value_spatial_shapes (torch.Tensor): Spatial shape of each feature map, has shape (num_levels, 2),
-+                last dimension 2 represent (h, w)
-+            sampling_grid (torch.Tensor): The sampling grid has shape (bs*num_heads*num_levels, num_queries, num_points, 2),
-+                the last dimension 2 represent (x, y)
-+            attention_weights (torch.Tensor): The weight of sampling points used when calculate the attention,
-+                has shape (bs*num_heads*num_levels, num_points, num_queries, 1)
-+            num_heads (int): The num_head has integer as number of heads
-+            grid_sample_mode (str): The grid_sample_mode has string as either 'nearest' or 'bilinear'
-+            is_training (bool): The is_training has boolean as 'True' or 'False'
-+
-+        Returns:
-+            torch.Tensor: has shape (bs*num_heads, num_queries, dim_per_head)
-+        """
-+
-+        bs, _, _, _ = value.shape
-+        _, num_queries, _, _ = sampling_grid.shape
-+
-+        # Single-level attention (num_levels == 1); index the one spatial shape
-+        # directly instead of looping and discarding all but level 0.
-+        H_, W_ = value_spatial_shapes[0]
-+        value_l_ = value.reshape(bs*num_heads, -1, H_, W_)
-+        sampling_value = F.grid_sample(value_l_, sampling_grid, mode=grid_sample_mode, align_corners=False)
-+
-+        output = (sampling_value.permute(0,2,3,1)*attention_weights).sum(1)
-+
-+        return output
-+
-+@MODELS.register_module()
-+class MSDeformableAttention_TSA_Optimized(BaseModule):
-+    """An attention module used in BEVFormer based on Deformable-Detr.
-+    `Deformable DETR: Deformable Transformers for End-to-End Object Detection.
-+    <https://arxiv.org/pdf/2010.04159.pdf>`_.
-+    Args:
-+        embed_dims (int): The embedding dimension of Attention.
-+            Default: 256.
-+        num_bev_queue (int): In this version, we only use one history BEV and one currenct BEV.
-+         the length of BEV queue is 2.
-+        num_heads (int): Parallel attention heads.
-+            Default: 8.
-+        num_levels (int): The number of feature map used in Attention.
-+            Default: 4.
-+        num_points (int): The number of sampling points for each query in each head.
-+            Default: 4.
-+        im2col_step (int): The step used in image_to_column.
-+            Default: 64.
-+        dim_per_head (int): The number of dimensions per head.
-+            Default: 32.
-+        grid_sample_mode (str): The grid sample mode used in Attention.
-+            Default: "nearest".
-+        use_optimized_linear (bool): Use optimized linear or not.
-+            Default: True
-+    """
-+
-+    def __init__(self,
-+                 embed_dims=256,
-+                 num_bev_queue=2,
-+                 num_heads=8,
-+                 num_levels=4,
-+                 num_points=4,
-+                 im2col_step=64,
-+                 dim_per_head=32,
-+                 use_grid_sample=True,
-+                 grid_sample_mode="nearest",
-+                 use_optimized_linear=True):
-+        super().__init__()
-+        self.im2col_step = im2col_step
-+        self.embed_dims = embed_dims
-+        self.num_bev_queue = num_bev_queue
-+        self.num_levels = num_levels
-+        self.num_heads = num_heads
-+        self.dim_per_head = dim_per_head
-+        self.num_points = num_points
-+        self.use_optimized_linear = use_optimized_linear
-+        self.use_grid_sample = use_grid_sample
-+        self.grid_sample_mode = grid_sample_mode
-+
-+        # Define layers for sampling offsets and attention weights
-+        if self.use_optimized_linear:
-+            self.sampling_offsets = OptimizedLinear(embed_dims*num_bev_queue,
-+                                                    num_bev_queue*num_heads*num_levels*num_points*2,
-+                                                    input_layout='nhwc', output_layout='nchw')
-+            self.attention_weights = OptimizedLinear(embed_dims*num_bev_queue,
-+                                                     num_bev_queue*num_heads*num_levels*num_points,
-+                                                     input_layout='nhwc', output_layout='nchw')
-+        else:
-+            self.sampling_offsets = nn.Linear(embed_dims*num_bev_queue, num_bev_queue*num_heads*num_levels*num_points*2)
-+            self.attention_weights = nn.Linear(embed_dims*num_bev_queue, num_bev_queue*num_heads*num_levels*num_points)
-+
-+        self.init_weights()
-+
-+    def init_weights(self):
-+        """Default initialization for Parameters of Module."""
-+        thetas = torch.arange(
-+            self.num_heads,
-+            dtype=torch.float32) * (2.0 * math.pi / self.num_heads)
-+        grid_init = torch.stack([thetas.cos(), thetas.sin()], -1)
-+        grid_init = (grid_init /
-+                     grid_init.abs().max(-1, keepdim=True)[0]).view(
-+            self.num_heads, 1, 1,
-+            2).repeat(1, self.num_levels*self.num_bev_queue, self.num_points, 1)
-+        for i in range(self.num_points):
-+            grid_init[:, :, i, :] *= i + 1
-+        if self.use_optimized_linear:
-+            constant_init(self.sampling_offsets.layer, 0.)
-+            self.sampling_offsets.layer.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights.layer, val=0., bias=0.)
-+        else:
-+            constant_init(self.sampling_offsets, 0.)
-+            self.sampling_offsets.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights, val=0., bias=0.)
-+
-+    def forward(self,
-+                query,
-+                value,
-+                key_padding_mask=None,
-+                reference_points=None,
-+                spatial_shapes=None,
-+                level_start_index=None):
-+        """Forward Function of MultiScaleDeformAttention.
-+
-+        Args:
-+            query (Tensor): Query of Transformer with shape
-+                (bs, num_query1, num_query2, embed_dims).
-+            value (Tensor): The value tensor with shape
-+                (bs, embed_dims, num_key1, num_key1).
-+            reference_points (Tensor):  The normalized reference
-+                points with shape (bs, num_query, num_levels, 2),
-+                all elements is range in [0, 1], top-left (0,0),
-+                bottom-right (1, 1), including padding area.
-+                or (N, Length_{query}, num_levels, 4), add
-+                additional two dimensions is (w, h) to
-+                form reference boxes.
-+            key_padding_mask (Tensor): ByteTensor for `query`, with
-+                shape [bs, num_key].
-+            spatial_shapes (Tensor): Spatial shape of features in
-+                different levels. With shape (num_levels, 2),
-+                last dimension represents (h, w).
-+            level_start_index (Tensor): The start index of each level.
-+                A tensor has shape ``(num_levels, )`` and can be represented
-+                as [0, h_0*w_0, h_0*w_0+h_1*w_1, ...].
-+
-+        Returns:
-+            Tensor: forwarded results with shape [bs, num_query1, num_query2, embed_dims].
-+        """
-+
-+        bs, num_query1, num_query2, _ = query.shape
-+
-+        num_query = num_query1 * num_query2
-+
-+        if key_padding_mask is not None:
-+            value = value.masked_fill(key_padding_mask[..., None], 0.0)
-+
-+        sampling_offsets = self.sampling_offsets(query).contiguous()
-+        attention_weights = self.attention_weights(query).contiguous()
-+
-+        if not self.use_optimized_linear:
-+            sampling_offsets = convert_tensor_format(sampling_offsets, 'nchw')
-+            attention_weights = convert_tensor_format(attention_weights, 'nchw')
-+
-+        if bs > 1:
-+            sampling_offsets = sampling_offsets.split(1, 0)
-+            sampling_offsets = [i.view(self.num_heads, 2, -1, num_query) for i in sampling_offsets]
-+            sampling_offsets = [i.transpose(1, 0).contiguous() for i in sampling_offsets]
-+            sampling_offsets = torch.cat(sampling_offsets, dim=0)
-+
-+            attention_weights = attention_weights.split(1, 0)
-+            attention_weights = [i.view(self.num_heads, self.num_bev_queue, -1, num_query) for i in attention_weights]
-+            attention_weights = [i.transpose(1, 0).contiguous().view(-1, self.num_levels*self.num_points, num_query,1)\
-+                                 .softmax(1) for i in attention_weights]
-+            attention_weights = torch.cat(attention_weights, dim=0)
-+
-+        else:
-+            attention_weights = attention_weights.view(self.num_heads, -1, num_query1, num_query2)
-+            attention_weights = attention_weights.split(self.num_levels * self.num_points, dim=1)
-+
-+            # Softmax in the last dimension
-+            attention_weights = torch.cat(attention_weights, axis=0).permute(0, 2, 3, 1).softmax(-1).permute(0, 3, 1, 2)
-+            attention_weights = attention_weights.reshape(self.num_heads*self.num_bev_queue,-1, num_query, 1)
-+
-+        # Broadcast the trailing size-1 dim to dim_per_head. Was a MatMul by a
-+        # ones vector; expand avoids the extra graph node and the numpy dep.
-+        dims = int(value.shape[1]/self.num_heads)
-+        attention_weights = attention_weights.expand(*attention_weights.shape[:-1], dims)
-+
-+        # Calculate sampling locations based on reference points and offsets
-+        if reference_points.shape[-1] == 2:
-+            offset_normalizer = torch.stack(
-+                [spatial_shapes[..., 1], spatial_shapes[..., 0]], -1)
-+
-+            if self.use_grid_sample:
-+                offset_normalizer = 1/offset_normalizer[None, None, :, :]
-+                reference_points = reference_points * 2 - 1
-+                offset_normalizer = 2 * offset_normalizer
-+
-+                if bs > 1:
-+                    sampling_offsets = sampling_offsets.reshape(bs*self.num_bev_queue, -1, 2, num_query)
-+                    sampling_locations = (reference_points.permute(0, 2, 3, 1))\
-+                                            + (sampling_offsets*offset_normalizer.transpose(3, 2))
-+                else:
-+                    offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points*2, 1)
-+                    sampling_offsets *= offset_normalizer.reshape(1, -1, 1, 1)
-+                    reference_points = reference_points.repeat(1, 1, self.num_heads*self.num_levels*self.num_points,
-+                                                                1).permute(0, 2, 3, 1)
-+                    # Remove Reshape and Cast Node
-+                    sampling_locations = reference_points.reshape(1, -1, num_query1, num_query2).to(torch.float32)\
-+                                            + sampling_offsets
-+            else:
-+                """
-+                Added for the grid_sample Replacement
-+                """
-+                offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points*2, 1)
-+                reference_points = reference_points.repeat(1, 1, self.num_heads*self.num_levels*self.num_points, 1)\
-+                                    .permute(0, 2, 3, 1).reshape(1, -1, num_query1, num_query2).to(torch.float32)
-+                sampling_locations = ((reference_points * offset_normalizer.reshape(1, -1, 1, 1)) + 0.5) + sampling_offsets
-+
-+        elif reference_points.shape[-1] == 4:
-+            sampling_locations = reference_points[:, :, None, :, None, :2]\
-+                                     + sampling_offsets / self.num_points * reference_points[:, :, None,
-+                                                                                             :, None, 2:] * 0.5
-+
-+        else:
-+            raise ValueError(
-+                f'Last dim of reference_points must be'
-+                f' 2 or 4, but got {reference_points.shape[-1]} instead.')
-+
-+        # Calculate sampling_grid
-+        if bs > 1:
-+            sampling_grid = sampling_locations.reshape(-1, self.num_points, 2, num_query).permute(0, 3, 1, 2)
-+        else:
-+            if self.use_grid_sample:
-+                sampling_grid = torch.stack((torch.stack(torch.cat(sampling_locations.view(self.num_heads,2,self.num_points*2,num_query).split(1, dim=1), dim=0)[:,0].split(1, dim=1), dim=-1)[:,0].split(2, dim=-1)), dim=1)
-+            else:
-+                """
-+                Added for the grid_sample Replacement
-+                """
-+                sampling_grid = sampling_locations.view(self.num_heads, -1,self.num_points*2, num_query )\
-+                                    .transpose(1, 0).contiguous().view(-1,self.num_points, 2, num_query)
-+
-+        # Apply the custom multi-scale deformable attention function
-+        if self.use_grid_sample:
-+            output = custom_multi_scale_deformable_attn_pytorch_single_grid(value, spatial_shapes, sampling_grid, attention_weights,
-+                                                                self.num_heads, self.grid_sample_mode, self.training)
-+
-+        output = output.reshape(-1, num_query1, num_query2, self.dim_per_head)\
-+                    .permute(0, 3, 1, 2).reshape(-1,self.num_heads*self.dim_per_head, num_query1, num_query2)
-+
-+        return output
-+
-+@MODELS.register_module()
-+class MSDeformableAttention3D_SCA_Optimized(BaseModule):
-+    """An attention module used in BEVFormer based on Deformable-Detr.
-+    `Deformable DETR: Deformable Transformers for End-to-End Object Detection.
-+    <https://arxiv.org/pdf/2010.04159.pdf>`_.
-+    Args:
-+        embed_dims (int): The embedding dimension of Attention.
-+            Default: 256.
-+        num_heads (int): Parallel attention heads.
-+            Default: 8.
-+        num_levels (int): The number of feature map used in Attention.
-+            Default: 4.
-+        num_points (int): The number of sampling points for each query in each head.
-+            Default: 4.
-+        im2col_step (int): The step used in image_to_column.
-+            Default: 64.
-+        dim_per_head (int): The number of dimensions per head.
-+            Default: 32.
-+        grid_sample_mode (str): The grid sample mode used in Attention.
-+            Default: "nearest".
-+        use_optimized_linear (bool): Use optimized linear or not.
-+            Default: True
-+        dropout (float): A Dropout layer on `inp_identity`.
-+            Default: 0.1.
-+        batch_first (bool): Key, Query and Value are shape of
-+            (batch, n, embed_dim) or (n, batch, embed_dim).
-+            Default to False.
-+        norm_cfg (dict): Config dict for normalization layer.
-+            Default: None.
-+        init_cfg (obj:`mmcv.ConfigDict`): The Config for initialization.
-+            Default: None.
-+    """
-+
-+    def __init__(self,
-+                 embed_dims=256,
-+                 num_heads=8,
-+                 dim_per_head=32,
-+                 num_levels=4,
-+                 num_points=8,
-+                 im2col_step=64,
-+                 use_optimized_linear = True,
-+                 use_grid_sample = True,
-+                 grid_sample_mode = "nearest",
-+                 dropout=0.1,
-+                 batch_first=True,
-+                 norm_cfg=None,
-+                 init_cfg=None):
-+        super().__init__(init_cfg)
-+
-+        if embed_dims % num_heads != 0:
-+            raise ValueError(f'embed_dims must be divisible by num_heads, '
-+                             f'but got {embed_dims} and {num_heads}')
-+
-+        if dim_per_head is None:
-+            dim_per_head = embed_dims // num_heads
-+
-+        self.norm_cfg = norm_cfg
-+        self.batch_first = batch_first
-+        self.output_proj = None
-+        self.fp16_enabled = False
-+
-+        # you'd better set dim_per_head to a power of 2
-+        # which is more efficient in the CUDA implementation
-+        def _is_power_of_2(n):
-+            if (not isinstance(n, int)) or (n < 0):
-+                raise ValueError(
-+                    'invalid input for _is_power_of_2: {} (type: {})'.format(
-+                        n, type(n)))
-+            return (n & (n - 1) == 0) and n != 0
-+
-+        if not _is_power_of_2(dim_per_head):
-+            warnings.warn(
-+                "You'd better set embed_dims in "
-+                'MultiScaleDeformAttention to make '
-+                'the dimension of each attention head a power of 2 '
-+                'which is more efficient in our CUDA implementation.')
-+
-+        self.im2col_step = im2col_step
-+        self.embed_dims = embed_dims
-+        self.num_levels = num_levels
-+        self.num_heads = num_heads
-+        self.dim_per_head = dim_per_head
-+        self.num_points = num_points
-+        self.use_optimized_linear = use_optimized_linear
-+        self.use_grid_sample = use_grid_sample
-+        self.grid_sample_mode = grid_sample_mode
-+
-+        # Define layers for sampling offsets and attention weights
-+        if self.use_optimized_linear:
-+            self.sampling_offsets = OptimizedLinear(embed_dims, num_heads*num_levels*num_points*2,
-+                                                    input_layout='nhwc', output_layout='nchw')
-+            self.attention_weights = OptimizedLinear(embed_dims, num_heads*num_levels*num_points,
-+                                                     input_layout='nhwc', output_layout='nhwc')
-+            self.value_proj = OptimizedLinear(embed_dims, self.num_heads*self.dim_per_head,
-+                                              input_layout='nchw', output_layout='nchw')
-+        else:
-+            self.sampling_offsets = nn.Linear(embed_dims, num_heads * num_levels * num_points * 2)
-+            self.attention_weights = nn.Linear(embed_dims, num_heads * num_levels * num_points)
-+            self.value_proj = nn.Linear(embed_dims, self.num_heads * self.dim_per_head)
-+
-+        self.init_weights()
-+
-+    def init_weights(self):
-+        """Default initialization for Parameters of Module."""
-+        thetas = torch.arange(
-+            self.num_heads,
-+            dtype=torch.float32) * (2.0 * math.pi / self.num_heads)
-+        grid_init = torch.stack([thetas.cos(), thetas.sin()], -1)
-+        grid_init = (grid_init /
-+                     grid_init.abs().max(-1, keepdim=True)[0]).view(
-+            self.num_heads, 1, 1,
-+            2).repeat(1, self.num_levels, self.num_points, 1)
-+        for i in range(self.num_points):
-+            grid_init[:, :, i, :] *= i + 1
-+        if self.use_optimized_linear:
-+            constant_init(self.sampling_offsets.layer, 0.)
-+            self.sampling_offsets.layer.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights.layer, val=0., bias=0.)
-+            xavier_init(self.value_proj.layer, distribution='uniform', bias=0.)
-+        else:
-+            constant_init(self.sampling_offsets, 0.)
-+            self.sampling_offsets.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights, val=0., bias=0.)
-+            xavier_init(self.value_proj, distribution='uniform', bias=0.)
-+        xavier_init(self.output_proj, distribution='uniform', bias=0.)
-+        self._is_init = True
-+
-+    def forward(self,
-+                query,
-+                key=None,
-+                value=None,
-+                identity=None,
-+                query_pos=None,
-+                key_padding_mask=None,
-+                reference_points=None,
-+                spatial_shapes=None,
-+                mask=None,
-+                level_start_index=None,
-+                **kwargs):
-+        """Forward Function of MultiScaleDeformAttention.
-+
-+        Args:
-+            query (Tensor): Query of Transformer with shape
-+                ( bs, num_query1, num_query2, embed_dims).
-+            key (Tensor): The key tensor with shape
-+                `(bs, num_key1, num_key2, embed_dims)`.
-+            value (Tensor): The value tensor with shape
-+                `(bs, num_key2, num_key2, embed_dims)`.
-+            identity (Tensor): The tensor used for addition, with the same shape as `query`.
-+                Default None. If None, `query` will be used.
-+            query_pos (Tensor): The positional encoding for `query`.
-+                Default: None.
-+            key_pos (Tensor): The positional encoding for `key`.
-+                Default: None.
-+            reference_points (Tensor):  The normalized reference
-+                points with shape (bs, num_query, num_levels, 2),
-+                all elements is range in [0, 1], top-left (0,0),
-+                bottom-right (1, 1), including padding area.
-+                or (N, Length_{query}, num_levels, 4), add
-+                additional two dimensions is (w, h) to
-+                form reference boxes.
-+            key_padding_mask (Tensor): ByteTensor for `query`, with
-+                shape [bs, num_key].
-+            spatial_shapes (Tensor): Spatial shape of features in
-+                different levels. With shape (num_levels, 2),
-+                last dimension represents (h, w).
-+            level_start_index (Tensor): The start index of each level.
-+                A tensor has shape ``(num_levels, )`` and can be represented
-+                as [0, h_0*w_0, h_0*w_0+h_1*w_1, ...].
-+
-+        Returns:
-+            Tensor: forwarded results with shape [bs, num_query1, num_query2, embed_dims].
-+        """
-+
-+        if value is None:
-+            value = query
-+
-+        if identity is None:
-+            identity = query
-+
-+        if query_pos is not None:
-+            query = query + query_pos
-+
-+        if not self.batch_first:
-+            # change to (bs, num_query ,embed_dims)
-+            query = query.permute(1, 0, 2)
-+            value = value.permute(1, 0, 2)
-+
-+        bs, num_query1, num_query2, _ = query.shape
-+        _, _, num_value1, num_value2 = value.shape
-+
-+        num_query = num_query1 * num_query2
-+        num_value = num_value1 * num_value2
-+
-+        if not self.use_optimized_linear:
-+            value = convert_tensor_format(value, 'nhwc')
-+
-+        assert (spatial_shapes[:, 0] * spatial_shapes[:, 1]).sum() == num_value
-+
-+        value = self.value_proj(value)
-+
-+        if not self.use_optimized_linear:
-+            value = convert_tensor_format(value, 'nchw')
-+
-+        if key_padding_mask is not None:
-+            value = value.masked_fill(key_padding_mask[..., None], 0.0)
-+
-+        sampling_offsets = self.sampling_offsets(query).contiguous()
-+
-+        if not self.use_optimized_linear:
-+            sampling_offsets = convert_tensor_format(sampling_offsets, 'nchw')
-+
-+        attention_weights = self.attention_weights(query).view(bs, num_query, self.num_heads,
-+                                                               self.num_levels*self.num_points)
-+        # Softmax in the last dimension
-+        attention_weights = attention_weights.softmax(-1).permute(0, 2, 3, 1).reshape(-1, self.num_points,
-+                                                                                      num_query, 1)
-+        # Broadcast the trailing size-1 dim to dim_per_head. Was a MatMul by a
-+        # ones vector; expand avoids the extra graph node and the numpy dep.
-+        dims = int(value.shape[1]/self.num_heads)
-+        attention_weights = attention_weights.expand(*attention_weights.shape[:-1], dims)
-+
-+        # Calculate sampling locations based on reference points and offsets
-+        if reference_points.shape[-1] == 2:
-+            """
-+            For each BEV query, it owns `num_Z_anchors` in 3D space that having different heights.
-+            After proejcting, each BEV query has `num_Z_anchors` reference points in each 2D image.
-+            For each referent point, we sample `num_points` sampling points.
-+            For `num_Z_anchors` reference points,  it has overall `num_points * num_Z_anchors` sampling points.
-+            """
-+            offset_normalizer = torch.stack(
-+                [spatial_shapes[..., 1], spatial_shapes[..., 0]], -1)
-+
-+            if self.use_grid_sample:
-+                offset_normalizer = 1/offset_normalizer[None, None, :, :]
-+
-+                bs, num_query, num_Z_anchors, xy = reference_points.shape
-+                reference_points = reference_points[:,:,:,:] * 2 - 1
-+
-+                offset_normalizer = 2 * offset_normalizer
-+
-+                reference_points = reference_points.reshape(bs, -1, 1, self.num_points)
-+                offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points, 1)
-+                sampling_offsets *= offset_normalizer.reshape(1, -1, 1, 1)
-+                reference_points = reference_points.repeat(1, 1, self.num_heads*2, 1).permute(0, 2, 3, 1)
-+
-+                # Remove Reshape Node
-+                sampling_locations = reference_points.reshape(bs, -1, num_query1, num_query2) + sampling_offsets
-+            else:
-+                """
-+                Added for the grid_sample Replacement
-+                """
-+                bs, num_query, num_Z_anchors, xy = reference_points.shape
-+                offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points, 1)
-+                reference_points = reference_points.reshape(bs, -1, 1, self.num_points).repeat(1, 1, self.num_heads*2, 1)
-+                reference_points = reference_points.permute(0, 2, 3, 1).reshape(bs, -1, num_query1, num_query2)
-+                sampling_locations = ((reference_points * offset_normalizer.reshape(1, -1, 1, 1) + 0.5) + sampling_offsets)
-+
-+        elif reference_points.shape[-1] == 4:
-+            assert False
-+        else:
-+            raise ValueError(
-+                f'Last dim of reference_points must be'
-+                f' 2 or 4, but got {reference_points.shape[-1]} instead.')
-+
-+        # Calculate sampling_grid
-+        if self.use_grid_sample:
-+            if mask is not None:
-+                o = torch.ones((1, sampling_locations.shape[1]), device=mask.device, dtype=mask.dtype)
-+                mask = torch.matmul(mask[:,0].unsqueeze(-1), o).permute(0,3,1,2)
-+                sampling_locations = sampling_locations * mask + torch.tensor(-1.5).to(mask.device) * (1-mask)
-+            sampling_grid = sampling_locations.split(1, dim=0)
-+            sampling_grid = torch.concat(sampling_grid, dim=1)
-+            sampling_grid = sampling_grid.split(self.num_points*2, dim=1)
-+            sampling_grid = torch.concat(sampling_grid, dim=0)
-+        else:
-+            """
-+            Added for the grid_sample Replacement
-+            """
-+            sampling_grid = sampling_locations.contiguous().view(-1, self.num_points, 2, num_query)
-+
-+        # Apply the custom multi-scale deformable attention function
-+        if self.use_grid_sample:
-+            output = custom_multi_scale_deformable_attn_pytorch_single_grid(value, spatial_shapes,
-+                                                            sampling_grid.view(-1,  self.num_points, 2, num_query).permute(0,1,3,2),
-+                                                            attention_weights, self.num_heads, self.grid_sample_mode, self.training)
-+
-+        output = torch.cat([torch.cat(a.reshape(self.num_heads, num_query1, num_query2, -1).split([1]*self.num_heads, dim=0), dim=-1) for a in output.split([self.num_heads]*value.shape[0], dim=0)], dim=0)
-+
-+        if not self.batch_first:
-+            output = output.permute(1, 0, 2)
-+
-+        return output
-+
-+@MODELS.register_module()
-+class CustomMSDeformableAttention_Decoder_Optimized(BaseModule):
-+    """An attention module used in Deformable-Detr.
-+
-+    `Deformable DETR: Deformable Transformers for End-to-End Object Detection.
-+    <https://arxiv.org/pdf/2010.04159.pdf>`_.
-+
-+    Args:
-+        embed_dims (int): The embedding dimension of Attention.
-+            Default: 256.
-+        num_heads (int): Parallel attention heads.
-+            Default: 8.
-+        num_levels (int): The number of feature map used in Attention.
-+            Default: 4.
-+        num_points (int): The number of sampling points for each query in each head.
-+            Default: 4.
-+        im2col_step (int): The step used in image_to_column.
-+            Default: 64.
-+        dim_per_head (int): The number of dimensions per head.
-+            Default: 32.
-+        grid_sample_mode (str): The grid sample mode used in Attention.
-+            Default: "nearest".
-+        use_optimized_linear (bool): Use optimized linear or not.
-+            Default: True
-+        dropout (float): A Dropout layer on `inp_identity`.
-+            Default: 0.1.
-+        batch_first (bool): Key, Query and Value are shape of
-+            (batch, n, embed_dim) or (n, batch, embed_dim).
-+            Default to False.
-+        norm_cfg (dict): Config dict for normalization layer.
-+            Default: None.
-+        init_cfg (obj:`mmcv.ConfigDict`): The Config for initialization.
-+            Default: None.
-+
-+    Returns:
-+        Tensor: forwarded results with shape [bs, num_query1, num_query2, embed_dims].
-+    """
-+
-+    def __init__(self,
-+                 embed_dims=256,
-+                 num_heads=8,
-+                 num_levels=4,
-+                 num_points=4,
-+                 im2col_step=64,
-+                 dropout=0.1,
-+                 use_optimized_linear = True,
-+                 use_grid_sample = True,
-+                 grid_sample_mode = "nearest",
-+                 original_code = False,
-+                 batch_first=False,
-+                 norm_cfg=None,
-+                 init_cfg=None):
-+        super().__init__(init_cfg)
-+
-+        if embed_dims % num_heads != 0:
-+            raise ValueError(f'embed_dims must be divisible by num_heads, '
-+                             f'but got {embed_dims} and {num_heads}')
-+
-+        dim_per_head = embed_dims // num_heads
-+        self.norm_cfg = norm_cfg
-+        self.dropout = nn.Dropout(dropout)
-+        self.batch_first = batch_first
-+        self.fp16_enabled = False
-+
-+        # you'd better set dim_per_head to a power of 2
-+        # which is more efficient in the CUDA implementation
-+        def _is_power_of_2(n):
-+            if (not isinstance(n, int)) or (n < 0):
-+                raise ValueError(
-+                    'invalid input for _is_power_of_2: {} (type: {})'.format(
-+                        n, type(n)))
-+            return (n & (n - 1) == 0) and n != 0
-+
-+        if not _is_power_of_2(dim_per_head):
-+            warnings.warn(
-+                "You'd better set embed_dims in "
-+                'MultiScaleDeformAttention to make '
-+                'the dimension of each attention head a power of 2 '
-+                'which is more efficient in our CUDA implementation.')
-+
-+        self.im2col_step = im2col_step
-+        self.embed_dims = embed_dims
-+        self.num_levels = num_levels
-+        self.num_heads = num_heads
-+        self.dim_per_head = dim_per_head
-+        self.num_points = num_points
-+        self.use_optimized_linear = use_optimized_linear
-+        self.original_code = original_code
-+        self.use_grid_sample = use_grid_sample
-+        self.grid_sample_mode = grid_sample_mode
-+
-+        # Define layers for sampling offsets and attention weights
-+        if self.use_optimized_linear:
-+            self.sampling_offsets = OptimizedLinear(embed_dims, num_heads*num_levels*num_points*2,
-+                                                    input_layout='nhwc', output_layout='nchw')
-+            self.attention_weights = OptimizedLinear(embed_dims, num_heads*num_levels*num_points,
-+                                                     input_layout='nhwc', output_layout='nchw')
-+            self.value_proj = OptimizedLinear(embed_dims, embed_dims,
-+                                              input_layout='nhwc', output_layout='nchw')
-+            self.output_proj = OptimizedLinear(embed_dims, embed_dims,
-+                                               input_layout='nchw', output_layout='nhwc')
-+        else:
-+            self.sampling_offsets = nn.Linear(embed_dims, num_heads*num_levels*num_points*2)
-+            self.attention_weights = nn.Linear(embed_dims, num_heads*num_levels*num_points)
-+            self.value_proj = nn.Linear(embed_dims, embed_dims)
-+            self.output_proj = nn.Linear(embed_dims, embed_dims)
-+
-+        self.init_weights()
-+
-+    def init_weights(self):
-+        """Default initialization for Parameters of Module."""
-+        thetas = torch.arange(
-+            self.num_heads,
-+            dtype=torch.float32) * (2.0 * math.pi / self.num_heads)
-+        grid_init = torch.stack([thetas.cos(), thetas.sin()], -1)
-+        grid_init = (grid_init /
-+                     grid_init.abs().max(-1, keepdim=True)[0]).view(
-+            self.num_heads, 1, 1,
-+            2).repeat(1, self.num_levels, self.num_points, 1)
-+        for i in range(self.num_points):
-+            grid_init[:, :, i, :] *= i + 1
-+
-+        if self.use_optimized_linear:
-+            constant_init(self.sampling_offsets.layer, 0.)
-+            self.sampling_offsets.layer.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights.layer, val=0., bias=0.)
-+            xavier_init(self.value_proj.layer, distribution='uniform', bias=0.)
-+            xavier_init(self.output_proj.layer, distribution='uniform', bias=0.)
-+        else:
-+            constant_init(self.sampling_offsets, 0.)
-+            self.sampling_offsets.bias.data = grid_init.view(-1)
-+            constant_init(self.attention_weights, val=0., bias=0.)
-+            xavier_init(self.value_proj, distribution='uniform', bias=0.)
-+            xavier_init(self.output_proj, distribution='uniform', bias=0.)
-+        self._is_init = True
-+
-+    def forward(self,
-+                query,
-+                key=None,
-+                value=None,
-+                identity=None,
-+                query_pos=None,
-+                key_padding_mask=None,
-+                reference_points=None,
-+                spatial_shapes=None,
-+                level_start_index=None,
-+                flag='decoder',
-+                **kwargs):
-+        """Forward Function of MultiScaleDeformAttention.
-+
-+        Args:
-+            query (Tensor): Query of Transformer with shape
-+                (bs, num_query1, num_query2, embed_dims).
-+            key (Tensor): The key tensor with shape
-+                `(bs, num_key1, num_key2, embed_dims)`.
-+            value (Tensor): The value tensor with shape
-+                `(bs, num_key1, num_key2, embed_dims)`.
-+            identity (Tensor): The tensor used for addition, with the same shape as `query`.
-+                Default None. If None, `query` will be used.
-+            query_pos (Tensor): The positional encoding for `query`.
-+                Default: None.
-+            key_pos (Tensor): The positional encoding for `key`. Default
-+                None.
-+            reference_points (Tensor):  The normalized reference
-+                points with shape (bs, num_query, num_levels, 2),
-+                all elements is range in [0, 1], top-left (0,0),
-+                bottom-right (1, 1), including padding area.
-+                or (N, Length_{query}, num_levels, 4), add
-+                additional two dimensions is (w, h) to
-+                form reference boxes.
-+            key_padding_mask (Tensor): ByteTensor for `query`, with
-+                shape [bs, num_key].
-+            spatial_shapes (Tensor): Spatial shape of features in
-+                different levels. With shape (num_levels, 2),
-+                last dimension represents (h, w).
-+            level_start_index (Tensor): The start index of each level.
-+                A tensor has shape ``(num_levels, )`` and can be represented
-+                as [0, h_0*w_0, h_0*w_0+h_1*w_1, ...].
-+
-+        Returns:
-+            Tensor: forwarded results with shape [num_query, bs, embed_dims].
-+        """
-+
-+        if value is None:
-+            value = query
-+
-+        if identity is None:
-+            identity = query
-+
-+        if query_pos is not None:
-+            query = query + query_pos
-+
-+        if self.original_code:
-+            if not self.batch_first:
-+                # change to (bs, num_query ,embed_dims)
-+                query = query.permute(1, 0, 2)
-+                value = value.permute(1, 0, 2)
-+
-+        bs, num_query1, num_query2, _ = query.shape
-+        _, num_value1, num_value2, _ = value.shape
-+        num_query = num_query1 * num_query2
-+        num_value = num_value1 * num_value2
-+
-+        assert (spatial_shapes[:, 0] * spatial_shapes[:, 1]).sum() == num_value
-+
-+        value = self.value_proj(value)
-+        if key_padding_mask is not None:
-+            value = value.masked_fill(key_padding_mask[..., None], 0.0)
-+
-+        sampling_offsets = self.sampling_offsets(query).contiguous()
-+        attention_weights = self.attention_weights(query).contiguous()
-+
-+        if not self.use_optimized_linear:
-+            sampling_offsets = convert_tensor_format(sampling_offsets, 'nchw')
-+            attention_weights = convert_tensor_format(attention_weights, 'nchw')
-+            value = convert_tensor_format(value, 'nchw')
-+
-+        if bs > 1:
-+            sampling_offsets = sampling_offsets.permute(0, 2, 3, 1).reshape(bs, num_query, -1, 2)
-+            attention_weights = attention_weights.reshape(-1, self.num_levels*self.num_points, num_query, 1)
-+            attention_weights = attention_weights.softmax(1)
-+        else:
-+            # Softmax in the last dimension
-+            attention_weights = attention_weights.reshape(bs*self.num_heads, 1, self.num_levels*self.num_points,
-+                                                          num_query).permute(0, 1, 3, 2)
-+            attention_weights = attention_weights.softmax(-1).permute(0, 3, 2, 1)
-+
-+        # Broadcast the trailing size-1 dim to dim_per_head. Was a MatMul by a
-+        # ones vector; expand avoids the extra graph node and the numpy dep.
-+        dims = int(value.shape[1]/self.num_heads)
-+        attention_weights = attention_weights.expand(*attention_weights.shape[:-1], dims)
-+
-+        # Calculate sampling locations based on reference points and offsets
-+        if reference_points.shape[1] == 2:
-+            offset_normalizer = torch.stack(
-+                [spatial_shapes[..., 1], spatial_shapes[..., 0]], -1)
-+
-+            if self.use_grid_sample:
-+                offset_normalizer = 1/offset_normalizer[None, None, :, :]
-+                reference_points = reference_points[:,:,:,:] * 2 - 1
-+                offset_normalizer = 2 * offset_normalizer
-+
-+                if bs > 1:
-+                    sampling_locations = (reference_points.permute(0, 2, 3, 1).reshape(bs, num_query, -1, 2)\
-+                                        + sampling_offsets * offset_normalizer)
-+                else:
-+                    offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points, 1)
-+                    sampling_offsets *= offset_normalizer.reshape(1, -1, 1, 1)
-+                    reference_points = reference_points.repeat(self.num_heads*self.num_levels*self.num_points, 1, 1, 1)
-+                    # Remove Reshape Node
-+                    sampling_locations = reference_points.reshape(1, -1, num_query1, num_query2) + sampling_offsets
-+            else:
-+                """
-+                Added for the grid_sample Replacement
-+                """
-+                offset_normalizer = offset_normalizer.repeat(1, 1, self.num_heads*self.num_levels*self.num_points, 1)
-+                reference_points = reference_points.repeat(self.num_heads*self.num_levels*self.num_points, 1, 1, 1)\
-+                                    .reshape(1, -1, num_query1, num_query2)
-+                sampling_locations = ((reference_points * offset_normalizer.reshape(1, -1, 1, 1) + 0.5) + sampling_offsets)
-+
-+        elif reference_points.shape[1] == 4:
-+            sampling_locations = reference_points[:, :, None, :, None, :2]\
-+                                    + sampling_offsets / self.num_points * reference_points[:, :, None, :, None, 2:] * 0.5
-+        else:
-+            raise ValueError(
-+                f'Last dim of reference_points must be'
-+                f' 2 or 4, but got {reference_points.shape[-1]} instead.')
-+
-+        # Calculate sampling_grid
-+        if bs > 1:
-+            sampling_grid = sampling_locations.reshape(-1, num_query, self.num_heads, self.num_points*2)\
-+                                .transpose(2, 1).reshape(-1, num_query, self.num_points, 2)
-+        else:
-+            if self.use_grid_sample:
-+                sampling_grid = sampling_locations.view(-1, self.num_points*2, num_query1, num_query2)\
-+                                    .permute(0, 2, 3, 1).reshape(-1, num_query, self.num_points, 2)
-+            else:
-+                """
-+                Added for the grid_sample Replacement
-+                """
-+                sampling_grid = sampling_locations.view(-1, self.num_points,2, num_query)
-+
-+        # Apply the custom multi-scale deformable attention function
-+        if self.use_grid_sample:
-+            # output = custom_multi_scale_deformable_attn_pytorch_decoder_single_grid(value, spatial_shapes, sampling_grid, attention_weights,
-+            #                                                     self.num_heads, self.grid_sample_mode, self.training)
-+            output = custom_multi_scale_deformable_attn_pytorch_single_grid(value, spatial_shapes,
-+                                                                      sampling_locations.view(-1, self.num_points, 2, num_query1* num_query2).permute(0,1,3,2),
-+                                                                      attention_weights, self.num_heads, self.grid_sample_mode, self.training)
-+
-+
-+        output = output.reshape(-1, num_query1, num_query2, self.dim_per_head)\
-+                    .permute(0, 3, 1, 2).reshape(bs, -1, num_query1, num_query2)
-+
-+        output = self.output_proj(output)
-+
-+        if self.original_code:
-+            if not self.batch_first:
-+                # (num_query, bs ,embed_dims)
-+                output = output.permute(1, 0, 2)
-+
-+        return self.dropout(output) + identity
-+
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/encoder.py b/projects/mmdet3d_plugin/bevformer/modules/encoder.py
-index fb64826..723a8ca 100644
+index 6758847..cc1395d 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/encoder.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/encoder.py
 @@ -5,23 +5,30 @@
@@ -3186,7 +1843,7 @@ index fb64826..723a8ca 100644
  ext_module = ext_loader.load_ext(
      '_ext', ['ms_deform_attn_backward', 'ms_deform_attn_forward'])
 +from einops import rearrange
-+from projects.mmdet3d_plugin.custom_utils import convert_tensor_format, OptimizedLinear
++from qai_hub_models.models.bevformer.model_patches import convert_tensor_format, OptimizedLinear
  
  
 -@TRANSFORMER_LAYER_SEQUENCE.register_module()
@@ -3695,7 +2352,7 @@ index fb64826..723a8ca 100644
 -        return query
 +        return query, computed_indices_1d, computed_indices_2d, computed_indices_1d_mask
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/spatial_cross_attention.py b/projects/mmdet3d_plugin/bevformer/modules/spatial_cross_attention.py
-index 8de4009..f43f5fe 100644
+index 100d94f..a2be937 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/spatial_cross_attention.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/spatial_cross_attention.py
 @@ -5,20 +5,22 @@
@@ -3734,7 +2391,7 @@ index 8de4009..f43f5fe 100644
      '_ext', ['ms_deform_attn_backward', 'ms_deform_attn_forward'])
 +from einops import rearrange
 +import numpy as np
-+from projects.mmdet3d_plugin.custom_utils import ScatterND, OptimizedLinear, custom_mod
++from qai_hub_models.models.bevformer.model_patches import ScatterND, OptimizedLinear, custom_mod
  
 -
 -@ATTENTION.register_module()
@@ -4109,7 +2766,7 @@ index 8de4009..f43f5fe 100644
 +        return output
 \ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/temporal_self_attention.py b/projects/mmdet3d_plugin/bevformer/modules/temporal_self_attention.py
-index e80b227..fe20f32 100644
+index 78fb9f5..d347130 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/temporal_self_attention.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/temporal_self_attention.py
 @@ -4,25 +4,33 @@
@@ -4145,7 +2802,7 @@ index e80b227..fe20f32 100644
      '_ext', ['ms_deform_attn_backward', 'ms_deform_attn_forward'])
  
 +from einops import rearrange
-+from projects.mmdet3d_plugin.custom_utils import convert_tensor_format, OptimizedLinear
++from qai_hub_models.models.bevformer.model_patches import convert_tensor_format, OptimizedLinear
  
 -@ATTENTION.register_module()
 +@MODELS.register_module()
@@ -4321,16 +2978,7 @@ index e80b227..fe20f32 100644
  
          query = torch.cat([value[:bs], query], -1)
          value = self.value_proj(value)
-+        key = value
-+
-+        # Calls MSDeformableAttention_TSA or MSDeformableAttention_TSA_Optimized
-+        if "Deformable" in self.attention_type:
-+            if not self.use_optimized_linear and not self.original_code:
-+                value = convert_tensor_format(value, "nchw")
-+            output = self.attention(query=query, value=value, spatial_shapes=spatial_shapes,
-+                                    level_start_index=level_start_index, reference_points=reference_points,
-+                                    key_padding_mask=key_padding_mask)
- 
+-
 -        if key_padding_mask is not None:
 -            value = value.masked_fill(key_padding_mask[..., None], 0.0)
 -
@@ -4367,6 +3015,16 @@ index e80b227..fe20f32 100644
 -                + sampling_offsets / self.num_points \
 -                * reference_points[:, :, None, :, None, 2:] \
 -                * 0.5
++        key = value
++
++        # Calls MSDeformableAttention_TSA or MSDeformableAttention_TSA_Optimized
++        if "Deformable" in self.attention_type:
++            if not self.use_optimized_linear and not self.original_code:
++                value = convert_tensor_format(value, "nchw")
++            output = self.attention(query=query, value=value, spatial_shapes=spatial_shapes,
++                                    level_start_index=level_start_index, reference_points=reference_points,
++                                    key_padding_mask=key_padding_mask)
++
 +        # Calls GlobalCrossAttention_TSA
          else:
 -            raise ValueError(
@@ -4401,18 +3059,7 @@ index e80b227..fe20f32 100644
 +            # (num_query, embed_dims, bs)-> (bs, num_query, embed_dims)
 +            output = output.permute(2, 0, 1)
          else:
-+            if export_model:
-+                # output shape (bs*num_bev_queue, bev_h, bev_w, embed_dims)
-+                # fuse history value and current value
-+                output = output.mean(0, keepdim=True)
-+                if self.use_optimized_linear and "Deformable" not in self.attention_type:
-+                    output = convert_tensor_format(output, 'nchw').contiguous()
-+                elif not self.use_optimized_linear and "Deformable" in self.attention_type:
-+                    output = convert_tensor_format(output, 'nhwc').contiguous()
-+            else:
-+                if "Deformable" in self.attention_type:
-+                    output = convert_tensor_format(output, 'nhwc').contiguous()
- 
+-
 -            output = multi_scale_deformable_attn_pytorch(
 -                value, spatial_shapes, sampling_locations, attention_weights)
 -
@@ -4427,6 +3074,18 @@ index e80b227..fe20f32 100644
 -
 -        # (num_query, embed_dims, bs)-> (bs, num_query, embed_dims)
 -        output = output.permute(2, 0, 1)
++            if export_model:
++                # output shape (bs*num_bev_queue, bev_h, bev_w, embed_dims)
++                # fuse history value and current value
++                output = output.mean(0, keepdim=True)
++                if self.use_optimized_linear and "Deformable" not in self.attention_type:
++                    output = convert_tensor_format(output, 'nchw').contiguous()
++                elif not self.use_optimized_linear and "Deformable" in self.attention_type:
++                    output = convert_tensor_format(output, 'nhwc').contiguous()
++            else:
++                if "Deformable" in self.attention_type:
++                    output = convert_tensor_format(output, 'nhwc').contiguous()
++
 +                output = rearrange(output, '(bs num_bev_queue) h w c -> c h w bs num_bev_queue',
 +                                   num_bev_queue=self.num_bev_queue)
 +                output = output.mean(-1)
@@ -4447,7 +3106,7 @@ index e80b227..fe20f32 100644
 +            # Transpose is moved after the addition operation.
 +            return convert_tensor_format((self.dropout(output) + convert_tensor_format(identity, 'nchw')), 'nhwc')
 diff --git a/projects/mmdet3d_plugin/bevformer/modules/transformer.py b/projects/mmdet3d_plugin/bevformer/modules/transformer.py
-index 1f86127..68e7863 100644
+index b740fcc..1b693f9 100644
 --- a/projects/mmdet3d_plugin/bevformer/modules/transformer.py
 +++ b/projects/mmdet3d_plugin/bevformer/modules/transformer.py
 @@ -4,26 +4,31 @@
@@ -4480,7 +3139,7 @@ index 1f86127..68e7863 100644
  from .decoder import CustomMSDeformableAttention
  from projects.mmdet3d_plugin.models.utils.bricks import run_time
 -from mmcv.runner import force_fp32, auto_fp16
-+from projects.mmdet3d_plugin.custom_utils import atan2, custom_rotate, convert_tensor_format
++from qai_hub_models.models.bevformer.model_patches import atan2, custom_rotate, convert_tensor_format
 +from .spatial_cross_attention import SpatialCrossAttention
  
 -
@@ -4867,227 +3526,6 @@ index 15321f5..0ad64b2 100755
          labels = indexs % self.num_classes
          bbox_index = indexs // self.num_classes
          bbox_preds = bbox_preds[bbox_index]
-diff --git a/projects/mmdet3d_plugin/custom_utils.py b/projects/mmdet3d_plugin/custom_utils.py
-new file mode 100644
-index 0000000..9e7ef71
---- /dev/null
-+++ b/projects/mmdet3d_plugin/custom_utils.py
-@@ -0,0 +1,214 @@
-+import torch
-+import torch.nn.functional as F
-+import math
-+import torch.nn as nn
-+from torch.autograd import Function
-+
-+def atan2(y, x):
-+    """
-+    Calculates the arctangent of the two variables y and x.
-+    Similar to calling torch.atan(y / x), but considers the signs of both inputs.
-+    Returns a new tensor with the same size as input, holding the element-wise atan2
-+    of the elements in y over the elements in x.
-+
-+    Args:
-+        y (Tensor): The y coordinates.
-+        x (Tensor): The x coordinates.
-+    Returns:
-+        Tensor: The resulting tensor with element-wise atan2 values.
-+    """
-+
-+    out = torch.atan(y / (x + 1e-8))
-+    out += ((y > 0) & (x < 0)) * torch.pi
-+    out -= ((y < 0) & (x < 0)) * torch.pi
-+    out *= (1 - ((y > 0) & (x == 0)) * 1.0)
-+    out += ((y > 0) & (x == 0)) * (torch.pi / 2)
-+    out *= (1 - ((y < 0) & (x == 0)) * 1.0)
-+    out += ((y < 0) & (x == 0)) * (-torch.pi / 2)
-+    return out
-+
-+def convert_tensor_format(input_tensor, format):
-+    """
-+    Converts the format of a tensor from 'nchw' to 'nhwc' or vice versa.
-+
-+    Args:
-+        tensor (Tensor): The input tensor to be converted.
-+        format (str): The desired format of the tensor, either 'nhwc' or 'nchw'.
-+    Returns:
-+        Tensor: The converted tensor.
-+
-+    """
-+
-+    if format.lower() == 'nhwc':
-+        return input_tensor.permute(0, 2, 3, 1)
-+    elif format.lower() == 'nchw':
-+        return input_tensor.permute(0, 3, 1, 2)
-+    else:
-+        raise ValueError("Desired Format must be either 'nhwc' or 'nchw'")
-+
-+def padded_query_len(bev_h, bev_w):
-+    """
-+    Computes a padded query length for the BEV grid.
-+
-+    Shrinks each side to 60% (an empirically chosen ratio that drops the
-+    low-information border queries while keeping enough of the grid for
-+    accuracy), then rounds the resulting query count down to the nearest
-+    perfect square so the flattened sequence can be reshaped to a square
-+    grid. Despite the "size" wording this returns a length, not a spatial
-+    dimension.
-+
-+    Args:
-+        bev_h (int): The height of the tensor.
-+        bev_w (int): The width of the tensor.
-+    Returns:
-+        int: A padded query length (a perfect square).
-+    """
-+
-+    optimal_size_h = int(bev_h * 0.6)
-+    optimal_size_w = int(bev_w * 0.6)
-+
-+    return int((optimal_size_h * optimal_size_w)**0.5)**2
-+
-+def custom_rotate(input_tensor, angle, center=None):
-+    """
-+    Rotates an input tensor by a given angle around a specified center point.
-+    Uses nearest-neighbor interpolation for the rotation (see the grid_sample
-+    call below).
-+
-+    Args:
-+        input_tensor (Tensor): The input tensor to be rotated.
-+        angle (float): The angle by which to rotate the tensor, in degrees.
-+        center (tuple, optional): The center point around which to rotate the tensor.
-+                                    If None, the center of the tensor is used.
-+    Returns:
-+        Tensor: The rotated tensor.
-+    """
-+
-+    # Convert the angle from degrees to radians
-+    angle = angle * (math.pi / 180.0)
-+
-+    # Get the size of the input tensor
-+    batch_size, height, width, num_channels = input_tensor.size()
-+
-+    # Set the center point
-+    if center is None:
-+        center = (width / 2, height / 2)
-+
-+    # Create a grid of coordinates for the input tensor
-+    y, x = torch.meshgrid(torch.arange(height), torch.arange(width))
-+    y, x = y.to(torch.float32), x.to(torch.float32)
-+    x_c, y_c = x - center[0], y - center[1]
-+
-+    # Apply the rotation matrix to the coordinates
-+    new_x = x_c * torch.cos(angle) - y_c * torch.sin(angle) + center[0]
-+    new_y = x_c * torch.sin(angle) + y_c * torch.cos(angle) + center[1]
-+
-+    # Stack x and y coordinates
-+    grid = torch.stack((new_x, new_y), dim=-1)
-+
-+    # Reshape for grid_sample
-+    grid = grid.unsqueeze(0).repeat(batch_size, 1, 1, 1)
-+
-+    # Rescale to [-1, 1]
-+    width_and_height = torch.tensor([width - 1, height - 1])
-+    inv_width_and_height = 1 / width_and_height
-+    grid = (grid * (inv_width_and_height.view(1, 1, 1, -1) * 2)) - 1
-+
-+    # Permute the input tensor to NCHW format before applying grid_sample
-+    new_tensor = torch.nn.functional.grid_sample(input_tensor.permute(0, 3, 1, 2), grid.to(input_tensor.device), mode="nearest", align_corners=True)
-+    # Permute back to NHWC format
-+    return new_tensor.permute(0, 2, 3, 1)
-+
-+
-+class OptimizedLinear(nn.Module):
-+    """
-+    This class extends the nn.Linear class to create an optimized linear layer.
-+    It allows for flexible input and output layouts and uses a
-+    1x1 Conv2D layer for the linear transformation.
-+    """
-+
-+    def __init__(self, in_features, out_features, bias=True, input_layout=None, output_layout=None):
-+        """
-+        Initializes the OptimizedLinear layer.
-+
-+        Args:
-+            in_features (int): Size of each input sample.
-+            out_features (int): Size of each output sample.
-+            bias (bool, optional): If set to False, the layer will not learn an additive bias.
-+                                    Default: True.
-+            input_layout (str, optional): The layout of the input tensors. If 'nhwc',
-+                                        the input will be converted to 'nchw'. Default: None.
-+            output_layout (str, optional): The layout of the output tensors. If 'nhwc' or None,
-+                                            the output will be converted to 'nhwc'. Default: None.
-+        """
-+        super(OptimizedLinear, self).__init__()
-+        self.input_layout = input_layout
-+        self.output_layout = output_layout
-+        self.layer = nn.Conv2d(in_features, out_features, kernel_size=(1, 1), bias=bias)
-+
-+    def forward(self, x):
-+        """
-+        Defines the computation performed at every call.
-+        Args:
-+            x (Tensor): The input tensor.
-+        Returns:
-+            Tensor: The output tensor.
-+        """
-+        if self.input_layout is None or self.input_layout == 'nhwc':
-+            x = convert_tensor_format(x, 'nchw')  # Convert input tensor format from 'nhwc' to 'nchw'
-+
-+        x = self.layer(x)  # Apply the 1x1 Conv2D layer
-+
-+        if self.output_layout == 'nhwc' or self.output_layout is None:
-+            return convert_tensor_format(x, 'nhwc')  # Convert output tensor format to 'nhwc'
-+
-+        return x
-+
-+class OptimizedFunctionalLinear(nn.Module):
-+    def __init__(self, input_layout=None, output_layout = None):
-+        super(OptimizedFunctionalLinear, self).__init__()
-+        self.input_layout = input_layout
-+        self.output_layout = output_layout
-+        self.layer = torch.nn.functional.conv2d
-+
-+    def forward(self, x, weights, bias):
-+        """
-+        Defines the computation performed at every call.
-+        Args:
-+            x (Tensor): The input tensor.
-+        Returns:
-+            Tensor: The output tensor.
-+        """
-+        if self.input_layout is None or self.input_layout == 'nhwc':
-+            x = convert_tensor_format(x, 'nchw')  # Convert input tensor format from 'nhwc' to 'nchw'
-+
-+        x = self.layer(x, weights.unsqueeze(-1).unsqueeze(-1), bias)  # Apply the 1x1 Conv2D layer
-+
-+        if self.output_layout == 'nhwc' or self.output_layout is None:
-+            return convert_tensor_format(x, 'nhwc')  # Convert output tensor format to 'nhwc'
-+
-+        return x
-+
-+class ScatterND(Function):
-+    """Custom scatter function to update slots in a canvas using scatter operation
-+    during export as part of optimization.
-+    ScatterND autograd usage helps avoiding extra node creations in the onnx.
-+    Args:
-+            canvas (torch.Tensor): The canvas tensor.
-+            indices (list of torch.Tensor): List of index tensors.
-+            updates (list of torch.Tensor): List of update tensors.
-+    """
-+    @staticmethod
-+    def symbolic(g, canvas, indices, updates):
-+        return g.op("ScatterND", canvas, indices, updates, reduction_s="add")
-+    @staticmethod
-+    def forward(ctx, canvas, indices, updates):
-+        canvas_ = canvas.clone()
-+        for i, index in enumerate(indices):
-+            canvas_[index[:, :, 0], index[:, :, 1]] += updates[i]
-+        return canvas_
-+
-+
-+def custom_mod(a, b):
-+    # Ref: https://pytorch.org/docs/stable/generated/torch.fmod.html
-+    return a - a.div(b, rounding_mode="trunc") * b
-\ No newline at end of file
 diff --git a/projects/mmdet3d_plugin/datasets/__init__.py b/projects/mmdet3d_plugin/datasets/__init__.py
 index 8856396..6c59529 100644
 --- a/projects/mmdet3d_plugin/datasets/__init__.py

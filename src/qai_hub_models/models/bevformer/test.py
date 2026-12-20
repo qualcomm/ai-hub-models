@@ -31,9 +31,7 @@ def test_task() -> None:
     image, can_bus, lidar2img = load_frame_inputs(spec)
 
     raw = app.predict_3d_boxes(image, can_bus, lidar2img, raw_output=True)
-    assert isinstance(raw, tuple), (
-        "predict_3d_boxes(raw_output=True) must return a tuple"
-    )
+    assert isinstance(raw, tuple), "raw_output=True must return a tuple"
     bev_embed, cls_scores, bbox_preds = raw
 
     golden = np.load(GOLDEN_ASSET.fetch())

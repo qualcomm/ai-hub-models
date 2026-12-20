@@ -4,6 +4,6 @@
 # ---------------------------------------------------------------------
 from .app import BEVFormerApp as App
 from .model import MODEL_ID
-from .model import BEVFormer as Model
+from .model import BEVFormerCollection as Model
 
 __all__ = ["MODEL_ID", "App", "Model"]

@@ -6,25 +6,29 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-import matplotlib
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from PIL import Image as PILImage
 from PIL.Image import Image as PilImage
 
-# Select the non-interactive Agg backend for headless rendering. This MUST run
-# before importing matplotlib.pyplot below; do not let an imports-at-top cleanup
-# reorder it or headless rendering breaks.
-matplotlib.use("Agg")
-import matplotlib.patches as mpatches
-import matplotlib.pyplot as plt
-
+# Shared constants live in constants.py (single source, no heavy imports), so
+# importing the app doesn't pull in nuscenes-devkit or mmcv.
+from qai_hub_models.models.bevformer.constants import (
+    CAM_NAMES,
+    CLASS_NAMES,
+    IMG_MEAN,
+    IMG_STD,
+    PC_RANGE,
+    POST_CENTER_RANGE,
+    zero_prev_bev,
+)
 from qai_hub_models.models.bevformer.model import (
-    BEV_H,
-    BEV_W,
-    EMBED_DIMS,
+    TemporalRollout,
+    denormalize_bbox,
 )
 from qai_hub_models.models.templates.corevision.bounding_box_processing_3d import (
     compute_corners,
@@ -33,42 +37,35 @@ from qai_hub_models.models.templates.corevision.bounding_box_processing_3d impor
 from qai_hub_models.models.templates.corevision.image_processing_3d import (
     project_to_image,
 )
+from qai_hub_models.protocols import ExecutableModelProtocol
+from qai_hub_models.utils.inference import (
+    AsyncInferenceJobModel,
+    AsyncInferenceJobResult,
+)
 
-# point_cloud_range from the BEVFormer-tiny model config (line 21):
-# https://github.com/fundamentalvision/BEVFormer/blob/master/projects/configs/bevformer/bevformer_tiny.py
-# Format: [xmin, ymin, zmin, xmax, ymax, zmax] in metres.
-PC_RANGE = [-51.2, -51.2, -5.0, 51.2, 51.2, 3.0]
-POST_CENTER_RANGE = [-61.2, -61.2, -10.0, 61.2, 61.2, 10.0]
+if TYPE_CHECKING:
+    from qai_hub_models.utils.base_app import CollectionModelEvalGenerator
 
-# nuScenes 10-class detection task. Maps class name -> (R, G, B) color in
-# range [0, 255], the format expected by draw_3d_bbox.
-OBJECT_CLASSES = {
-    "car": (255, 158, 0),
-    "truck": (255, 99, 71),
-    "construction_vehicle": (233, 150, 70),
-    "bus": (255, 69, 0),
-    "trailer": (255, 140, 0),
-    "barrier": (112, 128, 144),
-    "motorcycle": (255, 61, 99),
-    "bicycle": (220, 20, 60),
-    "pedestrian": (0, 0, 230),
-    "traffic_cone": (47, 79, 79),
-}
-CLASS_NAMES = list(OBJECT_CLASSES.keys())
+# Non-interactive backend for headless figure rendering (no display available).
+plt.switch_backend("Agg")
 
-IMG_MEAN = np.array([123.675, 116.28, 103.53], dtype=np.float32)
-IMG_STD = np.array([58.395, 57.12, 57.375], dtype=np.float32)
+# Per-class display colors (R, G, B in [0, 255], the format draw_3d_bbox wants),
+# keyed by the shared CLASS_NAMES order.
+_CLASS_COLORS = [
+    (255, 158, 0),
+    (255, 99, 71),
+    (233, 150, 70),
+    (255, 69, 0),
+    (255, 140, 0),
+    (112, 128, 144),
+    (255, 61, 99),
+    (220, 20, 60),
+    (0, 0, 230),
+    (47, 79, 79),
+]
+OBJECT_CLASSES = dict(zip(CLASS_NAMES, _CLASS_COLORS, strict=True))
 
 SCORE_THRESHOLD = 0.5
-
-CAM_NAMES = [
-    "CAM_FRONT_LEFT",
-    "CAM_FRONT",
-    "CAM_FRONT_RIGHT",
-    "CAM_BACK_RIGHT",
-    "CAM_BACK",
-    "CAM_BACK_LEFT",
-]
 
 
 def _class_color(cls_idx: int) -> tuple[float, float, float]:
@@ -80,11 +77,11 @@ def _class_color(cls_idx: int) -> tuple[float, float, float]:
 class BEVFormerApp:
     def __init__(
         self,
-        model: Callable[
-            [torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
-            tuple[torch.Tensor, torch.Tensor, torch.Tensor],
-        ],
-        score_threshold: float = 0.5,
+        # The framework's "callable model" protocol: covers the float BEVFormer,
+        # the quantized model, and the demo's InferenceJobModel wrapper (what
+        # demo_model_from_cli_args returns), so the call site needs no cast/ignore.
+        model: ExecutableModelProtocol,
+        score_threshold: float = SCORE_THRESHOLD,
     ) -> None:
         """
         Parameters
@@ -96,6 +93,87 @@ class BEVFormerApp:
         """
         self.model = model
         self.score_threshold = score_threshold
+        # Single shared rollout that manages use_prev_bev, can_bus delta, the
+        # scene-boundary derivation, and the prev_bev carry for the temporal eval
+        # loop.  Reset by from_components so each evaluation starts clean.
+        self._rollout = TemporalRollout()
+
+    @classmethod
+    def from_components(cls, models: list[ExecutableModelProtocol]) -> BEVFormerApp:
+        """Build the eval app from the collection's single-element component list."""
+        assert len(models) == 1, (
+            f"BEVFormer is a single-component collection; got {len(models)}."
+        )
+        app = cls(models[0])
+        app._rollout = TemporalRollout()
+        return app
+
+    # The shared eval driver reads this to run the model's frames strictly
+    # serially (prev_bev feeds the next frame), instead of the parallel
+    # round-robin used for stateless collection models.
+    is_recurring = True
+
+    @property
+    def uses_inference_job_model(self) -> bool:
+        """True if the component runs on-device (an AsyncInferenceJobModel)."""
+        return isinstance(self.model, AsyncInferenceJobModel)
+
+    def run_model_for_eval(
+        self,
+        model_input: Any,
+        model_batch_size: int,
+    ) -> CollectionModelEvalGenerator:
+        """Run one temporal frame using the shared TemporalRollout state.
+
+        The dataset yields ``(image, can_bus_absolute, lidar2img, frame_idx)``.
+        ``TemporalRollout.begin_frame`` converts can_bus to a per-frame delta,
+        computes use_prev_bev (0 at scene starts, 1 within a scene), and carries
+        prev_bev forward — the single implementation shared with the calibration
+        callback.  The shared eval driver runs recurring models serially so the
+        cross-frame state is always valid for both local and on-device paths.
+        """
+        # BEVFormer's temporal rollout runs exactly one frame per call (the
+        # dataset's get_dataloader forces samples_per_job=1). Only the first
+        # batch chunk is consumed below, so a larger batch would silently drop
+        # frames -- guard against it rather than mis-evaluate.
+        assert model_batch_size in (None, 0, 1), (
+            "BEVFormer temporal eval runs one frame at a time; "
+            f"model_batch_size must be 1, got {model_batch_size}."
+        )
+        if isinstance(model_input, tuple):
+            inputs = list(model_input)
+        else:
+            inputs = [next(iter(chunks)) for chunks in model_input]
+        # Drop the leading batch dim (size 1) added by the dataloader.
+        inputs = [
+            x[0] if isinstance(x, torch.Tensor) and x.shape[0] == 1 else x
+            for x in inputs
+        ]
+        # inputs = (image, can_bus_absolute, lidar2img, frame_idx)
+        image, can_bus, lidar2img, frame_idx_t = inputs
+        can_bus_np = can_bus.cpu().numpy().copy()
+        # Shared frame_idx-based scene derivation (same call the calibration
+        # callback uses): bumps the rollout's scene id only when frame_idx == 0.
+        self._rollout.begin_frame_by_idx(can_bus_np, int(frame_idx_t.item()))
+        frame_inputs = (
+            image,
+            torch.from_numpy(self._rollout.use_prev_bev),
+            torch.from_numpy(self._rollout.prev_bev),
+            torch.from_numpy(can_bus_np),
+            lidar2img,
+        )
+        output = self.model(*frame_inputs)
+        yield output
+        resolved = (
+            output.wait() if isinstance(output, AsyncInferenceJobResult) else output
+        )
+        bev_embed = resolved[0] if isinstance(resolved, (tuple, list)) else resolved
+        self._rollout.update(
+            bev_embed
+            if isinstance(bev_embed, np.ndarray)
+            else bev_embed.detach().cpu().numpy()
+        )
+        return output
 
     def predict_3d_boxes(
         self,
@@ -105,8 +183,9 @@ class BEVFormerApp:
         prev_bev: torch.Tensor | None = None,
         use_prev_bev: torch.Tensor | None = None,
         raw_output: bool = False,
-    ) -> dict | tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """
+    ) -> dict | None | tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Run the model for one frame and return detections.
+
         Parameters
         ----------
         image
@@ -116,38 +195,39 @@ class BEVFormerApp:
         lidar2img
             (1, num_cam, 4, 4) float32 lidar-to-image projection matrices.
         prev_bev
-            (1, BEV_H, BEV_W, EMBED_DIMS) float32 previous-frame BEV. Defaults to
-            zeros (scene-start frame).
+            (1, BEV_H, BEV_W, EMBED_DIMS) float32 previous-frame BEV; default zeros
+            (scene-start frame).
         use_prev_bev
-            (1,) float32 flag: 0 = ignore prev_bev, 1 = use it. Defaults to 0.
+            (1,) float32 flag: 0 = ignore prev_bev, 1 = use it; default 0.
         raw_output
-            If True return raw model outputs as numpy arrays (for test.py golden
-            comparison). If False return decoded detections dict (for demo.py).
+            When ``True``, return the raw model outputs as numpy
+            ``(bev_embed, cls_scores, bbox_preds)`` (used by test.py's golden
+            comparison). When ``False`` (default), decode into a detections dict.
 
         Returns
         -------
-        dict | tuple[np.ndarray, np.ndarray, np.ndarray] | None
-            raw_output=True: (bev_embed, all_cls_scores, all_bbox_preds) numpy arrays.
-            raw_output=False: decoded detections dict, or None if nothing passes
-            the score threshold.
+        dict | None | tuple[np.ndarray, np.ndarray, np.ndarray]
+            ``raw_output=False``: decoded detections dict, or None if nothing
+            passes the score threshold. ``raw_output=True``: the raw
+            ``(bev_embed, cls_scores, bbox_preds)`` numpy tuple.
         """
         if prev_bev is None:
-            prev_bev = torch.zeros(1, BEV_H, BEV_W, EMBED_DIMS)
+            prev_bev = torch.from_numpy(zero_prev_bev())
         if use_prev_bev is None:
             use_prev_bev = torch.zeros(1)
-
+        # torch.no_grad() is kept because self.model is a generic callable: a
+        # BaseModel already runs eval + no_grad, but a plain nn.Module / function
+        # passed in would not.
         with torch.no_grad():
             bev_embed, cls_scores, bbox_preds = self.model(
                 image, use_prev_bev, prev_bev, can_bus, lidar2img
             )
-
         if raw_output:
             return (
                 bev_embed.detach().cpu().numpy(),
                 cls_scores.detach().cpu().numpy(),
                 bbox_preds.detach().cpu().numpy(),
             )
-
         return self.decode_detections(cls_scores, bbox_preds)
 
     def decode_detections(
@@ -158,6 +238,10 @@ class BEVFormerApp:
         Applies sigmoid to class logits, keeps detections above
         ``score_threshold``, converts log-encoded box dimensions, computes
         heading from sin/cos components, and filters by ``POST_CENTER_RANGE``.
+
+        NOTE: this is a demo-only decode (per-query argmax + score threshold).
+        The reported mAP / NDS come from ``evaluator._decode_single`` (top-300
+        over query x class, no threshold), not from this path.
 
         Parameters
         ----------
@@ -187,14 +271,13 @@ class BEVFormerApp:
         if scores.numel() == 0:
             return None
 
-        x = bbox[:, 0]
-        y = bbox[:, 1]
-        z = bbox[:, 4]
-        w = bbox[:, 2].exp()
-        l = bbox[:, 3].exp()
-        h = bbox[:, 5].exp()
-        rot = torch.atan2(bbox[:, 6], bbox[:, 7])
-        vx, vy = bbox[:, 8], bbox[:, 9]
+        # Shared box denormalisation (same helper evaluator.py uses) -> columns
+        # [cx, cy, cz, w, l, h, yaw, vx, vy].
+        denorm = denormalize_bbox(bbox)
+        x, y, z = denorm[:, 0], denorm[:, 1], denorm[:, 2]
+        w, l, h = denorm[:, 3], denorm[:, 4], denorm[:, 5]
+        rot = denorm[:, 6]
+        vx, vy = denorm[:, 7], denorm[:, 8]
 
         pcr = POST_CENTER_RANGE
         mask = (
@@ -327,7 +410,7 @@ def visualize_bev(detections: dict) -> PilImage:
     plt.savefig(
         buf, format="png", dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor()
     )
-    plt.close()
+    plt.close(fig)
     buf.seek(0)
     return PILImage.open(buf).copy()
 
@@ -406,7 +489,7 @@ def visualize_on_cameras(
     fig, axes = plt.subplots(2, 3, figsize=(18, 8))
     axes = axes.flatten()
 
-    for cam_idx in range(6):
+    for cam_idx in range(len(CAM_NAMES)):
         ax = axes[cam_idx]
         img = imgs[cam_idx].copy()
         H, W = img.shape[:2]
@@ -464,6 +547,6 @@ def visualize_on_cameras(
     plt.savefig(
         buf, format="png", dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor()
     )
-    plt.close()
+    plt.close(fig)
     buf.seek(0)
     return PILImage.open(buf).copy()

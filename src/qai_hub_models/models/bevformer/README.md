@@ -1,6 +1,6 @@
 # [BEVFormer: Transform temporal multi-view images into a unified bird's eye scene](https://aihub.qualcomm.com/models/bevformer)
 
-Bevformer is a SOTA model of interest to the Auto BU.
+BEVFormer generates a unified bird's-eye-view scene representation from multi-camera images using spatiotemporal transformers for 3D object detection.
 
 This is based on the implementation of BEVFormer found [here](https://github.com/fundamentalvision/BEVFormer/).
 This repository contains scripts for optimized on-device export suitable to run on Qualcomm® devices. More details on model performance across various devices, can be found [here](https://aihub.qualcomm.com/models/bevformer).

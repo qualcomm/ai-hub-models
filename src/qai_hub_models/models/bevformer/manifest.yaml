@@ -1,10 +1,13 @@
 datasets:
 - nuscenes
-description: Bevformer is a SOTA model of interest to the Auto BU.
+description: BEVFormer generates a unified bird's-eye-view scene representation from multi-camera images using spatiotemporal transformers for 3D object detection.
 disabled_paths:
 - precision: PRECISION_FLOAT
   runtime: RUNTIME_TFLITE
-  scorecard_failure: 'Failing jobs: jgo783345'
+  scorecard_failure: 'TFLite has no GridSample (deformable/temporal attention + prev_bev rotate). Failing job jgo783345'
+- precision: PRECISION_MIXED_WITH_FLOAT
+  runtime: RUNTIME_TFLITE
+  scorecard_failure: 'TFLite has no GridSample and cannot emit the uint16 QuantizeLinear the quantized recipe needs. Failing job jp0n8ex95'
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
 - commit_sha: 66b65f3a1f58caf0507cb2a971b9c0e7f842376c
@@ -14,12 +17,23 @@ external_repos:
 has_on_target_demo: true
 headline: Transform temporal multi-view images into a unified bird's eye scene.
 id: bevformer
+is_aimet: true
+is_collection_model: true
 license_type: MODEL_LICENSE_APACHE_2_0
 license_url: https://github.com/fundamentalvision/BEVFormer/blob/master/LICENSE
 name: BEVFormer
+numerics_benchmark:
+  dataset_name: nuscenes
+  metric_name: Mean Average Precision
+  source: AI Hub Models Reference Eval
+  unit: mAP
+  value: 26.26
 research_paper: https://arxiv.org/abs/2203.17270
 research_paper_title: "BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers"
 source_repo: https://github.com/fundamentalvision/BEVFormer/
+supported_precisions:
+- PRECISION_FLOAT
+- PRECISION_MIXED_WITH_FLOAT
 tags:
 - MODEL_TAG_BU_AUTO
 technical_details:
@@ -29,8 +43,10 @@ technical_details:
   string_value: 6 x 3 x 480 x 800
 - key: Model checkpoint
   string_value: bevformer_tiny_deformable_optimized_exp_86_epoch_24.pth
-- key: Model size
+- key: Model size (float)
   string_value: 120 MB
+- key: Model size (mixed)
+  string_value: 44 MB
 - key: Number of parameters
   string_value: 27M
 templates:
