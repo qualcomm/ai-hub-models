@@ -35,6 +35,13 @@ Use alongside `error-patterns.md` and `runtime-guide.md` for triage.
 | 10+ unrelated models report `-inf` on Dragonwing RB3 Gen 2, all runtimes | HIGH | Cloud Services (QDC device pool). "Failed to configure device" pattern. See QDC-6142 (Nov 2026). |
 | Scattered `-inf` concentrated on 2-3 IoT/automotive devices, other devices fine | HIGH | Cloud Services (device pool health), NOT compiler/model. Cross-runtime failures on same device = device issue. See tetracode#22492 C4 cluster (Nov 2026). |
 
+### QAIRT Version Bump — Compile OK but Profile/Inference MEM_ALLOC
+
+| Signal | Confidence | Team |
+|--------|-----------|------|
+| Specific models compile successfully but fail with `MEM_ALLOC` at profile/inference on QAIRT N+1, while QAIRT N works | HIGH | Compiler/ONNX2EP (QAIRT regression). File AISW JIRA. Example: CVT w8a16_mixed_int16 qnn_dlc — compile OK on 2.52 but profile/inference MEM_ALLOC; fine on 2.51. See tetracode#22881, AISW-218410 (Dec 2026). |
+| Model previously worked on all QAIRT versions but now fails with MEM_ALLOC after AIMET Concat quantizer encoding changes | HIGH | Quantization (AIMET Concat). When AIMET doesn't tie Concat op quantizer encodings, compiled model falls back to FP16, exceeding device memory. Example: salsanext w8a16 qnn_dlc — MEM_ALLOC on all QAIRT versions after Concat encoding drift. See tetracode#22881 (Dec 2026). |
+
 ### Noise vs Real (Threshold Guidance)
 
 | Factor | Duration | Classification |
@@ -134,6 +141,7 @@ Use alongside `error-patterns.md` and `runtime-guide.md` for triage.
 | `convnext_tiny` | Samsung Galaxy S25 | `qnn_dlc` | `-inf` timing (w8a8). Appeared Jul 16 dev (#20451) + Jul 23 dev (#20535) scorecards. Part of broader S25/QAIRT cluster. |
 | `detr_resnet50` | Samsung Galaxy S25 | `qnn_dlc` | `-inf` timing (w8a16_mixed_fp16). Appeared Jul 16 dev (#20451) + Jul 23 dev (#20535) scorecards. Part of broader S25/QAIRT cluster. |
 | `efficientformer_onnx` | `qualcomm-sa8295p` ADP | `qnn_dlc`, `tflite` | Recurring transient profile failures (float/qnn Aug 13; float/tflite Aug 12; missing accuracy row Aug 11). Different runtimes fail on different nights — device pool instability on SA8295P automotive ADP, not a compiler bug. QDC retry does not recover. Tracked tetracode#20784, #20796, #20824 (Aug 2026). |
+| `densenet121`, `convnext_tiny`, `cavaface`, `trocr`, `bert_base_uncased_hf`, `distil_bert_base_uncased_hf`, `albert_base_v2_hf`, `real_esrgan_general_x4v3`, `sinet`, `lama_dilated`, `openai_clip` (text_encoder), `fomm` (generator), `pointnet`, `litehrnet` | Samsung Galaxy S25 | `tflite` (primary), also `onnx`, `qnn_dlc` | Broad S25 TFLite slowdown: 2–7x regression across 15+ unrelated models on S25 (float + w8a8). Sustained across 2 consecutive dev scorecard runs (Dec 10 + Dec 17 2026, tetracode#22838 + #22924). Human noted "Script is confusing TFLite and converter jobs" (may overlap with TFL Converter experimental path). Check device pool health and distinguish TFL Converter vs LiteRT compile paths. |
 
 ---
 

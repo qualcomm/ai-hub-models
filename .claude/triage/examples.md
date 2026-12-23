@@ -233,3 +233,12 @@ The czar rotates weekly. Assign to the `ai-hub-models` label and let the current
 - **Score:** VERIFIED-CORRECT (via human confirmation)
 - **Key signal:** When a single model regresses on ALL devices and ALL runtimes simultaneously, it cannot be a device pool, firmware, or runtime issue. It must be a model-code change.
 - **Lesson:** Cross-runtime + cross-device pattern is the strongest signal that the root cause is in model code (graph shape, architecture, or export path), not in infrastructure or runtime. Route to `ai-hub-models` with high confidence.
+
+## Example 26: AIMET Private API Signature Change — Dependency Pin Gap
+**Issue:** tetracode#22890 "[QAIHM Nightly] Test Failures - 2026-12-15"
+- **Error:** 6 `opus_mt` models failed `test_compile` with `TypeError: QuantizationSimModel._tie_quantizers_for_op_types() missing 1 required positional argument: 'model'`. aimet-onnx 2.46.0 changed the private method signature. The models' `requirements.txt` pinned only `aimet-onnx>=2.35`, so the new release was auto-installed.
+- **Agent triage:** Correctly identified the dependency version gap, named `ai-hub-models` as owner (our code calls a protected AIMET API), and suggested updating call sites or pinning below 2.46.
+- **Fix:** PR #5390 "Move all opus_mt models to aimet-onnx 2.46.0" by ruthwika_QCOM, merged same day.
+- **Score:** VERIFIED-CORRECT
+- **Key signal:** `TypeError: ... missing 1 required positional argument` on a method with `_` prefix = private API signature change in a dependency update. The open-ended `>=` pin let the breaking version in.
+- **Lesson:** When a nightly failure is a `TypeError` on a protected (`_`-prefixed) method in a dependency, check the dependency version that was resolved. The fix is in our code (update call sites or pin), not in the dependency. Route to `ai-hub-models`.

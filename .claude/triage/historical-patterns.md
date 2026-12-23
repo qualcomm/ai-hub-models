@@ -57,6 +57,8 @@ These require a code fix in `ai-hub-models` but the root cause is external.
 | Dataset package `__init__.py` eager import pulls cv2 transitively | Nov 18, 2026 (tetracode#22532) | `datasets/pandaset/__init__.py` eagerly imports all submodules including one needing cv2. Per-model venvs without opencv fail at collection. Fix: use specific submodule imports or add opencv to affected models. See PR #5169, PR #5060 (cause). |
 | Protobuf `perf_pb2` pickle failure in scorecard multiprocessing pool | Nov 19, 2026 (tetracode#22545) | `QAIHMModelPerf` wrapping raw `perf_pb2.ModelPerf` can't be pickled across pool workers because the proto module registers under bare name, not full package path. Fix: PR #5188 (regenerate or add pickle helpers). |
 
+| aimet-onnx private API `_tie_quantizers_for_op_types` signature change | Dec 15, 2026 (tetracode#22890) | aimet-onnx 2.46.0 added a required `model` arg to the protected method `_tie_quantizers_for_op_types`. Our `opus_mt/model.py` called it with only `["Concat"]`. Open-ended `>=2.35` pin let 2.46 in. Fix: PR #5390 (update call sites to 2.46 signature). |
+
 **Detection heuristic:** If a passing nightly suddenly fails with ImportError, ModuleNotFoundError, or AttributeError on a *third-party* package, and no relevant commit was pushed, it's a dependency breakage.
 
 **Multi-day dependency issues:** Often take 2-3 days to fully resolve because:
@@ -74,6 +76,8 @@ Compiler bugs that broke our tests — root cause is in the compiler, not our co
 | Compile failure on specific model after QAIRT bump | Dec 16, Dec 23 | Route to `Compiler/ONNX2EP`. |
 | `onnxsim` deprecation breaking models | Feb 19 | Compiler removed onnxsim. We adapted. |
 | Compile timeout due to compiler bug (not service) | Mar 18-22, Mar 6-8 | Specific models hit compiler infinite loop. Distinct from service timeout (only specific models affected, not all). |
+| QAIRT version bump link timeout on large models (sam3 vision_backbone) | Dec 14, 2026 (tetracode#22868) | QAIRT 2.52 bump (PR #5366) caused sam3 `vision_backbone` link jobs to timeout on all devices, both `QNN_CONTEXT_BINARY` and `PRECOMPILED_QNN_ONNX`. Reverted to 2.51 (PR #5380). Filed AISW-218420. |
+| QAIRT 2.52 MEM_ALLOC on CVT w8a16_mixed_int16 qnn_dlc | Dec 14, 2026 (tetracode#22881) | Compile succeeds on 2.52 but profile/inference fail with MEM_ALLOC on all devices. 2.51 fine. Filed AISW-218410. See also AISW-218166 (DUP). |
 
 **Distinguishing compiler timeout from service timeout:**
 - **Service timeout:** All/most models timeout → service issue

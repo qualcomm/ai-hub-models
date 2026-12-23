@@ -182,6 +182,7 @@ lowers confidence on bisected suspects when the out-of-band signals are present.
 | Error Signature | Likely Label | Disambiguation |
 |----------------|-------------|----------------|
 | `QcQuantizeOp_` prefix or `_q` suffix on tensor names | `Quantization` | **AIMET artifact.** AIMET is leaking quantization op names into model outputs/inputs. This is an AIMET bug. Do NOT propose fuzzy-match workarounds in ai-hub-models. |
+| `TypeError: QuantizationSimModel._tie_quantizers_for_op_types() missing 1 required positional argument` | `ai-hub-models` | **AIMET private API signature change.** Our code calls a protected AIMET method (`_tie_quantizers_for_op_types`) whose signature changed in a new aimet-onnx release. Fix: update call sites to match new signature, or switch to public API. Temporary: pin aimet-onnx below the breaking version. See tetracode#22890 (Dec 2026, aimet-onnx 2.46.0, PR #5390). |
 | "PSNR" or "calibration" | `Quantization` | Quantization quality metrics. |
 | "QAIRT Converter" + quantization keyword | `Compiler/ONNX2EP` | Compiler-level quantization support. |
 
