@@ -1,0 +1,24 @@
+diff --git a/srgan/__init__.py b/srgan/__init__.py
+--- a/srgan/__init__.py
++++ b/srgan/__init__.py
+@@ -13,12 +13 @@
+ # ==============================================================================
+-import sys
+-
+-if sys.version_info[:2] not in {(3, 12), (3, 13)}:
+-    raise ImportError(f"SRGAN requires Python 3.12 or 3.13. Found Python {sys.version_info.major}.{sys.version_info.minor}.")
+-
+-from .config import Config, load_config
+-from .engine.evaluator import evaluate
+-from .engine.predictor import Predictor
+-from .engine.trainer import train
+-
+-__all__ = ["Config", "load_config", "train", "evaluate", "Predictor"]
+diff --git a/srgan/download.py b/srgan/download.py
+--- a/srgan/download.py
++++ b/srgan/download.py
+@@ -23,3 +23,3 @@
+ CHECKSUMS = {
+-    name: digest for digest, name in (line.split() for line in files("srgan").joinpath("SHA256SUMS").read_text(encoding="utf-8").splitlines())
++    name: digest for digest, name in (line.split() for line in files(__package__).joinpath("SHA256SUMS").read_text(encoding="utf-8").splitlines())
+ }

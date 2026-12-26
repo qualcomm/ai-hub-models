@@ -4,7 +4,12 @@
 # ---------------------------------------------------------------------
 
 
+from pathlib import Path
+from unittest.mock import patch
+
 import numpy as np
+import pytest
+import torch
 
 from qai_hub_models.models.srgan.demo import main as demo_main
 from qai_hub_models.models.srgan.model import MODEL_ASSET_VERSION, MODEL_ID, SRGAN
@@ -34,3 +39,24 @@ def test_task() -> None:
 
 def test_demo() -> None:
     demo_main(is_test=True)
+
+
+@pytest.mark.parametrize("scale_factor", [2, 4, 8])
+def test_pretrained_scales(scale_factor: int) -> None:
+    """Load the released generator for each scale and check the RGB output."""
+    model = SRGAN.from_pretrained(scale_factor).eval()
+    with torch.no_grad():
+        output = model(torch.full((1, 3, 8, 12), 0.5))
+    assert output.shape == (1, 3, 8 * scale_factor, 12 * scale_factor)
+    assert 0 <= output.min() <= output.max() <= 1
+
+
+def test_invalid_checkpoint(tmp_path: Path) -> None:
+    """Reject a corrupt cached checkpoint before deserialization."""
+    checkpoint = tmp_path / "srgan-x4.pt"
+    checkpoint.write_bytes(b"corrupt")
+    with (
+        patch.object(CachedWebModelAsset, "fetch", return_value=checkpoint),
+        pytest.raises(ValueError, match="Checksum mismatch"),
+    ):
+        SRGAN.from_pretrained(4)

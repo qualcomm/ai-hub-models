@@ -1,24 +1,25 @@
 description: SRGAN is designed for lightweight real-time upscaling of images.
 domain: MODEL_DOMAIN_COMPUTER_VISION
 external_repos:
-- commit_sha: da74ea5de7f6d582b42b42169566079059ec9846
+- commit_sha: a5b4a6a7460725f9bb110019bde0fe523be734d9
   name: srgan_pytorch
-  repo_url: https://github.com/Lornatang/SRGAN-PyTorch
+  patches_filename: srgan_pytorch.diff
+  repo_url: https://github.com/Lornatang/srgan
 has_on_target_demo: true
 headline: Upscale images in real time.
 id: srgan
 license_type: MODEL_LICENSE_APACHE_2_0
-license_url: https://github.com/Lornatang/SRGAN-PyTorch/blob/main/LICENSE
+license_url: https://github.com/Lornatang/srgan/blob/main/LICENSE
 name: SRGAN
 numerics_benchmark:
   dataset_name: set14
   metric_name: Peak Signal-to-Noise Ratio (PSNR)
-  source: https://github.com/Lornatang/SRGAN-PyTorch
+  source: https://github.com/Lornatang/srgan/blob/da74ea5de7f6d582b42b42169566079059ec9846/README.md#result
   unit: dB
   value: 26.02
 research_paper: https://arxiv.org/abs/1609.04802v5
 research_paper_title: Photo-Realistic Single Image Super-Resolution Using a Generative Adversarial Network
-source_repo: https://github.com/Lornatang/SRGAN-PyTorch
+source_repo: https://github.com/Lornatang/srgan
 supported_precisions:
 - PRECISION_FLOAT
 - PRECISION_W8A8
@@ -27,7 +28,7 @@ technical_details:
 - key: Input resolution
   string_value: 128x128
 - key: Model checkpoint
-  string_value: SRGAN_x4-ImageNet.pth
+  string_value: srgan-x4.pt
 - key: Model size (float)
   string_value: 5.92 MB
 - key: Model size (w8a16)
