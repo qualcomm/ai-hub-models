@@ -1,0 +1,9 @@
+diff --git a/srgan/utils/files.py b/srgan/utils/files.py
+index 56d79f4..33803dd 100644
+--- a/srgan/utils/files.py
++++ b/srgan/utils/files.py
+@@ -25,3 +25,3 @@ RELEASE_URL = "https://github.com/Lornatang/srgan/releases/download/v1.0.0"
+ CHECKSUMS = {
+-    name: digest for digest, name in (line.split() for line in files("srgan").joinpath("SHA256SUMS").read_text(encoding="utf-8").splitlines())
++    name: digest for digest, name in (line.split() for line in files(__package__.rsplit(".", 1)[0]).joinpath("SHA256SUMS").read_text(encoding="utf-8").splitlines())
+ }

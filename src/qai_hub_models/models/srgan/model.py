@@ -8,9 +8,10 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+import torch
 from typing_extensions import Self
 
-from qai_hub_models.models.srgan.external_repos.srgan_pytorch.srgan.download import (
+from qai_hub_models.models.srgan.external_repos.srgan_pytorch.srgan.utils.files import (
     CHECKSUMS,
     RELEASE_URL,
 )
@@ -37,6 +38,10 @@ def validate_srgan_scale_factor(scale_factor: int) -> None:
 
 class SRGAN(SuperResolutionModel):
     """Exportable SRGAN super resolution model, end-to-end."""
+
+    def forward(self, image: torch.Tensor) -> torch.Tensor:
+        """Preserve the exported RGB output range after the upstream refactor."""
+        return super().forward(image).clamp(0, 1)
 
     @classmethod
     def from_pretrained(cls, scale_factor: int = DEFAULT_SCALE_FACTOR) -> Self:

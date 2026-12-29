@@ -52,6 +52,13 @@ def test_pretrained_scales(scale_factor: int) -> None:
     assert 0 <= output.min() <= output.max() <= 1
 
 
+def test_output_range() -> None:
+    """Keep the exported RGB output clipped even for unclipped generators."""
+    model = SRGAN(torch.nn.Identity(), 4)
+    pixels = torch.tensor([[[[-0.25, 0.5, 1.25]]]])
+    torch.testing.assert_close(model(pixels), pixels.clamp(0, 1))
+
+
 def test_invalid_checkpoint(tmp_path: Path) -> None:
     """Reject a corrupt cached checkpoint before deserialization."""
     checkpoint = tmp_path / "srgan-x4.pt"
@@ -65,7 +72,7 @@ def test_invalid_checkpoint(tmp_path: Path) -> None:
 
 def test_external_repo_is_self_contained() -> None:
     """Load upstream resources without a patch or training-only imports."""
-    from qai_hub_models.models.srgan.external_repos.srgan_pytorch.srgan.download import (
+    from qai_hub_models.models.srgan.external_repos.srgan_pytorch.srgan.utils.files import (
         CHECKSUMS,
     )
 
