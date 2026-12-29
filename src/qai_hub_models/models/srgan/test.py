@@ -4,6 +4,7 @@
 # ---------------------------------------------------------------------
 
 
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,3 +61,18 @@ def test_invalid_checkpoint(tmp_path: Path) -> None:
         pytest.raises(ValueError, match="Checksum mismatch"),
     ):
         SRGAN.from_pretrained(4)
+
+
+def test_external_repo_is_self_contained() -> None:
+    """Load upstream resources without a patch or training-only imports."""
+    from qai_hub_models.models.srgan.external_repos.srgan_pytorch.srgan.download import (
+        CHECKSUMS,
+    )
+
+    assert {"srgan-x2.pt", "srgan-x4.pt", "srgan-x8.pt"} <= CHECKSUMS.keys()
+    loaded = [
+        name
+        for name in sys.modules
+        if name.endswith(("srgan.engine.trainer", "srgan.losses.content_loss"))
+    ]
+    assert not loaded
