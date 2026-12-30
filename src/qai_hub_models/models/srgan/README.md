@@ -2,7 +2,7 @@
 
 SRGAN is designed for lightweight real-time upscaling of images.
 
-This is based on the implementation of SRGAN found [here](https://github.com/Lornatang/SRGAN-PyTorch).
+This is based on the implementation of SRGAN found [here](https://github.com/Lornatang/srgan).
 This repository contains scripts for optimized on-device export suitable to run on Qualcomm® devices. More details on model performance across various devices, can be found [here](https://aihub.qualcomm.com/models/srgan).
 
 Qualcomm AI Hub Models uses [Qualcomm AI Hub Workbench](https://workbench.aihub.qualcomm.com) to compile, profile, and evaluate this model. [Sign up](https://myaccount.qualcomm.com/signup) to run these models on a hosted Qualcomm® device.
@@ -72,11 +72,11 @@ Additional options are documented with the `--help` option.
 
 ## License
 * The license for the original implementation of SRGAN can be found
-  [here](https://github.com/Lornatang/SRGAN-PyTorch/blob/main/LICENSE).
+  [here](https://github.com/Lornatang/srgan/blob/main/LICENSE).
 
 ## References
 * [Photo-Realistic Single Image Super-Resolution Using a Generative Adversarial Network](https://arxiv.org/abs/1609.04802v5)
-* [Source Model Implementation](https://github.com/Lornatang/SRGAN-PyTorch)
+* [Source Model Implementation](https://github.com/Lornatang/srgan)
 
 ## Community
 * Join [our AI Hub Slack community](https://aihub.qualcomm.com/community/slack) to collaborate, post questions and learn more about on-device AI.
