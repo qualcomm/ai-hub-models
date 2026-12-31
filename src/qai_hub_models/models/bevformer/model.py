@@ -11,7 +11,7 @@ import tempfile
 from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 import onnx
@@ -27,7 +27,6 @@ from aimet_onnx.quantsim import (
 from mmengine.config import Config
 from onnxsim import simplify
 from torch import nn
-from typing_extensions import Self
 
 if TYPE_CHECKING:
     from qai_hub_models.models.bevformer.dataset import NuscenesBEVFormerDataset

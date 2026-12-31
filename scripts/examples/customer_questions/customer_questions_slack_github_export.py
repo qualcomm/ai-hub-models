@@ -83,7 +83,7 @@ def _parse_github_date(created: str) -> str:
     if not created:
         return ""
     try:
-        dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(created)
         return dt.strftime("%Y-%m-%d")
     except ValueError:
         return created[:10]

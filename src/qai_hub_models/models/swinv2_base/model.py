@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torchvision.models as tv_models
 from qai_hub.client import Device
 from torchvision.models.swin_transformer import PatchMergingV2, ShiftedWindowAttention
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.common import replace_module_recursively

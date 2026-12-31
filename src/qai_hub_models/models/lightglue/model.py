@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from types import SimpleNamespace
+from typing import Self
 
 import numpy as np
 import torch
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.lightglue.dataset import LightGluePairDataset

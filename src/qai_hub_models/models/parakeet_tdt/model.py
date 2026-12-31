@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+from typing import Self
 
 # mypy: warn-unused-ignores=false
 import numpy as np
@@ -13,7 +14,6 @@ import torch
 from qai_hub.client import Device
 from torch import nn
 from transformers import AutoModelForTDT  # type: ignore[attr-defined]
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.model_metadata import ModelMetadata

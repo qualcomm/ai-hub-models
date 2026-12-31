@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from enum import Enum
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import numpy as np
 import torch
@@ -15,7 +15,6 @@ from PIL.Image import Image
 from qai_hub.client import DatasetEntries
 from torch.utils.data import DataLoader
 from torchvision.transforms.functional import resize
-from typing_extensions import Self
 
 from qai_hub_models.datasets import DatasetSplit, instantiate_dataset
 from qai_hub_models.models.protocols import ExecutableModelProtocol

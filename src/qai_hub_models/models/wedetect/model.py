@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Self
 
 import torch
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType, TargetRuntime
 from qai_hub_models.models.templates.corevision.image_processing import (

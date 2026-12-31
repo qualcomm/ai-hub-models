@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import torch
 from mmengine.config import Config
@@ -13,7 +13,6 @@ from mmengine.model import BaseModule
 from mmengine.runner import load_checkpoint
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType, TargetRuntime
 from qai_hub_models.datasets.nuscenes import NuscenesDataset

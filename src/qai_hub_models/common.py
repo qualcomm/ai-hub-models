@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from enum import Enum, unique
-from typing import Any
+from typing import Any, assert_never
 
 import numpy as np
 import qai_hub as hub
@@ -16,7 +16,6 @@ from pydantic import GetCoreSchemaHandler
 from pydantic_core import core_schema
 from qai_hub.client import QuantizeDtype, QuantizeJob
 from qai_hub.public_rest_api import get_framework_list
-from typing_extensions import assert_never
 
 __all__ = [
     "ConversionToolchain",

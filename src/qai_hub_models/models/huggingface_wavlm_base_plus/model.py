@@ -9,13 +9,13 @@ import math
 import os
 import types
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import torch
 from qai_hub.client import Device
 from transformers import WavLMForCTC
 from transformers.models.wavlm.modeling_wavlm import WavLMGroupNormConvLayer
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

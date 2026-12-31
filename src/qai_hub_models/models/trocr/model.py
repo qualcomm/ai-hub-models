@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import copy
-from typing import cast
+from typing import Self, cast
 
 import torch
 from transformers import TrOCRProcessor, VisionEncoderDecoderModel
@@ -15,7 +15,6 @@ from transformers.models.trocr.modeling_trocr import (
     TrOCRAttention,
     TrOCRForCausalLM,
 )
-from typing_extensions import Self
 
 from qai_hub_models.utils.base_collection_model import WorkbenchModelCollection
 from qai_hub_models.utils.base_model import BaseModel

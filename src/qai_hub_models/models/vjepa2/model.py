@@ -5,13 +5,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import torch
 import transformers.models.vjepa2.modeling_vjepa2 as _vjepa2_mod
 from torch import nn
 from transformers import VJEPA2Config, VJEPA2Model
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.corevision.image_processing import (
     normalize_image_torchvision,

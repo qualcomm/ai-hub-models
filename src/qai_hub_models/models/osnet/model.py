@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import warnings
 from collections import OrderedDict
+from typing import Self
 
 import torch
 import torch.nn.functional as F
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.reid.entire_id import ENTIReIDDataset

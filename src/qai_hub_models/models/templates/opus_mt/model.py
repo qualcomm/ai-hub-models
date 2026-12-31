@@ -9,7 +9,7 @@ import logging
 import os
 from abc import abstractmethod
 from functools import lru_cache
-from typing import TypeVar, cast
+from typing import Self, TypeVar, cast
 
 import onnx_ir
 from aimet_onnx.common.defs import QuantScheme
@@ -20,7 +20,6 @@ from qai_hub.client import Device
 from qai_hub_models_cli.common import LOCAL_STORE_DEFAULT_PATH
 from torch import Tensor
 from transformers import MarianMTModel
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.configs.model_metadata import ModelMetadata

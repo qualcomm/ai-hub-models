@@ -39,23 +39,6 @@ on:
           default: true
 
 jobs:
-    run-tests310:
-      name: Run Tests (py 3.10)
-      secrets: inherit
-      uses: ./.github/workflows/test.yml
-      with:
-        precommit_scope: "NO_CODEGEN" # Codegen is python version-specific, we test it only on py3.12
-        enable_compile_tests: false
-        python_version: "3.10"
-        models: ${{ inputs.models || 'pytorch' }}
-        deployment: prod
-        generate_test_summary: false
-        # 4 python versions in parallel would otherwise queue on a single
-        # -gpulv runner; force kube so each fans out to its own pod.
-        force_kube: true
-        run_nightly_tests: true
-        use_per_model_venv: true
-
     run-tests311:
       name: Run Tests (py 3.11)
       secrets: inherit
@@ -67,6 +50,8 @@ jobs:
         models: ${{ inputs.models || 'pytorch' }}
         deployment: prod
         generate_test_summary: false
+        # 3 python versions in parallel would otherwise queue on a single
+        # -gpulv runner; force kube so each fans out to its own pod.
         force_kube: true
         run_nightly_tests: true
         use_per_model_venv: true
@@ -104,7 +89,7 @@ jobs:
 
     generate_test_summary:
       name: Generate Combined Test Summary
-      needs: [run-tests310, run-tests311, run-tests312, run-tests313, scorecard-integration-test, run-sync-public-website]
+      needs: [run-tests311, run-tests312, run-tests313, scorecard-integration-test, run-sync-public-website]
       if: ${{ always() }}
       runs-on: aihub-models-ubuntu-2404-ec2
       env:
@@ -116,13 +101,6 @@ jobs:
           uses: ./.github/actions/ci-setup
           with:
             venv-path: ${{ env.VENV_PATH }}
-
-        - name: Download py3.10 Test Results
-          uses: actions/download-artifact@v8
-          continue-on-error: true
-          with:
-            name: test-results-py3.10
-            path: build/all-test-results/py310
 
         - name: Download py3.11 Test Results
           uses: actions/download-artifact@v8
@@ -175,9 +153,6 @@ jobs:
             python -m qai_hub_models.scripts.generate_test_summary \
               --title "Nightly Test" \
               "${FAILURE_ARGS[@]}" \
-              --name "py3.10 QAIHM Tests" --junit-xml build/all-test-results/py310/qaihm-unit-tests-junit.xml \
-              --name "py3.10 CLI Tests" --junit-xml build/all-test-results/py310/qaihm-cli-tests-junit.xml \
-              --name "py3.10 Model Tests" --junit-xml build/all-test-results/py310/qaihm-model-tests-junit.xml \
               --name "py3.11 QAIHM Tests" --junit-xml build/all-test-results/py311/qaihm-unit-tests-junit.xml \
               --name "py3.11 CLI Tests" --junit-xml build/all-test-results/py311/qaihm-cli-tests-junit.xml \
               --name "py3.11 Model Tests" --junit-xml build/all-test-results/py311/qaihm-model-tests-junit.xml \
@@ -224,7 +199,7 @@ jobs:
           env:
             GH_TOKEN: ${{ github.token }}
           run: |
-            for version in 3.10 3.11 3.12 3.13; do
+            for version in 3.11 3.12 3.13; do
               gh api repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts --paginate -q ".artifacts[] | select(.name == \"test-results-py${version}\") | .id" | while read artifact_id; do
                 echo "Deleting artifact $artifact_id"
                 gh api -X DELETE repos/${{ github.repository }}/actions/artifacts/$artifact_id || true
@@ -256,7 +231,7 @@ jobs:
     notify_failure:
         if: ${{ failure() && github.event_name == 'schedule' }}
         name: Notify Failure
-        needs: [run-tests310, run-tests311, run-tests312, run-tests313, scorecard-integration-test, run-sync-public-website, generate_test_summary]
+        needs: [run-tests311, run-tests312, run-tests313, scorecard-integration-test, run-sync-public-website, generate_test_summary]
         runs-on: aihub-models-ubuntu-2404-ec2
         outputs:
             issue_urls: ${{ steps.create-github-issues.outputs.issue_urls }}

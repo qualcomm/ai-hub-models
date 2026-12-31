@@ -5,12 +5,11 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType
 from qai_hub_models.models.mediapipe_hand.model import (

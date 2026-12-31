@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 import os
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.esrgan.external_repos.esrgan import (
     RRDBNet_arch as arch,

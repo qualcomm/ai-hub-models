@@ -7,7 +7,7 @@ import os
 from abc import abstractmethod
 from collections.abc import Iterable
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 import torch
@@ -20,7 +20,6 @@ from transformers import (
     AutoModelForMaskedLM,
     BertForMaskedLM,
 )
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

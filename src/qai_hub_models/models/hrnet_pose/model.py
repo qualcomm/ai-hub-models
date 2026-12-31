@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType, TargetRuntime
 from qai_hub_models.datasets.coco.coco_person_keypoints import (

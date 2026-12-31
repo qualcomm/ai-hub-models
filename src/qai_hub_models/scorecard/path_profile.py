@@ -7,9 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from enum import Enum, EnumMeta, unique
-from typing import TYPE_CHECKING, cast
-
-from typing_extensions import assert_never
+from typing import TYPE_CHECKING, assert_never, cast
 
 from qai_hub_models import (
     Precision,

@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import Self
 
 import numpy as np
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.configs.tensor_spec import TensorSpec

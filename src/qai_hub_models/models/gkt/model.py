@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import torch
 from hydra import compose, initialize_config_dir
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.nuscenes import NuscenesBevGKTDataset

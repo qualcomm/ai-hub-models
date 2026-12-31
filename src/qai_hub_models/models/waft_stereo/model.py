@@ -10,7 +10,7 @@ import types
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import aimet_onnx
 import numpy as np
@@ -24,7 +24,6 @@ from einops import rearrange
 from peft import PeftModel
 from qai_hub.client import DatasetEntries, Device
 from torch.utils.data import DataLoader
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.datasets import DatasetSplit, instantiate_dataset

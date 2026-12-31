@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Generator
+from typing import Self
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor
 from transformers import AutoModel, SiglipModel
-from typing_extensions import Self
 
 from qai_hub_models.datasets.common import BaseDataset
 from qai_hub_models.datasets.imagenet.imagenet_zeroshot import (

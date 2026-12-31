@@ -31,7 +31,7 @@ import logging
 import re
 import tempfile
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
@@ -443,7 +443,7 @@ def build_issue_body(
         newly_disabled_configs = []
     if newly_failing_benchmarks is None:
         newly_failing_benchmarks = []
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
     perf_tagged = _retag_columns(perf_regressions, deployment, previous_deployment)
     numerics_tagged = _retag_columns(
         numerics_regressions, deployment, previous_deployment
@@ -687,7 +687,7 @@ def main() -> None:
         print("No 2x+ regressions found — skipping issue creation.")
         return
 
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
     env_label = _env_label(args.deployment).capitalize()
     if has_accuracy:
         title = (

@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from typing import Self
 
 import numpy as np
 import torch
 from torchvision import transforms
-from typing_extensions import Self
 
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.datasets.imagenet import ImagenetDataset

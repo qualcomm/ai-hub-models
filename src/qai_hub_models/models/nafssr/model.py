@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import torch
 from torchvision import transforms
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.models.nafssr.dataset import Flickr1024Dataset

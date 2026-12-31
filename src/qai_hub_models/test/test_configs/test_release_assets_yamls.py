@@ -102,7 +102,7 @@ def test_release_assets_yaml_schema() -> None:
                         manifest, "release-assets.yaml", precision, runtimes
                     )
                 )
-        except Exception as err:  # noqa: PERF203
+        except Exception as err:
             raise AssertionError(
                 f"{model_id} release-assets.yaml validation failed: {err!s}"
             ) from err

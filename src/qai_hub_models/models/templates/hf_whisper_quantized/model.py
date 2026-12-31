@@ -6,9 +6,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any
-
-from typing_extensions import Self
+from typing import Any, Self
 
 # isort: off
 # This verifies aimet is installed, and this must be included first.

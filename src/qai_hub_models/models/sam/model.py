@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Sequence
-from typing import TypeVar, cast
+from typing import Self, TypeVar, cast
 
 import torch
 from segment_anything import sam_model_registry
@@ -20,7 +20,6 @@ from segment_anything.modeling.transformer import (
     TwoWayTransformer,
 )
 from segment_anything.utils.onnx import SamOnnxModel
-from typing_extensions import Self
 
 from qai_hub_models.datasets.coco import CocoSamPointDataset
 from qai_hub_models.models.sam.model_patches import (

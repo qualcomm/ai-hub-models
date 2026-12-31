@@ -79,8 +79,9 @@ except ImportError:
         pass
 
 
+from typing import Self
+
 from qai_hub.public_rest_api import DatasetEntries
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

@@ -6,8 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-
-from typing_extensions import Self
+from typing import Self
 
 from qai_hub_models.models.templates.quicksrnet.common import (
     _load_quicksrnet_source_model,

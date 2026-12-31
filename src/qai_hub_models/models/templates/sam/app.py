@@ -7,13 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Sequence
 from enum import Enum
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, Self, cast
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL.Image import Image
-from typing_extensions import Self
 
 from qai_hub_models.datasets.coco.coco_sam_point import SAM_PIXEL_MEAN
 from qai_hub_models.models.protocols import ExecutableModelProtocol

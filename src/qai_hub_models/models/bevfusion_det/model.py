@@ -4,12 +4,13 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from mmengine.config import Config
 from qai_hub.client import Device
 from torch import nn
 from torchpack.utils.config import configs
-from typing_extensions import Self
 
 from qai_hub_models.extern.mmdet import patch_mmdet_no_build_deps
 from qai_hub_models.utils.input_spec import OutputSpec

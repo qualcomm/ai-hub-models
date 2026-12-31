@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from transformers import LevitForImageClassification
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.models.templates.corevision.image_processing import (

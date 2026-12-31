@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import os
 import pathlib
+from typing import Self
 
 import face_detection as _fd_pkg
 import torch
 from face_detection.alignment import load_net
-from typing_extensions import Self
 
 from qai_hub_models.configs.tensor_spec import TensorSpec
 from qai_hub_models.models.sixd_repnet.external_repos.sixdrepnet.sixdrepnet.model import (

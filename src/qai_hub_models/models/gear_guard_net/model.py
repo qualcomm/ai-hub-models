@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import os
 from copy import deepcopy
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.models.gear_guard_net.dataset_coco_ppe import CocoPPEDataset

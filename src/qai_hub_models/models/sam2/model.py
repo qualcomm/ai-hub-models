@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TypeVar
+from typing import Self, TypeVar
 
 import sam2
 from hydra import initialize
@@ -16,7 +16,6 @@ from hydra.core.global_hydra import GlobalHydra
 from qai_hub.client import Device
 from sam2.build_sam import build_sam2
 from sam2.modeling.sam2_base import SAM2Base as Sam2
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

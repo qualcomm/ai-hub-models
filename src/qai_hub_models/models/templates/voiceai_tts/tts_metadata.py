@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from huggingface_hub import hf_hub_download
 from pydantic import SerializeAsAny
@@ -16,7 +16,6 @@ from tokenizers import Tokenizer, decoders
 from tokenizers.models import WordPiece
 from tokenizers.processors import TemplateProcessing
 from transformers import AutoTokenizer
-from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
 from qai_hub_models.configs.model_metadata import ModelMetadata

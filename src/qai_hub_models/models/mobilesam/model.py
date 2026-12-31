@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Sequence
-from typing import cast
+from typing import Self, cast
 
 import torch
 from mobile_sam import sam_model_registry
@@ -15,7 +15,6 @@ from mobile_sam.modeling.mask_decoder import MLP as SAMMaskDecoderMLP
 from mobile_sam.modeling.sam import Sam
 from mobile_sam.modeling.transformer import TwoWayAttentionBlock, TwoWayTransformer
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
 from qai_hub_models.datasets.coco import CocoSamPointDataset

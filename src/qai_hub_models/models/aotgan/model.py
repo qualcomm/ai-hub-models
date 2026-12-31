@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.datasets.celebahq import CelebAHQDataset
 from qai_hub_models.models.aotgan.external_repos.aotgan.src.model.aotgan import (

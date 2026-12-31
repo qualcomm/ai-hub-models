@@ -10,12 +10,11 @@ import string
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import qai_hub as hub
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.common import SampleInputsType  # noqa: TID251

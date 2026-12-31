@@ -5,13 +5,12 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 import torch.nn.functional as F
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.basicvsr_pp.dataset import REDS4Dataset

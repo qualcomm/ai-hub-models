@@ -68,7 +68,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -107,9 +107,7 @@ INTERNAL_GITHUB_ASSOCIATIONS = frozenset(
 
 
 def _iso(ts_float: float) -> str:
-    return datetime.fromtimestamp(ts_float, tz=timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ"
-    )
+    return datetime.fromtimestamp(ts_float, tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _slack_thread_url(
@@ -452,9 +450,7 @@ def main() -> None:
                 "SLACK_BOT_TOKEN not set. Export it before running, or pass --skip-slack."
             )
         client = WebClient(token=slack_token)
-        cutoff = (
-            datetime.now(timezone.utc) - timedelta(days=args.lookback_days)
-        ).timestamp()
+        cutoff = (datetime.now(UTC) - timedelta(days=args.lookback_days)).timestamp()
         slack_questions = _scrape_slack(
             client,
             workspace=args.workspace,
@@ -466,7 +462,7 @@ def main() -> None:
 
     if not args.skip_github:
         since = (
-            datetime.now(timezone.utc) - timedelta(days=args.github_lookback_days)
+            datetime.now(UTC) - timedelta(days=args.github_lookback_days)
         ).strftime("%Y-%m-%d")
         gh_questions, pull_requests = _scrape_github(
             since, args.max_questions - len(questions)
@@ -477,7 +473,7 @@ def main() -> None:
         )
 
     payload = {
-        "scraped_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "scraped_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "lookback_days": args.lookback_days,
         "questions": questions,
         "pull_requests": pull_requests,

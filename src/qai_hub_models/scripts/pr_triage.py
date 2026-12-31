@@ -75,7 +75,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -436,7 +436,7 @@ def fetch_open_prs(
 
 
 def parse_ts(ts: str) -> datetime:
-    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    return datetime.fromisoformat(ts)
 
 
 def days_since(now: datetime, then: datetime) -> float:
@@ -815,7 +815,7 @@ def build_context(owner: str, repo: str) -> Context:
             *(fetch_team_members(owner, team) for team in FIRST_PARTY_DEVELOPER_TEAMS)
         ),
         required_checks=fetch_required_checks(owner, repo),
-        now=datetime.now(timezone.utc),
+        now=datetime.now(UTC),
     )
 
 
@@ -952,7 +952,7 @@ def main() -> None:
     groups = build_groups(owner, repo, args.apply)
     summary_groups = summarize_groups(groups)
     try:
-        public_prs = fetch_public_prs(datetime.now(timezone.utc))
+        public_prs = fetch_public_prs(datetime.now(UTC))
     except Exception as e:
         log(f"Skipping the {PUBLIC_GROUP} section: {e!r}")
         public_prs = []

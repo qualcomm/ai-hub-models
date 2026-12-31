@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 from pathlib import Path
+from typing import Self
 from unittest import mock
 
 import torch
@@ -19,7 +20,6 @@ from huggingface_hub import hf_hub_download
 from torch import nn
 from transformers import AutoModel
 from transformers.utils.hub import HF_MODULES_CACHE
-from typing_extensions import Self
 
 from qai_hub_models.configs.model_metadata import ModelMetadata, TokenizerMetadata
 from qai_hub_models.models.nomic_embed_text.dataset import (

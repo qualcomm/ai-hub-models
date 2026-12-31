@@ -90,7 +90,7 @@ def _put_file_with_retry(url: str, file_path: str) -> None:
                 )
             resp.raise_for_status()
             return
-        except (requests.exceptions.RequestException, OSError) as err:  # noqa: PERF203
+        except (requests.exceptions.RequestException, OSError) as err:
             if not _is_retryable_upload_error(err) or (
                 attempt == UPLOAD_PUT_MAX_RETRIES - 1
             ):

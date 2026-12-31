@@ -64,7 +64,7 @@ Qualcomm AI Hub Models uses [Qualcomm AI Hub Workbench](https://workbench.aihub.
     has_gpu_gated_entries : bool, optional
         If True, emits the GPU-requirement note.
     python_version_gte : str, optional
-        Minimum Python version (default: "3.10").
+        Minimum Python version (default: "3.11").
     python_version_lt : str, optional
         Maximum Python version (default: "3.14").
 #}
@@ -84,7 +84,7 @@ Install the base package, then use the `qai-hub-models` CLI to install this
 recipe's dependencies:
 {% endif %}
 ```bash
-# NOTE: {{ python_version_gte or '3.10' }} <= PYTHON_VERSION < {{ python_version_lt or '3.14' }} is supported.
+# NOTE: {{ python_version_gte or '3.11' }} <= PYTHON_VERSION < {{ python_version_lt or '3.14' }} is supported.
 pip install qai-hub-models
 {% if hf_register_cmd %}
 {{ hf_register_cmd }}
@@ -194,7 +194,7 @@ Navigate to [docs](https://workbench.aihub.qualcomm.com/docs/) for more informat
     has_gpu_gated_entries : bool, optional
         If True, emits the GPU-requirement note in the install section.
     python_version_gte : str, optional
-        Minimum Python version (default: "3.10").
+        Minimum Python version (default: "3.11").
     python_version_lt : str, optional
         Maximum Python version (default: "3.14").
     readme_install_system_deps : str, optional

@@ -18,7 +18,7 @@ from qai_hub_models.scripts.notify_nightly_failures import (
     render_issue_body,
 )
 
-_VERIFY = "Run Tests (py 3.10) / Verify Model Tests"
+_VERIFY = "Run Tests (py 3.11) / Verify Model Tests"
 _WEBSITE = "Sync Performance Data with Public Website / Test Public Website Import"
 
 
@@ -47,9 +47,9 @@ def _run_main(tmp_path: Path, failed_jobs_json: Path) -> Path:
 def test_categorize_failures() -> None:
     """Splits workbench vs general failures by job name."""
     names = [
-        "Run Tests (py 3.10) / Verify Model Tests",
-        "Run Tests (py 3.10) / Run QAIHM Tests",
-        "Run Tests (py 3.10) / Pre-commit",
+        "Run Tests (py 3.11) / Verify Model Tests",
+        "Run Tests (py 3.11) / Run QAIHM Tests",
+        "Run Tests (py 3.11) / Pre-commit",
     ]
     urls = [
         "https://github.com/org/repo/actions/runs/123/job/456",
@@ -168,9 +168,9 @@ def test_issue_summaries_show_only_own_failure_traces(
         "## Nightly Test Summary\n\n"
         "### Workflow Failures\n\nWORKFLOW_TABLE\n\n"
         "### Test Results\n\nRESULTS_TABLE\n\n"
-        "### py3.10 Verify Workbench Jobs Failures\n\nWORKBENCH_TRACE\n"
+        "### py3.11 Verify Workbench Jobs Failures\n\nWORKBENCH_TRACE\n"
         "#### Stack Traces\nWORKBENCH_STACK\n"
-        "### py3.10 Model Tests Failures\n\nMODEL_TRACE\n"
+        "### py3.11 Model Tests Failures\n\nMODEL_TRACE\n"
     )
     summary_dir = tmp_path / "build" / "nightly-test-results"
     summary_dir.mkdir(parents=True)

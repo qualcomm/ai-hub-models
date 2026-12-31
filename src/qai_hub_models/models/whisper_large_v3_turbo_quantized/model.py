@@ -19,8 +19,9 @@ from qai_hub_models.utils.quantization_aimet_onnx import ensure_aimet_onnx_insta
 ensure_aimet_onnx_installed(model_id=MODEL_ID)
 # isort: on
 
+from typing import Self
+
 from transformers import WhisperConfig
-from typing_extensions import Self
 
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.models.templates.hf_whisper.model import (

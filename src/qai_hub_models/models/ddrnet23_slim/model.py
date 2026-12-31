@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType, TargetRuntime
 from qai_hub_models.models.ddrnet23_slim.external_repos.ddrnet_pytorch.lib.models.ddrnet_23_slim import (

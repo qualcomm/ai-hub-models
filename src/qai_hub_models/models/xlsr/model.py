@@ -6,8 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-
-from typing_extensions import Self
+from typing import Self
 
 from qai_hub_models.models.templates.super_resolution.model import (
     DEFAULT_SCALE_FACTOR,

@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType
 from qai_hub_models.models.mediapipe_pose.dataset import CocoPosesCalibrationDataset

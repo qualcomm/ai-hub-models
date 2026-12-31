@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 from importlib.resources import files
+from typing import Self
 
 import torch
 from safetensors.torch import load_file
 from torch import nn
 from torch.nn import functional as F
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.utils.base_dataset import BaseDataset

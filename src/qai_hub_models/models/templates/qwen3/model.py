@@ -46,12 +46,13 @@ with contextlib.suppress(ImportError, ModuleNotFoundError):
 if TYPE_CHECKING:
     from aimet_onnx.quantsim import QuantizationSimModel
 
+from typing import Self
+
 import qai_hub as hub
 from packaging.version import Version
 from transformers import PretrainedConfig, PreTrainedTokenizerBase
 from transformers.modeling_attn_mask_utils import AttentionMaskConverter
 from transformers.models.qwen3 import modeling_qwen3
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.llama3.model import RopeEmbedding

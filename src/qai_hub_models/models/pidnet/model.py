@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.pidnet.external_repos.pidnet import (
     models as pidnet_models,

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import torch
@@ -15,7 +15,6 @@ from detectron2.modeling import GeneralizedRCNN
 from PIL import Image
 from qai_hub.client import Device
 from torch.nn import functional as F
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

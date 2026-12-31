@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping, Sequence, Sized
 from dataclasses import dataclass, field
 from enum import Enum, unique
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import h5py
 import numpy as np
@@ -29,7 +29,6 @@ from qai_hub.util.dataset_entries_converters import dataset_entries_to_h5
 from qai_hub_models_cli.errors import CLIUserError
 from torch.utils.data import DataLoader, Dataset, Subset, random_split
 from tqdm import tqdm
-from typing_extensions import Self
 
 from qai_hub_models.protocols import ExecutableModelProtocol
 from qai_hub_models.utils.asset_loaders import (
@@ -976,7 +975,7 @@ def evaluate(
             for i in list(pending):
                 try:
                     next(gens[i])
-                except StopIteration as e:  # noqa: PERF203
+                except StopIteration as e:
                     async_outputs[model_name].append(e.value)
                     pending.discard(i)
 

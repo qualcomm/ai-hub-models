@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.models.facemap_3dmm.dataset import (

@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 from enum import Enum, unique
+from typing import assert_never
 
 from qai_hub_models_cli.proto import platform_pb2
-from typing_extensions import assert_never
 
 from qai_hub_models.utils.base_config import BaseQAIHMConfig
 from qai_hub_models.utils.device import FormFactor

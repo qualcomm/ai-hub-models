@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/quic/ai-hub-models)](https://github.com/qualcomm/ai-hub-models/releases/latest)
 [![Tag](https://img.shields.io/github/v/tag/quic/ai-hub-models)](https://github.com/qualcomm/ai-hub-models/releases/latest)
 [![PyPi](https://img.shields.io/pypi/v/qai-hub-models)](https://pypi.org/project/qai-hub-models/)
-![Python 3.10, 3.11, 3.12, 3.13](https://img.shields.io/badge/python-3.10%2C%203.11%2C%203.12%20(Recommended)%2C%203.13-yellow)
+![Python 3.11, 3.12, 3.13](https://img.shields.io/badge/python-3.11%2C%203.12%20(Recommended)%2C%203.13-yellow)
 
 The Qualcomm® AI Hub Models are a collection of
 state-of-the-art machine learning models optimized for deployment on Qualcomm® devices.

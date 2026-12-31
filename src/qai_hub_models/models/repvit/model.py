@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import numpy as np
 import torch
 import torchvision.transforms as T
-from typing_extensions import Self
 
 from qai_hub_models.datasets.imagenet import ImagenetDataset
 from qai_hub_models.datasets.open_images import OpenImagesV7Dataset

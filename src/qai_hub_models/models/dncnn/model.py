@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models.datasets.bsd import BSD300DenoisingDataset
 from qai_hub_models.models.dncnn.external_repos.kair.models.network_dncnn import (

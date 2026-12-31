@@ -4,14 +4,13 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 from diffusers import DDPMScheduler
 from huggingface_hub import hf_hub_download
 from omegaconf import OmegaConf
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType, TargetRuntime
 from qai_hub_models.models.dexgrasp_anything.constants import (

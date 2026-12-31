@@ -5,12 +5,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import torch
 from qai_hub.client import Device
 from transformers import ElectraForPreTraining, ElectraTokenizer
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.datasets.wikitext import ElectraWikiTextMasked

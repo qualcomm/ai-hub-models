@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import TypeVar
+from typing import Self, TypeVar
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.datasets.cityscapes import CityscapesLowResDataset
 from qai_hub_models.models.templates.cityscapes_segmentation.external_repos.ffnet.models.model_registry import (

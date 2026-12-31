@@ -18,9 +18,7 @@ These are type checked at compile time.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Generic, Protocol, TypeVar, runtime_checkable
-
-from typing_extensions import Self
+from typing import Any, Generic, Protocol, Self, TypeVar, runtime_checkable
 
 from qai_hub_models.utils.base_evaluator import BaseEvaluator, _DataLoader
 

@@ -37,7 +37,7 @@ import json
 import os
 from functools import partial
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Self, TypeVar
 
 import onnx
 import torch
@@ -45,7 +45,6 @@ from qai_hub.client import Device
 from torch import nn
 from transformers import AutoConfig, AutoTokenizer, PretrainedConfig
 from transformers.models.qwen3_5 import modeling_qwen3_5
-from typing_extensions import Self
 
 with contextlib.suppress(ImportError, ModuleNotFoundError):
     import aimet_onnx.common.quantsim as qs

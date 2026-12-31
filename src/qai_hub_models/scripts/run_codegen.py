@@ -154,7 +154,7 @@ def main() -> None:
         try:
             modified_files.extend(generate_code_for_model(model))
             modified_files.append(str(generate_and_write_model_readme(model)))
-        except Exception as e:  # noqa: PERF203
+        except Exception as e:
             raise ValueError(f"Failed to generate export files for {model}") from e
 
     # Generate global README

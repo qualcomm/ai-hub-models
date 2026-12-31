@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Self
 
 import torch
 from detectron2.modeling import GeneralizedRCNN
 from qai_hub.client import Device
 from torch.nn import functional as F
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

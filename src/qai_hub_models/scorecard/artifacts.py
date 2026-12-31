@@ -8,10 +8,9 @@ import glob as glob_module
 import os
 from enum import Enum
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Generic, Self, TypeVar
 
 from qai_hub_models_cli.proto_helpers._common import dump_yaml, safe_load_yaml
-from typing_extensions import Self
 
 from qai_hub_models.scorecard.envvars import ArtifactsDirEnvvar
 from qai_hub_models.utils.base_config import sorted_mappings

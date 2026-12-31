@@ -3,11 +3,10 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
 
-from typing import Any
+from typing import Any, Self
 from unittest import mock
 
 import qai_hub as hub
-from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
 from qai_hub_models.utils.base_collection_model import (

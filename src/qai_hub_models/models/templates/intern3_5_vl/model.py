@@ -28,7 +28,7 @@ with contextlib.suppress(ImportError, ModuleNotFoundError):
     from aimet_onnx.quantsim import QuantizationSimModel, load_encodings_to_sim
 # isort: on
 
-from typing_extensions import Self
+from typing import Self
 
 from qai_hub_models import (
     Precision,

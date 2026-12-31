@@ -204,7 +204,7 @@ class TFLiteModelTorchWrapper(TFLiteInterpreterTorchWrapper):
                     num_threads=num_threads,
                 )
                 self.delegates = delegates
-            except ValueError as e:  # noqa: PERF203
+            except ValueError as e:
                 err = e
 
         if not interpreter:

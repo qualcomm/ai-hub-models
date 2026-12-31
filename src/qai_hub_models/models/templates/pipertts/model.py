@@ -4,7 +4,7 @@
 # ---------------------------------------------------------------------
 import os
 from functools import lru_cache
-from typing import cast
+from typing import Self, cast
 
 import numpy as np
 import torch
@@ -14,7 +14,6 @@ from piper_train.vits.lightning import VitsModel
 from piper_train.vits.models import SynthesizerTrn
 from qai_hub.client import Device
 from torch import Tensor
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

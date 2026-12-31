@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 import torch.nn.functional as F
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.tensor_spec import TensorSpec

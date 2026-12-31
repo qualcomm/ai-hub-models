@@ -6,9 +6,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from transformers import MobileViTForImageClassification
-from typing_extensions import Self
 
 from qai_hub_models.datasets.imagenet import ImagenetDataset
 from qai_hub_models.datasets.open_images import OpenImagesV7Dataset

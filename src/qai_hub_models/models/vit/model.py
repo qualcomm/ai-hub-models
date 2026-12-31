@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torchvision.models as tv_models
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.models.templates.imagenet_classifier.model import ImagenetClassifier

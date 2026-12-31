@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torchvision.transforms as T
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.imagenet import ImagenetDataset

@@ -3,14 +3,13 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
 from collections.abc import Iterable
-from typing import cast
+from typing import Self, cast
 
 import torch
 from torch import Tensor
 from torch.nn import Module
 from transformers import T5ForConditionalGeneration
 from transformers.models.t5.modeling_t5 import T5Attention
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.common import replace_module_recursively
 from qai_hub_models.models.templates.voiceai_tts.t5_attention import T5AttentionMod

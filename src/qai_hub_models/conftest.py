@@ -60,7 +60,7 @@ def _wrap_with_retry(
         for attempt in range(1, RETRY_MAX_ATTEMPTS + 1):
             try:
                 return fn(*args, **kwargs)
-            except Exception as e:  # noqa: PERF203
+            except Exception as e:
                 if not is_transient(e):
                     raise
                 if attempt == RETRY_MAX_ATTEMPTS:

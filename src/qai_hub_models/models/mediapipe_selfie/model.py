@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torch.nn.functional as F
 from tflite import Model
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.models.mediapipe_selfie.dataset import HumanMattingDataset

@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 from qai_hub import Device
 from transformers import WhisperForConditionalGeneration
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.distil_whisper.model_patch import (

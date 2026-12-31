@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torchvision.models as tv_models
 from torchvision.models.swin_transformer import PatchMerging, ShiftedWindowAttention
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.common import replace_module_recursively
 from qai_hub_models.models.templates.imagenet_classifier.model import ImagenetClassifier

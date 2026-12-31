@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.corevision.image_processing import (
     normalize_image_torchvision,

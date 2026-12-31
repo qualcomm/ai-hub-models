@@ -10,7 +10,7 @@ import math
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import draccus
 import numpy as np
@@ -26,7 +26,6 @@ from lerobot.policies.pi05.modeling_pi05 import (
 )
 from qai_hub.client import Device
 from transformers.models.gemma.modeling_gemma import GemmaDecoderLayer, GemmaMLP
-from typing_extensions import Self
 
 # Quantization-only deps; absent on platforms without wheels (e.g. Windows ARM64).
 try:

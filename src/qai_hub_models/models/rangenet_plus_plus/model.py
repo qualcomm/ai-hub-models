@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import torch
 from qai_hub_models_cli.proto_helpers._common import safe_load_yaml
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.configs.tensor_spec import TensorSpec

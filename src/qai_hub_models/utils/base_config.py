@@ -9,7 +9,7 @@ import json
 import os
 from enum import Enum
 from pathlib import Path
-from typing import Any, Generic
+from typing import Any, Generic, Self
 
 from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic_core import core_schema
@@ -18,7 +18,7 @@ from qai_hub_models_cli.proto_helpers._common import (
     dump_yaml_str,
     safe_load_yaml,
 )
-from typing_extensions import Self, TypeVar
+from typing_extensions import TypeVar
 
 # Size of an 'empty' YAML serialization. When a BaseQAIHMConfig's values are all defaults, it will serialize to the below string.
 EMPTY_SERIALIZED_YAML_SIZE = len(b"{}\n")

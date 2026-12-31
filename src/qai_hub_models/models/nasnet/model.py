@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import numpy as np
 import timm
 import torchvision.transforms as T
 from timm.models.nasnet import CellStem1, FirstCell
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.imagenet import ImagenetDataset

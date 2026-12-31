@@ -16,7 +16,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import onnx
@@ -29,7 +29,6 @@ from onnx.helper import (
     tensor_dtype_to_string,
 )
 from packaging.version import parse as parse_version
-from typing_extensions import Self
 
 from qai_hub_models.utils.runtime_torch_wrapper import (
     Array,

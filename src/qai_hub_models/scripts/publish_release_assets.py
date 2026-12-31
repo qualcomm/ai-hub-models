@@ -95,7 +95,7 @@ def main() -> None:
             release_assets_for_model(
                 private_s3, public_s3, version, model_id, replace_existing_assets
             )
-        except Exception as e:  # noqa: PERF203
+        except Exception as e:
             print(f"Unable to upload results for {model_id}: {e}")
 
     publish_latest_mirror(public_s3, args.version)

@@ -51,7 +51,7 @@ def test_make_session_with_oidc_refreshes_expired_credentials(
 ) -> None:
     for var, value in OIDC_ENV.items():
         monkeypatch.setenv(var, value)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     fetcher = mock.MagicMock()
     fetcher.return_value.fetch_credentials.side_effect = [
         _creds(now + datetime.timedelta(minutes=1), "first"),
@@ -76,7 +76,7 @@ def test_long_lived_client_signs_each_call_with_refreshed_credentials(
 ) -> None:
     for var, value in OIDC_ENV.items():
         monkeypatch.setenv(var, value)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     fetcher = mock.MagicMock()
     fetcher.return_value.fetch_credentials.side_effect = [
         _creds(now + datetime.timedelta(minutes=1), "AKIAFIRST"),

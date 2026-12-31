@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
 
+from typing import Self
+
 import mecab_ko
 from g2pkk.g2pkk import G2p
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.datasets.common_voice import TTSLanguage

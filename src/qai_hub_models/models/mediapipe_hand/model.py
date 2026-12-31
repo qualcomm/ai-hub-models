@@ -6,11 +6,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Self
 
 import numpy as np
 import torch
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType, TargetRuntime
 from qai_hub_models.models.templates.mediapipe.external_repos import EXTERNAL_REPO_PATHS

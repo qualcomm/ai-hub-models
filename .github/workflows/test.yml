@@ -185,7 +185,7 @@ jobs:
 
     - name: Build Protobuf Python Files
       # 3.13 and above don't support our version of grpcio-tools, which is needed to build proto.
-      if: ${{ env.PYTHON_VERSION == '3.10' || env.PYTHON_VERSION == '3.11' || env.PYTHON_VERSION == '3.12' }}
+      if: ${{ env.PYTHON_VERSION == '3.11' || env.PYTHON_VERSION == '3.12' }}
       run: |
         python3 scripts/build_and_test.py \
           --venv="${{ env.VENV_PATH }}" \

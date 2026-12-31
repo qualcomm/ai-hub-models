@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import timm
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.imagenet_classifier.model import ImagenetClassifier
 

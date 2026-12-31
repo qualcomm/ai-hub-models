@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import numpy as np
 import torch
-from typing_extensions import Self
 from ultralytics.models import YOLOWorld as ultralytics_YOLO_WORLD
 from ultralytics.nn.modules.block import MaxSigmoidAttnBlock
 from ultralytics.nn.modules.head import BNContrastiveHead

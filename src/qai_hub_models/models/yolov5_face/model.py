@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Self
 
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models.models.yolov5_face.dataset import (
     CocoPeopleDataset,

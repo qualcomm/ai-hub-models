@@ -470,7 +470,7 @@ def main() -> None:
         "-t",
         required=False,
         default="Test",
-        help="Title for the summary (e.g., 'Scorecard', 'py3.10 Test')",
+        help="Title for the summary (e.g., 'Scorecard', 'py3.11 Test')",
     )
     parser.add_argument(
         "--name",

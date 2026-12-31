@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable, Generator
+from typing import Self
 
 import clip
 import torch
@@ -14,7 +15,6 @@ import torch.nn.functional as F
 from clip.model import CLIP
 from clip.simple_tokenizer import SimpleTokenizer
 from torch import Tensor
-from typing_extensions import Self
 
 from qai_hub_models.models.openai_clip.dataset import (
     DEFAULT_IMAGE_SIZE,

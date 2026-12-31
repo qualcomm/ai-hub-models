@@ -22,11 +22,10 @@ from __future__ import annotations
 import json
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import torch
 from safetensors import safe_open
-from typing_extensions import Self
 
 
 def resolve_shard_paths(path: str) -> list[str]:

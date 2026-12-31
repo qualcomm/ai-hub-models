@@ -8,13 +8,12 @@ from __future__ import annotations
 import types
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import rfdetr as _rfdetr
 import torch
 import torch.nn.functional as F
 from rfdetr.models.ops.modules import MSDeformAttn
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.corevision.bounding_box_processing import (
     box_xywh_to_xyxy,

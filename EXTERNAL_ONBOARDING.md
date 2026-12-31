@@ -16,7 +16,7 @@ clone  →  install skills  →  /onboard  →  /validate-on-device  →  /add-q
 
 ## Prerequisites
 
-- Python 3.10–3.13 (x86-64 only on Windows)
+- Python 3.11–3.13 (x86-64 only on Windows)
 - `pip install qai_hub_models`
 - A token from [AI Hub Workbench](https://workbench.aihub.qualcomm.com/account/), then
   `qai-hub configure --api_token <TOKEN>`

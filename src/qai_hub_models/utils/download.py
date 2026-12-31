@@ -2,7 +2,6 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
-# ruff: noqa: PERF203
 from __future__ import annotations
 
 import asyncio
@@ -75,7 +74,7 @@ async def _fetch_single_url(
                         async for chunk in resp.content.iter_chunked(CHUNK_SIZE):
                             await f.write(chunk)
                 return True
-            except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            except (TimeoutError, aiohttp.ClientError) as e:
                 if attempt >= RETRY_ATTEMPTS:
                     print(f"[ERROR] {url} failed after {attempt} attempts: {e}")
                     return False

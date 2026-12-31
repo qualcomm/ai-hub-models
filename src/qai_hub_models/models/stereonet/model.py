@@ -5,13 +5,14 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 import torch.nn.functional as F
 from qai_hub.client import Device
 from stereonet.model import CostVolume, soft_argmin
 from stereonet.model import StereoNet as StereoNetModel
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

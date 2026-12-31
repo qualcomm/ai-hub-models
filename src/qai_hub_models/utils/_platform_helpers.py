@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import re
 from functools import cache
+from typing import assert_never
 
 import qai_hub as hub
 from qai_hub_models_cli.proto import platform_pb2
 from qai_hub_models_cli.proto_helpers._common import read_proto_yaml, write_proto_yaml
-from typing_extensions import assert_never
 
 from qai_hub_models.configs.chipset_yaml import WebsiteWorld, website_world_to_proto
 from qai_hub_models.configs.proto_helpers import form_factor_to_proto, runtime_to_proto

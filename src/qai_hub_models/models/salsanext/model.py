@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import torch
 from qai_hub_models_cli.proto_helpers._common import safe_load_yaml
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.datasets.pandaset import PandaSetLidarDataset

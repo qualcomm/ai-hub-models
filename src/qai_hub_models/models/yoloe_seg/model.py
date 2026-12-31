@@ -5,9 +5,8 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
-from typing_extensions import Self
 from ultralytics.models import YOLOE as ultralytics_YOLOE
 from ultralytics.nn.modules.block import BNContrastiveHead
 from ultralytics.nn.tasks import SegmentationModel

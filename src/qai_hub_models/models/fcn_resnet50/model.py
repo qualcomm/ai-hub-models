@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Self
 
 import torchvision.models as tv_models
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.deeplab.dataset import CocoVocSegDataset
 from qai_hub_models.models.templates.deeplab.model import DeepLabV3Model

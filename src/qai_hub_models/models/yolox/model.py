@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import torch
 from torch import nn
-from typing_extensions import Self
 from yolox.exp import get_exp
 from yolox.models.network_blocks import SiLU
 from yolox.models.yolo_head import YOLOXHead

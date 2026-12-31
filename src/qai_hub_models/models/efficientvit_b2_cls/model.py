@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.models.templates.efficientvit.external_repos.efficientvit.efficientvit.cls_model_zoo import (

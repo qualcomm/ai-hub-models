@@ -5,13 +5,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import torch
 from omegaconf import DictConfig, OmegaConf
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 import qai_hub_models.models.cvt.external_repos.cross_view_transformers as cvt_repo
 from qai_hub_models import (

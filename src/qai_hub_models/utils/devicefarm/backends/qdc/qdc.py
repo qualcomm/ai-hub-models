@@ -300,7 +300,7 @@ def _call_with_retry(
     for attempt in range(max_retries):
         try:
             return func()
-        except Exception as err:  # noqa: PERF203
+        except Exception as err:
             # The QDC SDK flattens the real failure into a bare Exception, so we
             # must inspect both the cause chain (transient network errors like a
             # DNS gaierror) and the message (embedded retryable status codes).

@@ -10,11 +10,10 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import (
     InferenceEngine,

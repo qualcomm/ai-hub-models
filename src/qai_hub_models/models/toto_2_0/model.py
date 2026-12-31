@@ -5,12 +5,11 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType
 from qai_hub_models.models.toto_2_0.dataset import (

@@ -5,14 +5,13 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import TargetRuntime
 from qai_hub_models.models.superpoint.dataset import (

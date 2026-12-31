@@ -8,11 +8,10 @@ from __future__ import annotations
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

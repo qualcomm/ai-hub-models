@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models.models.mobilenet_v4.external_repos.MobileNetV4_pytorch.mobilenet.mobilenetv4 import (
     MobileNetV4 as _MobileNetV4,

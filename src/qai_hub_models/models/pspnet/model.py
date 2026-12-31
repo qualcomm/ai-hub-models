@@ -4,9 +4,10 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from torch import Tensor, nn
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.datasets.ade20k import ADE10SegmentationDataset

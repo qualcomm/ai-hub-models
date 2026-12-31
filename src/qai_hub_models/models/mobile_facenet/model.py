@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.mobile_facenet.dataset import LFWDataset
 from qai_hub_models.models.mobile_facenet.evaluator import (

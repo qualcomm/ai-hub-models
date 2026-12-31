@@ -78,7 +78,7 @@ def test_cached_bucket_survives_credential_expiry(
     monkeypatch.setenv(QAIHM_AWS_ROLE_ARN_ENVVAR, "arn:aws:iam::1:role/ci")
     for var, value in OIDC_ENV.items():
         monkeypatch.setenv(var, value)
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     fetcher = mock.MagicMock()
     fetcher.return_value.fetch_credentials.side_effect = [
         _creds(now + datetime.timedelta(minutes=1), "AKIAFIRST"),

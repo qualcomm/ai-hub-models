@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 import json
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.models.mobilenet_v2.external_repos.pytorch_mobilenet_v2.MobileNetV2 import (

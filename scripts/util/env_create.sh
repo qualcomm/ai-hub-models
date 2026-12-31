@@ -16,7 +16,7 @@ ENV_PATH="qaihm-dev"
 
 SYNC=1
 
-PYTHON="python3.10"
+PYTHON="python3.11"
 
 # command flag options
 # Parse command line configure flags ------------------------------------------

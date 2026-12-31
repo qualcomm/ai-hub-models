@@ -35,14 +35,13 @@ import shutil
 import tempfile
 from collections.abc import Collection
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import numpy as np
 import onnx
 import onnxruntime
 import torch
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

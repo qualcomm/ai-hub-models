@@ -6,11 +6,10 @@
 from __future__ import annotations
 
 import os
-from typing import Any
+from typing import Any, Self
 
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, SampleInputsType
 from qai_hub_models.datasets.coco import CocoBodyDataset

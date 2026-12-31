@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from transformers import OwlViTForObjectDetection
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.owl.model import Owl
 from qai_hub_models.models.templates.owl.model_patches import apply_patches

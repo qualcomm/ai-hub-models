@@ -2,8 +2,9 @@
 # Copyright (c) 2025 Qualcomm Technologies, Inc. and/or its subsidiaries.
 # SPDX-License-Identifier: BSD-3-Clause
 # ---------------------------------------------------------------------
+from typing import Self
+
 import nltk
-from typing_extensions import Self
 
 from qai_hub_models.datasets.common_voice import TTSLanguage
 from qai_hub_models.models.templates.melotts.model import (

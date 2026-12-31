@@ -184,7 +184,7 @@ def main() -> int:
             backfill_model(
                 private_s3, public_s3, version, model_id, args.force, args.dry_run
             )
-        except Exception as e:  # noqa: PERF203
+        except Exception as e:
             print(f"FAILED {model_id}: {e}")
             failures.append(model_id)
 

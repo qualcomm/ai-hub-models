@@ -5,10 +5,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Self, cast
 
 from tokenizers import Tokenizer
-from typing_extensions import Self
 
 # isort: off
 # This verifies aimet is installed, and this must be included first.

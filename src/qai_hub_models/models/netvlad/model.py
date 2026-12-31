@@ -8,13 +8,13 @@ from __future__ import annotations
 import io
 import zipfile
 from collections.abc import Sequence
+from typing import Self
 
 import torch
 import torch.nn.functional as F
 import torchvision.models as tv_models
 from qai_hub.client import Device
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.place_recognition.dataset import (

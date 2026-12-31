@@ -28,7 +28,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -130,7 +130,7 @@ def _pr_bullet_line(pr: dict[str, Any], now: datetime) -> str:
     try:
         created = datetime.strptime(
             str(pr.get("submitted_at", "")), "%Y-%m-%dT%H:%M:%SZ"
-        ).replace(tzinfo=timezone.utc)
+        ).replace(tzinfo=UTC)
         age_h = int((now - created).total_seconds() // 3600)
     except ValueError:
         age_h = 0
@@ -210,7 +210,7 @@ def _message_text(
 
     if pull_requests:
         sections.append("**PRs awaiting review:**")
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         sections.append("\n".join(_pr_bullet_line(pr, now) for pr in pull_requests))
 
     if answered:

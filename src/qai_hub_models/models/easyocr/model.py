@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import torch
 from easyocr.craft import CRAFT as CRAFTDetector
@@ -14,7 +14,6 @@ from easyocr.easyocr import Reader
 from easyocr.model.model import Model as Recognizer
 from easyocr.model.modules import BidirectionalLSTM
 from easyocr.model.vgg_model import Model as VGGRecognizer
-from typing_extensions import Self
 
 from qai_hub_models.models.easyocr.dataset import (
     CocoTextCalibrationDataset,

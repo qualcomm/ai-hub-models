@@ -7,14 +7,13 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 import numpy as np
 import torch
 from neucodec import NeuCodec
 from torch import Tensor, nn
 from transformers.modeling_attn_mask_utils import AttentionMaskConverter
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.models.templates.llm.common import LLMIOType

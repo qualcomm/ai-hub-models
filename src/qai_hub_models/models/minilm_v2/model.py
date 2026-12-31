@@ -4,12 +4,11 @@
 # ---------------------------------------------------------------------
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import torch
 from transformers import AutoModel
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.models.minilm_v2.dataset import (

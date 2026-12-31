@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from qai_hub.client import Device
 from torch.nn import functional as F
@@ -12,7 +14,6 @@ from torchvision.models.detection import MaskRCNN as maskrcnn
 from torchvision.models.detection import maskrcnn_resnet50_fpn, maskrcnn_resnet50_fpn_v2
 from torchvision.models.detection.image_list import ImageList
 from torchvision.ops import poolers
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

@@ -6,9 +6,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import cast
+from typing import Self, cast
 
-from typing_extensions import Self
 from ultralytics.models import FastSAM
 from ultralytics.nn.tasks import SegmentationModel
 

@@ -222,7 +222,7 @@ def release_hf_model_cards(
                     huggingface_token=huggingface_token,
                     dry_run=dry_run,
                 )
-            except Exception as e:  # noqa: PERF203
+            except Exception as e:
                 print(f"ERROR: Failed to deprecate {deprecated_model_name}: {e}")
                 traceback.print_exc()
                 failed_models.append((f"deprecate:{deprecated_model_name}", e))

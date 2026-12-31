@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import torch
 from qai_hub import Device
@@ -17,7 +17,6 @@ from transformers import (
     WhisperTokenizer,
 )
 from transformers.models.whisper.modeling_whisper import WhisperDecoder, WhisperEncoder
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.templates.hf_whisper.model_adaptation import (

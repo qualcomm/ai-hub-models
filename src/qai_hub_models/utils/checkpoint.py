@@ -12,11 +12,10 @@ import tempfile
 import warnings
 from enum import Enum, unique
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar, cast
 
 import torch
 from qai_hub_models_cli.common import LOCAL_STORE_DEFAULT_PATH
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.utils.input_spec import make_torch_inputs

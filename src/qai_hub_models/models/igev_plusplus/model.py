@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.igev_plusplus.constants import DEFAULT_HEIGHT, DEFAULT_WIDTH
 from qai_hub_models.models.igev_plusplus.dataset import SceneFlowFT3DDataset

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing_extensions import Self
+from typing import Self
 
 from qai_hub_models.models.efficientformer.external_repos.efficientformer.models.efficientformer import (
     efficientformer_l1,

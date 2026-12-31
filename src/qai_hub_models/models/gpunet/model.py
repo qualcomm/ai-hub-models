@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 from timm.models.helpers import load_checkpoint
-from typing_extensions import Self
 
 from qai_hub_models.models.gpunet.external_repos import EXTERNAL_REPO_PATHS
 from qai_hub_models.models.gpunet.external_repos.deeplearningexamples.PyTorch.Classification.GPUNet.configs.model_hub import (

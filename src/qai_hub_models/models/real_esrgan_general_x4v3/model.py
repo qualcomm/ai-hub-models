@@ -6,9 +6,9 @@
 from __future__ import annotations
 
 import os
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.extern.basicsr.archs.srvgg_arch import SRVGGNetCompact
 from qai_hub_models.models.templates.super_resolution.model import SuperResolutionModel

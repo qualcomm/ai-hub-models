@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import types
-from typing import Any, TypeVar
+from typing import Any, Self, TypeVar
 
 import torch
 from qai_hub.client import Device
@@ -23,7 +23,6 @@ from sam3.model.model_misc import (
 from sam3.model.necks import Sam3DualViTDetNeck
 from sam3.model.sam3_image import Sam3Image as Sam3
 from sam3.model.text_encoder_ve import VETextEncoder
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.sam3.model_patches import (

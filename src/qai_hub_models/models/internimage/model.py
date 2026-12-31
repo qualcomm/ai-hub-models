@@ -5,9 +5,9 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Self
 
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.internimage.external_repos import EXTERNAL_REPO_PATHS
 from qai_hub_models.models.internimage.external_repos.internimage.classification.config import (

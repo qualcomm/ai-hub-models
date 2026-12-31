@@ -5,12 +5,11 @@
 
 from __future__ import annotations
 
-from typing import TypeVar, cast
+from typing import Self, TypeVar, cast
 
 import torch
 from qai_hub.client import Device
 from transformers import Owlv2ForObjectDetection
-from typing_extensions import Self
 
 from qai_hub_models import Precision, TargetRuntime
 from qai_hub_models.models.owlv2.model_patches import apply_patches, prepare_conv

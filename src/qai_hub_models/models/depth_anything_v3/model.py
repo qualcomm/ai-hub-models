@@ -5,10 +5,11 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from omegaconf import DictConfig
 from safetensors.torch import load_file
-from typing_extensions import Self
 
 from qai_hub_models.models.depth_anything_v3.external_repos.depth_anything_3.src.depth_anything_3.cfg import (
     create_object,

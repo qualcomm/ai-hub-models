@@ -17,12 +17,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from functools import cache, cached_property
-from typing import Any
+from typing import Any, assert_never
 
 import qai_hub as hub
 from pydantic import GetCoreSchemaHandler
 from pydantic_core import core_schema
-from typing_extensions import assert_never
 
 import qai_hub_models.utils.device as registered_device
 from qai_hub_models import InferenceEngine, Precision, TargetRuntime

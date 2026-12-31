@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
 from qai_hub.client import Device
 from torch import nn
@@ -15,7 +17,6 @@ from transformers.models.mask2former.modeling_mask2former import (
     Mask2FormerPixelDecoderEncoderMultiscaleDeformableAttention,
 )
 from transformers.models.swin.modeling_swin import SwinLayer, SwinSelfAttention
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,

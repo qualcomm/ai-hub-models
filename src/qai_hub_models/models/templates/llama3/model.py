@@ -30,11 +30,10 @@ import json
 import os
 from enum import Enum, unique
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 import onnx
 import torch
-from typing_extensions import Self
 
 if TYPE_CHECKING:
     from aimet_onnx.quantsim import QuantizationSimModel

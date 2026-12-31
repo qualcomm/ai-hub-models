@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.deeplabv3_plus_mobilenet.external_repos.pytorch_deeplab_xception.modeling.deeplab import (
     DeepLab,

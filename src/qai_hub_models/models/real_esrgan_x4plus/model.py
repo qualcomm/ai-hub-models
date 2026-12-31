@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.extern.basicsr.archs.rrdbnet_arch import RRDBNet
 from qai_hub_models.models.templates.super_resolution.model import (

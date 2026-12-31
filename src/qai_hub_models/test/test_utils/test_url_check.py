@@ -7,12 +7,12 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
+from typing import Self
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 from requests.adapters import HTTPAdapter
-from typing_extensions import Self
 
 from qai_hub_models.utils import url_check
 from qai_hub_models.utils.url_check import _make_url_check_session

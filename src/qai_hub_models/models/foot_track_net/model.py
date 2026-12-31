@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 import os
+from typing import Self
 
 import torch
 from torch import nn
-from typing_extensions import Self
 
 from qai_hub_models.configs.model_metadata import ModelMetadata
 from qai_hub_models.models.foot_track_net.dataset import FootTrackDataset

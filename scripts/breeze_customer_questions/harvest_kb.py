@@ -20,7 +20,7 @@ import argparse
 import json
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -82,7 +82,7 @@ def harvest(
     candidates.sort(key=lambda q: q.get("submitted_at", ""), reverse=True)
 
     payload = {
-        "harvested_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "harvested_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source_scrape": str(scrape_path),
         "source_scraped_at": scrape.get("scraped_at"),
         "source_lookback_days": scrape.get("lookback_days"),

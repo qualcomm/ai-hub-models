@@ -5,11 +5,10 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Self, cast
 
 import torch
 import torch.nn.functional as F
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.extern.mmdet import patch_mmdet_no_build_deps

@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 import torch
-from typing_extensions import Self
 
 from qai_hub_models.models.cavaface.external_repos.cavaface.backbone.resnet_irse import (
     IR_SE_100,

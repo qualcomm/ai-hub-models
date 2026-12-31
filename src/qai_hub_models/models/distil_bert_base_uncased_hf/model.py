@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from typing import Self
+
 from transformers import AutoModelForMaskedLM, DistilBertTokenizer
-from typing_extensions import Self
 
 from qai_hub_models.models.templates.bert_hf.model import (
     BaseBertModel,

@@ -6,10 +6,10 @@
 from __future__ import annotations
 
 import os
+from typing import Self
 
 import torch
 from torch_audioset.yamnet.model import YAMNet
-from typing_extensions import Self
 
 from qai_hub_models import SampleInputsType
 from qai_hub_models.configs.model_metadata import ModelMetadata

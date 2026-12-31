@@ -31,11 +31,10 @@ import logging
 import os
 from enum import Enum, unique
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 import onnx
 import torch
-from typing_extensions import Self
 
 from qai_hub_models import Precision
 from qai_hub_models.configs.model_metadata import ModelMetadata

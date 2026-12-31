@@ -6,12 +6,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import torch
 import torch.nn.functional as F
 from qai_hub.client import Device
-from typing_extensions import Self
 
 from qai_hub_models import (
     Precision,
