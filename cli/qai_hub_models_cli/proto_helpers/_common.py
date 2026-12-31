@@ -82,7 +82,7 @@ def proto_from_dict(
 
 def read_proto_json(path: str | os.PathLike, proto_type: type[_M]) -> _M:
     """Read a JSON file written by ``write_proto_json`` into a protobuf message."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         content = f.read()
     return json_format.Parse(content, proto_type())
 
@@ -90,7 +90,7 @@ def read_proto_json(path: str | os.PathLike, proto_type: type[_M]) -> _M:
 def write_proto_json(msg: Message, path: str | os.PathLike) -> None:
     """Write a protobuf message to a JSON file (proto field names, sorted keys)."""
     json = json_format.MessageToJson(msg, preserving_proto_field_name=True)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write(json)
 
 
@@ -116,7 +116,7 @@ def safe_load_yaml(stream: str | IO[str]) -> Any:
 
 def read_proto_yaml(path: str | os.PathLike, proto_type: type[_M]) -> _M:
     """Read a YAML file written by ``write_proto_yaml`` into a protobuf message."""
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         data = safe_load_yaml(f)
     return proto_from_dict(data, proto_type)
 
@@ -175,7 +175,7 @@ def dump_yaml_str(data: Any, flow_lists: bool = False) -> str:
 def write_proto_yaml(msg: Message, path: str | os.PathLike) -> None:
     """Write a protobuf message to a YAML file (proto field names, sorted keys)."""
     proto_dict = proto_to_dict(msg)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         dump_yaml(proto_dict, f)
 
 

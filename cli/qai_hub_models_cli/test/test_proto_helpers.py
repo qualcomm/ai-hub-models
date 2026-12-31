@@ -231,6 +231,31 @@ class TestCommon:
         assert loaded.version == "0.45.0"
         assert len(loaded.models) == 2
 
+    def test_proto_yaml_utf8_under_legacy_code_page(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Manifest YAML is UTF-8. Reading or writing it must not depend on
+        # the locale code page, which is cp932 on Japanese Windows and
+        # cannot decode characters such as an en dash.
+        from qai_hub_models_cli.proto_helpers import _common
+
+        real_open = open
+
+        def open_on_japanese_windows(file, mode="r", **kwargs):  # type: ignore[no-untyped-def]
+            if "b" not in mode:
+                kwargs.setdefault("encoding", "cp932")
+            return real_open(file, mode, **kwargs)
+
+        monkeypatch.setattr(_common, "open", open_on_japanese_windows, raising=False)
+        name = "OPUS-MT \u2013 Building"
+        path = tmp_path / "manifest.yaml"
+        path.write_text(f"name: {name}\n", encoding="utf-8")
+        assert _common.read_proto_yaml(path, ModelManifest).name == name
+
+        out = tmp_path / "written.yaml"
+        _common.write_proto_yaml(ModelManifest(name=name), out)
+        assert _common.read_proto_yaml(out, ModelManifest).name == name
+
     def test_get_release_cache_dir_envvar_override(self, tmp_path: Path) -> None:
         from qai_hub_models_cli.proto_helpers._common import get_release_cache_dir
 
